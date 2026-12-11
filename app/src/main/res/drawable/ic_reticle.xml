@@ -1,0 +1,64 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="200dp"
+    android:height="200dp"
+    android:viewportWidth="200"
+    android:viewportHeight="200">
+    <!-- Top Left -->
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 0,40 L 0,10 Q 0,0 10,0 L 40,0" />
+    <!-- Top Right -->
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 200,40 L 200,10 Q 200,0 190,0 L 160,0" />
+    <!-- Bottom Left -->
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 0,160 L 0,190 Q 0,200 10,200 L 40,200" />
+    <!-- Bottom Right -->
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="2"
+        android:strokeLineCap="round"
+        android:pathData="M 200,160 L 200,190 Q 200,200 190,200 L 160,200" />
+
+    <!-- Center dot -->
+    <path
+        android:fillColor="#59E8B5"
+        android:pathData="M 100,95 A 5,5 0 1,1 100,105 A 5,5 0 1,1 100,95" />
+
+    <!-- Center crosshair small lines -->
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.5"
+        android:pathData="M 100,80 L 100,90" />
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.5"
+        android:pathData="M 100,110 L 100,120" />
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.5"
+        android:pathData="M 80,100 L 90,100" />
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.5"
+        android:pathData="M 110,100 L 120,100" />
+
+    <!-- Outer faint circle in center -->
+    <path
+        android:strokeColor="#59E8B5"
+        android:strokeWidth="1"
+        android:strokeAlpha="0.3"
+        android:pathData="M 100,85 A 15,15 0 1,1 100,115 A 15,15 0 1,1 100,85" />
+</vector>

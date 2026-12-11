@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "26039369818",
+    "project_id": "aerocrops-92cc3",
+    "storage_bucket": "aerocrops-92cc3.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:26039369818:android:48555f840b687dfcc7d863",
+        "android_client_info": {
+          "package_name": "com.example.aerocrops"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDDstQe0IDJ_Z0ssvOxLQ9Z1gCUJDkTGnw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

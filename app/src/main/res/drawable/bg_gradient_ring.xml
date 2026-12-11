@@ -1,0 +1,50 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="64dp"
+    android:height="64dp"
+    android:viewportWidth="64"
+    android:viewportHeight="64">
+
+    <!-- Outer subtle glow (perfectly inset to eliminate clipping/traces) -->
+    <path
+        android:strokeWidth="6"
+        android:strokeAlpha="0.35"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 4,20 A 16,16 0 0 1 20,4 L 44,4 A 16,16 0 0 1 60,20 L 60,44 A 16,16 0 0 1 44,60 L 20,60 A 16,16 0 0 1 4,44 Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="32"
+                android:endX="64"
+                android:endY="32">
+                <item android:offset="0.0" android:color="#E1FB58" />
+                <item android:offset="0.33" android:color="#59E8B5" />
+                <item android:offset="0.66" android:color="#5C9DFF" />
+                <item android:offset="1.0" android:color="#FF3885" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Core sharp ring -->
+    <path
+        android:strokeWidth="2.5"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 4,20 A 16,16 0 0 1 20,4 L 44,4 A 16,16 0 0 1 60,20 L 60,44 A 16,16 0 0 1 44,60 L 20,60 A 16,16 0 0 1 4,44 Z">
+        <aapt:attr name="android:strokeColor">
+            <gradient
+                android:type="linear"
+                android:startX="0"
+                android:startY="32"
+                android:endX="64"
+                android:endY="32">
+                <item android:offset="0.0" android:color="#E1FB58" />
+                <item android:offset="0.33" android:color="#59E8B5" />
+                <item android:offset="0.66" android:color="#5C9DFF" />
+                <item android:offset="1.0" android:color="#FF3885" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

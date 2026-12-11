@@ -1,0 +1,10 @@
+<resources>
+    <string name="app_name">Aerocrops</string>
+    <string name="back">Back</string>
+    <string name="farm_map">Farm Map</string>
+    <string name="pathology">Pathology</string>
+    <string name="station">Station</string>
+    <string name="fields">Fields</string>
+    <string name="missions">Missions</string>
+    <string name="profile">Profile</string>
+</resources>
