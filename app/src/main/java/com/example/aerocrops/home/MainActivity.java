@@ -174,6 +174,16 @@ public class MainActivity extends AppCompatActivity {
             notifications.setOnClickListener(v -> FieldAlertsSheet.show(MainActivity.this));
         }
 
+        View cardFarmHealth = findViewById(R.id.card_farm_health);
+        if (cardFarmHealth != null) {
+            cardFarmHealth.setOnClickListener(v -> FieldsActivity.launch(MainActivity.this));
+        }
+
+        View cardAiEngine = findViewById(R.id.card_ai_engine);
+        if (cardAiEngine != null) {
+            cardAiEngine.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, ScannerActivity.class)));
+        }
+
         View seeAllScans = findViewById(R.id.tv_see_all_scans);
         if (seeAllScans != null) {
             seeAllScans.setOnClickListener(v -> RecentScansActivity.launch(MainActivity.this));

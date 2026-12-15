@@ -10,10 +10,12 @@ import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
+import android.speech.tts.TextToSpeech;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
 import android.widget.EditText;
 import android.widget.FrameLayout;
@@ -34,9 +36,11 @@ import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.models.ApiResponse;
 import com.example.aerocrops.network.models.DashboardModels;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -45,8 +49,11 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Single source of truth for the AI Agronomist interactive assistant bottom sheet.
- * Connects to POST /api/v1/agronomist/chat (with offline fallback) and Android SpeechRecognizer.
+ * Live Gemini AI Agronomist interactive bottom sheet:
+ * - Connects to POST /api/v1/agronomist/chat with full scan context & conversation history
+ * - Real Android SpeechRecognizer with live RMS waveform bars & live partial transcription
+ * - Real Android TextToSpeech spoken replies (toggleable auto-speak + tap any AI bubble to hear)
+ * - Dynamic backend-driven suggested follow-up chips
  */
 public final class AiAgronomistSheetController {
 
@@ -59,49 +66,66 @@ public final class AiAgronomistSheetController {
             @Nullable DashboardModels.ScanRecord scan,
             @Nullable String initialQuery
     ) {
-        DashboardModels.AgronomistScanContext scanContext = buildScanContext(scan);
-        showInternal(context, scanContext, initialQuery);
+        show(context, scan, initialQuery, false);
     }
 
     public static void show(
             @NonNull Context context,
-            @Nullable String condition,
-            @Nullable String pathogen,
-            @Nullable String primaryRecommendation,
-            @Nullable String initialQuery
+            @Nullable DashboardModels.ScanRecord scan,
+            @Nullable String initialQuery,
+            boolean autoStartVoice
     ) {
-        DashboardModels.AgronomistScanContext scanContext = new DashboardModels.AgronomistScanContext();
-        scanContext.condition = condition;
-        scanContext.pathogen = pathogen;
-        if (!TextUtils.isEmpty(primaryRecommendation)) {
-            scanContext.recommendations = new ArrayList<>();
-            scanContext.recommendations.add(primaryRecommendation);
-        }
-        showInternal(context, scanContext, initialQuery);
+        DashboardModels.AgronomistScanContext scanContext = buildScanContext(scan);
+        showInternal(context, scanContext, initialQuery, autoStartVoice);
     }
 
     private static void showInternal(
             @NonNull Context context,
             @NonNull DashboardModels.AgronomistScanContext scanContext,
-            @Nullable String initialQuery
+            @Nullable String initialQuery,
+            boolean autoStartVoice
     ) {
         BottomSheetDialog dialog = new BottomSheetDialog(context);
         View sheet = LayoutInflater.from(context).inflate(R.layout.bottom_sheet_ai_agronomist, null);
         dialog.setContentView(sheet);
 
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+        dialog.setOnShowListener(di -> {
+            View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                bottomSheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
+
         View btnCollapse = sheet.findViewById(R.id.btnAiCollapse);
+        ImageView btnSpeakToggle = sheet.findViewById(R.id.btnAiSpeakToggle);
         View btnMic = sheet.findViewById(R.id.btnMicFab);
+        ImageView ivMicIcon = sheet.findViewById(R.id.ivMicIcon);
         View btnSend = sheet.findViewById(R.id.btnAiSendMsg);
         EditText etInput = sheet.findViewById(R.id.etAiInput);
         TextView tvSubtitle = sheet.findViewById(R.id.tvAiContextSubtitle);
         NestedScrollView scrollMessages = sheet.findViewById(R.id.scrollChatMessages);
         LinearLayout layoutMessages = sheet.findViewById(R.id.layoutChatMessages);
-        View waveLeft = sheet.findViewById(R.id.layoutVoiceWaveformContainer);
-        View waveRight = sheet.findViewById(R.id.layoutVoiceWaveRightContainer);
+        View scrollSuggested = sheet.findViewById(R.id.scrollSuggestedChips);
+        LinearLayout layoutSuggested = sheet.findViewById(R.id.layoutSuggestedChips);
+        View voiceWaveform = sheet.findViewById(R.id.layoutVoiceWaveformContainer);
+        View[] voiceBars = new View[]{
+                sheet.findViewById(R.id.voiceBar1),
+                sheet.findViewById(R.id.voiceBar2),
+                sheet.findViewById(R.id.voiceBar3),
+                sheet.findViewById(R.id.voiceBar4)
+        };
 
         if (tvSubtitle != null) {
             String cond = !TextUtils.isEmpty(scanContext.condition) ? scanContext.condition : "Leaf Specimen";
-            String crop = !TextUtils.isEmpty(scanContext.cropType) ? scanContext.cropType + " • " : "";
+            String crop = !TextUtils.isEmpty(scanContext.cropType) && !"Unknown Crop".equalsIgnoreCase(scanContext.cropType)
+                    ? scanContext.cropType + " • "
+                    : "";
             tvSubtitle.setText(crop + cond);
         }
 
@@ -109,28 +133,123 @@ public final class AiAgronomistSheetController {
             btnCollapse.setOnClickListener(v -> dialog.dismiss());
         }
 
+        // Real TextToSpeech engine for spoken AI Agronomist responses
+        final boolean[] autoSpeakEnabled = {autoStartVoice};
+        final boolean[] ttsReady = {false};
+        final TextToSpeech[] ttsHolder = {null};
+        ttsHolder[0] = new TextToSpeech(context.getApplicationContext(), status -> {
+            if (status == TextToSpeech.SUCCESS && ttsHolder[0] != null) {
+                int res = ttsHolder[0].setLanguage(Locale.US);
+                ttsReady[0] = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED;
+                ttsHolder[0].setSpeechRate(0.98f);
+            }
+        });
+
+        Runnable updateSpeakToggleUi = () -> {
+            if (btnSpeakToggle != null) {
+                btnSpeakToggle.setColorFilter(Color.parseColor(autoSpeakEnabled[0] ? "#34D399" : "#6F857B"));
+                btnSpeakToggle.setAlpha(autoSpeakEnabled[0] ? 1f : 0.6f);
+            }
+        };
+        updateSpeakToggleUi.run();
+
+        if (btnSpeakToggle != null) {
+            btnSpeakToggle.setOnClickListener(v -> {
+                autoSpeakEnabled[0] = !autoSpeakEnabled[0];
+                if (!autoSpeakEnabled[0] && ttsHolder[0] != null) {
+                    ttsHolder[0].stop();
+                }
+                updateSpeakToggleUi.run();
+                Toast.makeText(
+                        context,
+                        autoSpeakEnabled[0] ? "Voice replies enabled" : "Voice replies muted",
+                        Toast.LENGTH_SHORT
+                ).show();
+            });
+        }
+
+        final java.util.function.Consumer<String> speakText = (text) -> {
+            if (ttsHolder[0] != null && ttsReady[0] && !TextUtils.isEmpty(text)) {
+                ttsHolder[0].speak(text, TextToSpeech.QUEUE_FLUSH, null, "aerocrop_ai_reply");
+            }
+        };
+
         AeroCropApiService apiService = ApiClient.getService(context);
         List<DashboardModels.AgronomistHistoryItem> history = new ArrayList<>();
         final SpeechRecognizer[] recognizerHolder = {null};
         final boolean[] isListening = {false};
+        final boolean[] isRequestInFlight = {false};
 
-        // Initial dynamic greeting grounded in the actual scanned leaf
-        String greeting = buildGreeting(scanContext);
-        addChatMessage(context, layoutMessages, scrollMessages, greeting, false);
+        // Context-grounded welcome message
+        addChatMessage(context, layoutMessages, scrollMessages, buildGreeting(scanContext), false, null, speakText);
 
         Runnable stopListeningUi = () -> {
             isListening[0] = false;
-            if (waveLeft != null) waveLeft.setVisibility(View.GONE);
-            if (waveRight != null) waveRight.setVisibility(View.GONE);
-            if (etInput != null) etInput.setHint("Type a message...");
+            if (voiceWaveform != null) voiceWaveform.setVisibility(View.GONE);
+            if (ivMicIcon != null) ivMicIcon.setColorFilter(Color.parseColor("#34D399"));
+            if (etInput != null) etInput.setHint("Ask about treatment, pruning, or care...");
+            for (View bar : voiceBars) {
+                if (bar != null) bar.setScaleY(1f);
+            }
         };
 
-        final java.util.function.Consumer<String> sendMessage = (query) -> {
-            String trimmed = query != null ? query.trim() : "";
-            if (TextUtils.isEmpty(trimmed)) return;
+        // Forward reference for suggested chips -> sendMessage
+        final java.util.function.Consumer<String>[] sendMessageRef = new java.util.function.Consumer[1];
 
-            addChatMessage(context, layoutMessages, scrollMessages, trimmed, true);
-            View thinkingBubble = addChatMessage(context, layoutMessages, scrollMessages, "Thinking...", false);
+        java.util.function.Consumer<List<String>> renderSuggestedChips = (chips) -> {
+            if (scrollSuggested == null || layoutSuggested == null) return;
+            layoutSuggested.removeAllViews();
+            if (chips == null || chips.isEmpty()) {
+                scrollSuggested.setVisibility(View.GONE);
+                return;
+            }
+            scrollSuggested.setVisibility(View.VISIBLE);
+            int padH = UiUtils.dpToPx(context, 12);
+            int padV = UiUtils.dpToPx(context, 7);
+            int marginEnd = UiUtils.dpToPx(context, 8);
+            for (String chipText : chips) {
+                if (TextUtils.isEmpty(chipText)) continue;
+                TextView chip = new TextView(context);
+                chip.setText(chipText.trim());
+                chip.setTextColor(Color.parseColor("#D6E5DD"));
+                chip.setTextSize(12f);
+                chip.setBackgroundResource(R.drawable.bg_gallery_chip_inactive);
+                chip.setPadding(padH, padV, padH, padV);
+                LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                lp.rightMargin = marginEnd;
+                chip.setLayoutParams(lp);
+                chip.setOnClickListener(v -> {
+                    if (sendMessageRef[0] != null && !isRequestInFlight[0]) {
+                        sendMessageRef[0].accept(chipText.trim());
+                    }
+                });
+                layoutSuggested.addView(chip);
+            }
+        };
+
+        // Initial relevant follow-up chips grounded in severity
+        renderSuggestedChips.accept(buildInitialFollowUps(scanContext));
+
+        sendMessageRef[0] = (query) -> {
+            String trimmed = query != null ? query.trim() : "";
+            if (TextUtils.isEmpty(trimmed) || isRequestInFlight[0]) return;
+
+            isRequestInFlight[0] = true;
+            if (ttsHolder[0] != null) ttsHolder[0].stop();
+
+            addChatMessage(context, layoutMessages, scrollMessages, trimmed, true, null, null);
+            View thinkingBubble = addChatMessage(
+                    context,
+                    layoutMessages,
+                    scrollMessages,
+                    "Consulting Gemini AI Agronomist...",
+                    false,
+                    null,
+                    null
+            );
 
             List<DashboardModels.AgronomistHistoryItem> snapshotHistory = new ArrayList<>(history);
             history.add(new DashboardModels.AgronomistHistoryItem("user", trimmed));
@@ -147,22 +266,33 @@ public final class AiAgronomistSheetController {
                         @NonNull Call<ApiResponse<DashboardModels.AgronomistChatResponse>> call,
                         @NonNull Response<ApiResponse<DashboardModels.AgronomistChatResponse>> response
                 ) {
+                    isRequestInFlight[0] = false;
                     if (!dialog.isShowing()) return;
                     if (layoutMessages != null && thinkingBubble != null) {
                         layoutMessages.removeView(thinkingBubble);
                     }
-                    String reply;
                     if (response.isSuccessful()
                             && response.body() != null
                             && response.body().success
                             && response.body().data != null
                             && !TextUtils.isEmpty(response.body().data.reply)) {
-                        reply = response.body().data.reply.trim();
+                        DashboardModels.AgronomistChatResponse data = response.body().data;
+                        String reply = data.reply.trim();
+                        String badge = "gemini".equalsIgnoreCase(data.source)
+                                ? "GEMINI AI"
+                                : "AGRONOMY RULES";
+                        history.add(new DashboardModels.AgronomistHistoryItem("assistant", reply));
+                        addChatMessage(context, layoutMessages, scrollMessages, reply, false, badge, speakText);
+                        if (data.suggestedFollowUps != null && !data.suggestedFollowUps.isEmpty()) {
+                            renderSuggestedChips.accept(data.suggestedFollowUps);
+                        }
+                        if (autoSpeakEnabled[0]) {
+                            speakText.accept(reply);
+                        }
                     } else {
-                        reply = buildOfflineFallbackReply(trimmed, scanContext);
+                        String err = ApiResponse.extractErrorMessage(response, "Unable to reach Gemini AI");
+                        addChatMessage(context, layoutMessages, scrollMessages, err, false, "ERROR", null);
                     }
-                    history.add(new DashboardModels.AgronomistHistoryItem("assistant", reply));
-                    addChatMessage(context, layoutMessages, scrollMessages, reply, false);
                 }
 
                 @Override
@@ -170,89 +300,122 @@ public final class AiAgronomistSheetController {
                         @NonNull Call<ApiResponse<DashboardModels.AgronomistChatResponse>> call,
                         @NonNull Throwable t
                 ) {
+                    isRequestInFlight[0] = false;
                     if (!dialog.isShowing()) return;
                     if (layoutMessages != null && thinkingBubble != null) {
                         layoutMessages.removeView(thinkingBubble);
                     }
-                    String reply = buildOfflineFallbackReply(trimmed, scanContext);
-                    history.add(new DashboardModels.AgronomistHistoryItem("assistant", reply));
-                    addChatMessage(context, layoutMessages, scrollMessages, reply, false);
+                    String errMsg = "Network error contacting Gemini AI. Check your internet connection and retry.";
+                    addChatMessage(context, layoutMessages, scrollMessages, errMsg, false, "OFFLINE", null);
                 }
             });
         };
 
+        Runnable startVoiceCapture = () -> {
+            if (isListening[0]) {
+                if (recognizerHolder[0] != null) {
+                    recognizerHolder[0].stopListening();
+                }
+                stopListeningUi.run();
+                return;
+            }
+
+            if (ttsHolder[0] != null) ttsHolder[0].stop();
+
+            if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
+                    != PackageManager.PERMISSION_GRANTED) {
+                if (context instanceof Activity) {
+                    ActivityCompat.requestPermissions(
+                            (Activity) context,
+                            new String[]{Manifest.permission.RECORD_AUDIO},
+                            REQ_RECORD_AUDIO
+                    );
+                }
+                Toast.makeText(context, "Allow microphone permission, then tap mic again.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            if (!SpeechRecognizer.isRecognitionAvailable(context)) {
+                Toast.makeText(context, "Speech recognition is not available on this device.", Toast.LENGTH_SHORT).show();
+                return;
+            }
+
+            if (recognizerHolder[0] == null) {
+                recognizerHolder[0] = SpeechRecognizer.createSpeechRecognizer(context);
+                recognizerHolder[0].setRecognitionListener(new RecognitionListener() {
+                    @Override public void onReadyForSpeech(Bundle params) {}
+                    @Override public void onBeginningOfSpeech() {}
+
+                    @Override
+                    public void onRmsChanged(float rmsdB) {
+                        // Drive real microphone volume bars from live RMS audio input
+                        float normalized = Math.max(0.25f, Math.min(1.35f, (rmsdB + 2f) / 10f));
+                        float[] multipliers = {0.75f, 1.15f, 0.95f, 0.65f};
+                        for (int i = 0; i < voiceBars.length; i++) {
+                            if (voiceBars[i] != null) {
+                                voiceBars[i].setScaleY(Math.max(0.25f, normalized * multipliers[i]));
+                            }
+                        }
+                    }
+
+                    @Override public void onBufferReceived(byte[] buffer) {}
+                    @Override public void onEndOfSpeech() { stopListeningUi.run(); }
+
+                    @Override
+                    public void onError(int error) {
+                        stopListeningUi.run();
+                        if (error == SpeechRecognizer.ERROR_NO_MATCH || error == SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
+                            Toast.makeText(context, "Didn't catch that — tap mic to try again.", Toast.LENGTH_SHORT).show();
+                        } else {
+                            Toast.makeText(context, "Voice capture error (" + error + ").", Toast.LENGTH_SHORT).show();
+                        }
+                    }
+
+                    @Override
+                    public void onPartialResults(Bundle partialResults) {
+                        ArrayList<String> partial = partialResults != null
+                                ? partialResults.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                : null;
+                        if (partial != null && !partial.isEmpty() && etInput != null) {
+                            etInput.setText(partial.get(0));
+                            etInput.setSelection(etInput.getText().length());
+                        }
+                    }
+
+                    @Override
+                    public void onResults(Bundle results) {
+                        stopListeningUi.run();
+                        ArrayList<String> matches = results != null
+                                ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
+                                : null;
+                        if (matches != null && !matches.isEmpty() && !TextUtils.isEmpty(matches.get(0))) {
+                            if (etInput != null) etInput.setText("");
+                            sendMessageRef[0].accept(matches.get(0));
+                        }
+                    }
+
+                    @Override public void onEvent(int eventType, Bundle params) {}
+                });
+            }
+
+            Intent speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
+            speechIntent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true);
+            speechIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+
+            isListening[0] = true;
+            if (voiceWaveform != null) voiceWaveform.setVisibility(View.VISIBLE);
+            if (ivMicIcon != null) ivMicIcon.setColorFilter(Color.parseColor("#F87171"));
+            if (etInput != null) {
+                etInput.setText("");
+                etInput.setHint("Listening... Speak your question");
+            }
+            recognizerHolder[0].startListening(speechIntent);
+        };
+
         if (btnMic != null) {
-            btnMic.setOnClickListener(v -> {
-                if (isListening[0]) {
-                    if (recognizerHolder[0] != null) {
-                        recognizerHolder[0].stopListening();
-                    }
-                    stopListeningUi.run();
-                    return;
-                }
-
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
-                        != PackageManager.PERMISSION_GRANTED) {
-                    if (context instanceof Activity) {
-                        ActivityCompat.requestPermissions(
-                                (Activity) context,
-                                new String[]{Manifest.permission.RECORD_AUDIO},
-                                REQ_RECORD_AUDIO
-                        );
-                    }
-                    Toast.makeText(context, "Allow microphone permission, then tap mic again.", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-
-                if (!SpeechRecognizer.isRecognitionAvailable(context)) {
-                    Toast.makeText(context, "Voice recognition is unavailable on this device.", Toast.LENGTH_SHORT).show();
-                    return;
-                }
-
-                if (recognizerHolder[0] == null) {
-                    recognizerHolder[0] = SpeechRecognizer.createSpeechRecognizer(context);
-                    recognizerHolder[0].setRecognitionListener(new RecognitionListener() {
-                        @Override public void onReadyForSpeech(Bundle params) {}
-                        @Override public void onBeginningOfSpeech() {}
-                        @Override public void onRmsChanged(float rmsdB) {}
-                        @Override public void onBufferReceived(byte[] buffer) {}
-                        @Override public void onEndOfSpeech() { stopListeningUi.run(); }
-
-                        @Override
-                        public void onError(int error) {
-                            stopListeningUi.run();
-                            if (error != SpeechRecognizer.ERROR_NO_MATCH && error != SpeechRecognizer.ERROR_SPEECH_TIMEOUT) {
-                                Toast.makeText(context, "Could not capture voice input.", Toast.LENGTH_SHORT).show();
-                            }
-                        }
-
-                        @Override
-                        public void onResults(Bundle results) {
-                            stopListeningUi.run();
-                            ArrayList<String> matches = results != null
-                                    ? results.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
-                                    : null;
-                            if (matches != null && !matches.isEmpty() && !TextUtils.isEmpty(matches.get(0))) {
-                                sendMessage.accept(matches.get(0));
-                            }
-                        }
-
-                        @Override public void onPartialResults(Bundle partialResults) {}
-                        @Override public void onEvent(int eventType, Bundle params) {}
-                    });
-                }
-
-                Intent speechIntent = new Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
-                speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
-                speechIntent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault());
-                speechIntent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1);
-
-                isListening[0] = true;
-                if (waveLeft != null) waveLeft.setVisibility(View.VISIBLE);
-                if (waveRight != null) waveRight.setVisibility(View.VISIBLE);
-                if (etInput != null) etInput.setHint("Listening... Speak now");
-                recognizerHolder[0].startListening(speechIntent);
-            });
+            btnMic.setOnClickListener(v -> startVoiceCapture.run());
         }
 
         Runnable submitFromInput = () -> {
@@ -260,7 +423,7 @@ public final class AiAgronomistSheetController {
             String query = etInput.getText() != null ? etInput.getText().toString().trim() : "";
             if (TextUtils.isEmpty(query)) return;
             etInput.setText("");
-            sendMessage.accept(query);
+            sendMessageRef[0].accept(query);
         };
 
         if (btnSend != null) {
@@ -282,13 +445,20 @@ public final class AiAgronomistSheetController {
                 recognizerHolder[0].destroy();
                 recognizerHolder[0] = null;
             }
+            if (ttsHolder[0] != null) {
+                ttsHolder[0].stop();
+                ttsHolder[0].shutdown();
+                ttsHolder[0] = null;
+            }
         });
 
-        if (!TextUtils.isEmpty(initialQuery)) {
-            sendMessage.accept(initialQuery);
-        }
-
         dialog.show();
+
+        if (!TextUtils.isEmpty(initialQuery)) {
+            sendMessageRef[0].accept(initialQuery);
+        } else if (autoStartVoice) {
+            sheet.postDelayed(startVoiceCapture, 250L);
+        }
     }
 
     @NonNull
@@ -320,42 +490,24 @@ public final class AiAgronomistSheetController {
         String cropPrefix = !TextUtils.isEmpty(ctx.cropType) && !"Unknown Crop".equalsIgnoreCase(ctx.cropType)
                 ? ctx.cropType + " "
                 : "";
-        return "I've loaded your " + cropPrefix + "scan (" + condition
-                + "). Ask me about organic treatments, pruning, watering, or re-scan timing.";
+        return "Loaded your " + cropPrefix + "scan (" + condition
+                + "). Tap a quick question below, type, or use the mic—tap any reply to hear it aloud.";
     }
 
     @NonNull
-    private static String buildOfflineFallbackReply(
-            @NonNull String query,
-            @NonNull DashboardModels.AgronomistScanContext ctx
-    ) {
-        String lower = query.toLowerCase(Locale.US);
-        String condLabel = !TextUtils.isEmpty(ctx.condition) ? ctx.condition : "this leaf sample";
-        String primaryRec = (ctx.recommendations != null && !ctx.recommendations.isEmpty())
-                ? ctx.recommendations.get(0)
-                : null;
-
-        if (lower.contains("rain") || lower.contains("spray") || lower.contains("when")) {
-            return "Wait until rain passes and foliage stays dry for at least 4 hours before applying treatment for "
-                    + condLabel + ". Early morning offers calmer air and better coverage.";
+    private static List<String> buildInitialFollowUps(@NonNull DashboardModels.AgronomistScanContext ctx) {
+        String sev = ctx.severity != null ? ctx.severity.toLowerCase(Locale.US) : "healthy";
+        if ("healthy".equals(sev) || "none".equals(sev)) {
+            return Arrays.asList(
+                    "How often should I re-scan this crop?",
+                    "Best preventive care for humid weather?"
+            );
         }
-        if (lower.contains("prune") || lower.contains("cut") || lower.contains("leaves")) {
-            return "Prune heavily affected lower leaves into a sealed bag to slow spore spread, and sanitize shears with alcohol between plants.";
-        }
-        if (lower.contains("organic") || lower.contains("fungicide") || lower.contains("treat")) {
-            String base = !TextUtils.isEmpty(primaryRec)
-                    ? primaryRec
-                    : "Apply a targeted copper or biological fungicide during a dry morning window.";
-            return "For " + condLabel + (!TextUtils.isEmpty(ctx.pathogen) ? " (" + ctx.pathogen + ")" : "") + ": " + base;
-        }
-        if (lower.contains("spread") || lower.contains("risk") || lower.contains("neighbor")) {
-            return "Inspect adjacent plants within 3–5 meters of " + condLabel
-                    + " and avoid evening overhead watering to reduce leaf wetness.";
-        }
-        if (!TextUtils.isEmpty(primaryRec)) {
-            return "Based on " + condLabel + ", recommended next step: " + primaryRec;
-        }
-        return "For " + condLabel + ", monitor nearby foliage and capture a follow-up leaf scan in 48–72 hours.";
+        return Arrays.asList(
+                "Can I treat this organically?",
+                "Should I prune affected leaves first?",
+                "Will this spread to nearby plants?"
+        );
     }
 
     @Nullable
@@ -364,7 +516,9 @@ public final class AiAgronomistSheetController {
             @Nullable LinearLayout container,
             @Nullable NestedScrollView scrollView,
             @NonNull String text,
-            boolean isUser
+            boolean isUser,
+            @Nullable String sourceBadge,
+            @Nullable java.util.function.Consumer<String> onSpeakClick
     ) {
         if (container == null) return null;
 
@@ -376,27 +530,58 @@ public final class AiAgronomistSheetController {
         );
         params.bottomMargin = UiUtils.dpToPx(context, 12);
 
-        TextView textView = new TextView(context);
-        textView.setText(text);
-        textView.setTextSize(13.5f);
-        textView.setLineSpacing(UiUtils.dpToPx(context, 2), 1f);
-        textView.setTextColor(Color.parseColor(isUser ? "#F3F7F5" : "#E2ECE7"));
-        textView.setPadding(
+        LinearLayout contentBox = new LinearLayout(context);
+        contentBox.setOrientation(LinearLayout.VERTICAL);
+        contentBox.setPadding(
                 UiUtils.dpToPx(context, 14),
                 UiUtils.dpToPx(context, 10),
                 UiUtils.dpToPx(context, 14),
                 UiUtils.dpToPx(context, 10)
         );
-        textView.setBackgroundResource(isUser ? R.drawable.bg_chat_user_bubble : R.drawable.bg_chat_ai_bubble);
+        contentBox.setBackgroundResource(isUser ? R.drawable.bg_chat_user_bubble : R.drawable.bg_chat_ai_bubble);
+
+        if (!isUser && !TextUtils.isEmpty(sourceBadge)) {
+            TextView tvBadge = new TextView(context);
+            tvBadge.setText(sourceBadge + (onSpeakClick != null ? "  •  TAP TO LISTEN" : ""));
+            tvBadge.setTextSize(9.5f);
+            tvBadge.setLetterSpacing(0.08f);
+            tvBadge.setTypeface(tvBadge.getTypeface(), android.graphics.Typeface.BOLD);
+            int badgeColor = "GEMINI AI".equals(sourceBadge)
+                    ? Color.parseColor("#34D399")
+                    : ("ERROR".equals(sourceBadge) || "OFFLINE".equals(sourceBadge)
+                            ? Color.parseColor("#F87171")
+                            : Color.parseColor("#F59E0B"));
+            tvBadge.setTextColor(badgeColor);
+            LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+            );
+            bp.bottomMargin = UiUtils.dpToPx(context, 4);
+            tvBadge.setLayoutParams(bp);
+            contentBox.addView(tvBadge);
+        }
+
+        TextView textView = new TextView(context);
+        textView.setText(text);
+        textView.setTextSize(13.5f);
+        textView.setLineSpacing(UiUtils.dpToPx(context, 2), 1f);
+        textView.setTextColor(Color.parseColor(isUser ? "#F3F7F5" : "#E2ECE7"));
+        contentBox.addView(textView);
+
+        if (!isUser && onSpeakClick != null) {
+            contentBox.setClickable(true);
+            contentBox.setFocusable(true);
+            contentBox.setOnClickListener(v -> onSpeakClick.accept(text));
+        }
 
         if (isUser) {
             params.gravity = Gravity.END;
             params.leftMargin = UiUtils.dpToPx(context, 48);
             bubbleWrapper.setLayoutParams(params);
-            bubbleWrapper.addView(textView);
+            bubbleWrapper.addView(contentBox);
         } else {
             params.gravity = Gravity.START;
-            params.rightMargin = UiUtils.dpToPx(context, 24);
+            params.rightMargin = UiUtils.dpToPx(context, 20);
             bubbleWrapper.setLayoutParams(params);
 
             FrameLayout avatar = new FrameLayout(context);
@@ -418,7 +603,7 @@ public final class AiAgronomistSheetController {
             avatar.addView(leaf, leafParams);
 
             bubbleWrapper.addView(avatar);
-            bubbleWrapper.addView(textView);
+            bubbleWrapper.addView(contentBox);
         }
 
         container.addView(bubbleWrapper);

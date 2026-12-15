@@ -5,6 +5,7 @@ import android.content.Intent;
 import android.os.Bundle;
 import android.text.TextUtils;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
@@ -33,6 +34,7 @@ public class DiagnosticReportActivity extends AppCompatActivity {
     public static final String EXTRA_CONDITION = "extra_condition";
     public static final String EXTRA_PATHOGEN = "extra_pathogen";
     public static final String EXTRA_CROP = "extra_crop";
+    public static final String EXTRA_SECTOR = "extra_sector";
     public static final String EXTRA_SEVERITY = "extra_severity";
     public static final String EXTRA_CONFIDENCE = "extra_confidence";
     public static final String EXTRA_NDVI = "extra_ndvi";
@@ -46,6 +48,9 @@ public class DiagnosticReportActivity extends AppCompatActivity {
     private AeroCropApiService apiService;
     @Nullable
     private DiagnosticReportBinder.BindingHandle bindingHandle;
+    private View layoutLoading;
+    private View scrollContent;
+    private View layoutAiDock;
 
     public static void launch(Context context, @Nullable DashboardModels.ScanRecord scan) {
         Intent intent = new Intent(context, DiagnosticReportActivity.class);
@@ -79,6 +84,7 @@ public class DiagnosticReportActivity extends AppCompatActivity {
                 if (!TextUtils.isEmpty(scan.notes)) intent.putExtra(EXTRA_SUMMARY, scan.notes);
             }
 
+            if (!TextUtils.isEmpty(scan.sectorName)) intent.putExtra(EXTRA_SECTOR, scan.sectorName);
             if (!TextUtils.isEmpty(scan.createdAt)) intent.putExtra(EXTRA_TIMESTAMP, scan.createdAt);
             if (!TextUtils.isEmpty(scan.imageUrl)) intent.putExtra(EXTRA_IMAGE_URL, scan.imageUrl);
         }
@@ -92,6 +98,9 @@ public class DiagnosticReportActivity extends AppCompatActivity {
         setContentView(R.layout.bottom_sheet_diagnosis);
 
         apiService = ApiClient.getService(this);
+        layoutLoading = findViewById(R.id.layoutDiagLoading);
+        scrollContent = findViewById(R.id.scrollDiagnosisSheet);
+        layoutAiDock = findViewById(R.id.layoutAiDockContainer);
 
         View mainView = findViewById(R.id.btnDiagBack);
         if (mainView != null) {
@@ -105,14 +114,22 @@ public class DiagnosticReportActivity extends AppCompatActivity {
         if (getIntent().hasExtra(EXTRA_CONDITION)
                 || getIntent().hasExtra(EXTRA_CROP)
                 || getIntent().hasExtra(EXTRA_IMAGE_URL)) {
+            setLoadingVisible(false);
             renderFromIntent(getIntent());
         } else {
+            setLoadingVisible(true);
             fetchLatestScanFromBackend();
         }
     }
 
+    private void setLoadingVisible(boolean loading) {
+        if (layoutLoading != null) layoutLoading.setVisibility(loading ? View.VISIBLE : View.GONE);
+        if (scrollContent != null) scrollContent.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
+        if (layoutAiDock != null) layoutAiDock.setVisibility(loading ? View.INVISIBLE : View.VISIBLE);
+    }
+
     private void fetchLatestScanFromBackend() {
-        apiService.listScans(null, 1, null).enqueue(new Callback<ApiResponse<List<DashboardModels.ScanRecord>>>() {
+        apiService.listScans("leaf", 1, null).enqueue(new Callback<ApiResponse<List<DashboardModels.ScanRecord>>>() {
             @Override
             public void onResponse(
                     @NonNull Call<ApiResponse<List<DashboardModels.ScanRecord>>> call,
@@ -124,7 +141,13 @@ public class DiagnosticReportActivity extends AppCompatActivity {
                         && response.body().success
                         && response.body().data != null
                         && !response.body().data.isEmpty()) {
+                    setLoadingVisible(false);
                     bindScanRecord(response.body().data.get(0));
+                } else {
+                    Toast.makeText(DiagnosticReportActivity.this,
+                            "No saved leaf scans found yet.",
+                            Toast.LENGTH_SHORT).show();
+                    finish();
                 }
             }
 
@@ -133,7 +156,11 @@ public class DiagnosticReportActivity extends AppCompatActivity {
                     @NonNull Call<ApiResponse<List<DashboardModels.ScanRecord>>> call,
                     @NonNull Throwable t
             ) {
-                // Keep default layout structure when offline
+                if (isFinishing() || isDestroyed()) return;
+                Toast.makeText(DiagnosticReportActivity.this,
+                        "Unable to load diagnostic report while offline.",
+                        Toast.LENGTH_SHORT).show();
+                finish();
             }
         });
     }
@@ -155,30 +182,21 @@ public class DiagnosticReportActivity extends AppCompatActivity {
             public void onShare() {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("text/plain");
-                String condition = scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.condition)
-                        ? scan.diagnosis.condition
-                        : "Leaf Scan";
-                shareIntent.putExtra(
-                        Intent.EXTRA_TEXT,
-                        "AeroCrop Diagnostic Report: " + condition + " analyzed with AeroCrop Vision."
-                );
+                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "AeroCrop Diagnostic Report");
+                shareIntent.putExtra(Intent.EXTRA_TEXT, DiagnosticReportBinder.buildShareText(scan));
                 startActivity(Intent.createChooser(shareIntent, "Share Diagnostic Report"));
             }
 
             @Override
             public void onOpenAiAgronomistVoice() {
-                openAiAgronomist(scan, null);
+                AiAgronomistSheetController.show(DiagnosticReportActivity.this, scan, null, true);
             }
 
             @Override
             public void onSendAiAgronomistQuery(String query) {
-                openAiAgronomist(scan, query);
+                AiAgronomistSheetController.show(DiagnosticReportActivity.this, scan, query, false);
             }
         });
-    }
-
-    private void openAiAgronomist(@NonNull DashboardModels.ScanRecord scan, @Nullable String initialQuery) {
-        AiAgronomistSheetController.show(this, scan, initialQuery);
     }
 
     private void renderFromIntent(@NonNull Intent intent) {
@@ -197,6 +215,7 @@ public class DiagnosticReportActivity extends AppCompatActivity {
         d.recommendations = intent.getStringArrayListExtra(EXTRA_RECOMMENDATIONS);
 
         scan.diagnosis = d;
+        scan.sectorName = intent.getStringExtra(EXTRA_SECTOR);
         scan.createdAt = intent.getStringExtra(EXTRA_TIMESTAMP);
         scan.imageUrl = intent.getStringExtra(EXTRA_IMAGE_URL);
 

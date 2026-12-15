@@ -1,12 +1,15 @@
 package com.example.aerocrops.home;
 
 import android.app.Activity;
+import android.graphics.Color;
 import android.text.TextUtils;
+import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
 
 import com.example.aerocrops.R;
+import com.example.aerocrops.common.RemoteImageLoader;
 import com.example.aerocrops.common.TimeFormatUtils;
 import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.SessionManager;
@@ -25,7 +28,14 @@ public final class DashboardBinder {
     private final TextView tvWelcomeName;
     private final TextView tvPilotName;
     private final TextView tvLeafEngineStatus;
+    private final TextView tvFarmHealthBadge;
+    private final TextView tvFarmNdviValue;
+    private final TextView tvFarmScansSummary;
+    private final TextView tvFarmSectorsFooter;
+    private final TextView tvAiReadyBadge;
     private final TextView tvLeafPathogensCount;
+    private final TextView tvAiModelSubtitle;
+    private final ImageView ivLeafScanThumb;
     private final TextView tvLeafScanTitle;
     private final TextView tvLeafScanTime;
     private final TextView tvLeafScanSubtitle;
@@ -41,7 +51,14 @@ public final class DashboardBinder {
         tvWelcomeName = activity.findViewById(R.id.tv_welcome_name);
         tvPilotName = activity.findViewById(R.id.tv_pilot_name);
         tvLeafEngineStatus = activity.findViewById(R.id.tv_leaf_engine_status);
+        tvFarmHealthBadge = activity.findViewById(R.id.tv_farm_health_badge);
+        tvFarmNdviValue = activity.findViewById(R.id.tv_farm_ndvi_value);
+        tvFarmScansSummary = activity.findViewById(R.id.tv_farm_scans_summary);
+        tvFarmSectorsFooter = activity.findViewById(R.id.tv_farm_sectors_footer);
+        tvAiReadyBadge = activity.findViewById(R.id.tv_ai_ready_badge);
         tvLeafPathogensCount = activity.findViewById(R.id.tv_leaf_pathogens_count);
+        tvAiModelSubtitle = activity.findViewById(R.id.tv_ai_model_subtitle);
+        ivLeafScanThumb = activity.findViewById(R.id.iv_leaf_scan_thumb);
         tvLeafScanTitle = activity.findViewById(R.id.tv_leaf_scan_title);
         tvLeafScanTime = activity.findViewById(R.id.tv_leaf_scan_time);
         tvLeafScanSubtitle = activity.findViewById(R.id.tv_leaf_scan_subtitle);
@@ -69,8 +86,8 @@ public final class DashboardBinder {
             @NonNull SessionManager sessionManager
     ) {
         bindUser(data.user, sessionManager);
-        bindWeather(data.drone);
-        bindLeafEngine(data.leafInspection);
+        bindHeaderStatusPill(data.leafInspection, data.farmOverview);
+        bindFarmAndLeafCards(data.leafInspection, data.farmOverview);
         bindLatestLeafScan(data);
         bindLatestDroneMission(data);
     }
@@ -87,28 +104,116 @@ public final class DashboardBinder {
         }
     }
 
-    private void bindWeather(DashboardModels.DroneData drone) {
-        if (drone != null && drone.telemetry != null && tvWeatherTemp != null) {
-            int tempC = (int) Math.round(drone.telemetry.temperatureCelsius);
-            tvWeatherTemp.setText("☀️  " + tempC + "°C");
+    private void bindHeaderStatusPill(
+            DashboardModels.LeafInspectionInfo info,
+            DashboardModels.FarmOverview overview
+    ) {
+        if (tvWeatherTemp == null) return;
+        boolean geminiLive = info != null && Boolean.TRUE.equals(info.geminiConfigured);
+        if (geminiLive) {
+            tvWeatherTemp.setText("●  Gemini Vision Live");
+            tvWeatherTemp.setTextColor(Color.parseColor("#047857"));
+        } else if (overview != null && !TextUtils.isEmpty(overview.farmName)) {
+            tvWeatherTemp.setText("●  " + overview.farmName);
+            tvWeatherTemp.setTextColor(Color.parseColor("#0F172A"));
+        } else {
+            tvWeatherTemp.setText("●  Spectral CV Online");
+            tvWeatherTemp.setTextColor(Color.parseColor("#0F172A"));
         }
     }
 
-    private void bindLeafEngine(DashboardModels.LeafInspectionInfo info) {
-        if (info == null) return;
-        if (tvLeafEngineStatus != null && !TextUtils.isEmpty(info.engineStatus)) {
-            tvLeafEngineStatus.setText(info.engineStatus);
+    private void bindFarmAndLeafCards(
+            DashboardModels.LeafInspectionInfo info,
+            DashboardModels.FarmOverview overview
+    ) {
+        if (info != null) {
+            if (tvLeafEngineStatus != null && !TextUtils.isEmpty(info.engineStatus)) {
+                tvLeafEngineStatus.setText(info.engineStatus);
+            }
+            if (tvAiReadyBadge != null) {
+                boolean geminiLive = Boolean.TRUE.equals(info.geminiConfigured);
+                tvAiReadyBadge.setText(geminiLive ? "Gemini" : "Spectral");
+            }
+            if (tvLeafPathogensCount != null) {
+                if (Boolean.TRUE.equals(info.geminiConfigured)) {
+                    tvLeafPathogensCount.setText("Gemini Vision");
+                } else {
+                    tvLeafPathogensCount.setText("Spectral CV");
+                }
+            }
+            if (tvAiModelSubtitle != null) {
+                int count = info.totalLeafScans;
+                if (count > 0) {
+                    tvAiModelSubtitle.setText(count + (count == 1 ? " Leaf Scan" : " Leaf Scans"));
+                } else if (!TextUtils.isEmpty(info.aiModel)) {
+                    tvAiModelSubtitle.setText(info.aiModel);
+                } else {
+                    tvAiModelSubtitle.setText("Ready for first scan");
+                }
+            }
         }
-        if (tvLeafPathogensCount != null && info.supportedPathogens > 0) {
-            tvLeafPathogensCount.setText(info.supportedPathogens + " Pathogens");
+
+        Double avgNdvi = (info != null && info.averageNdvi != null)
+                ? info.averageNdvi
+                : (overview != null ? overview.cropHealthNdvi : null);
+        if (tvFarmNdviValue != null) {
+            tvFarmNdviValue.setText(avgNdvi != null && avgNdvi > 0
+                    ? String.format(Locale.US, "%.2f NDVI", avgNdvi)
+                    : "No Scans Yet");
+        }
+
+        int attention = info != null ? info.attentionLeafScans : (overview != null ? overview.attentionSectors : 0);
+        int healthy = info != null ? info.healthyLeafScans : 0;
+        if (tvFarmHealthBadge != null) {
+            if (attention > 0) {
+                tvFarmHealthBadge.setText(attention + (attention == 1 ? " Alert" : " Alerts"));
+                tvFarmHealthBadge.setTextColor(Color.parseColor("#B45309"));
+                tvFarmHealthBadge.setBackgroundColor(Color.parseColor("#FEF3C7"));
+            } else if (healthy > 0) {
+                tvFarmHealthBadge.setText("Healthy");
+                tvFarmHealthBadge.setTextColor(Color.parseColor("#10B981"));
+                tvFarmHealthBadge.setBackgroundColor(Color.parseColor("#E6F4EA"));
+            } else {
+                tvFarmHealthBadge.setText("Ready");
+                tvFarmHealthBadge.setTextColor(Color.parseColor("#10B981"));
+                tvFarmHealthBadge.setBackgroundColor(Color.parseColor("#E6F4EA"));
+            }
+        }
+
+        if (tvFarmScansSummary != null) {
+            if (healthy > 0 || attention > 0) {
+                tvFarmScansSummary.setText(healthy + " Healthy • " + attention + " Attention");
+            } else {
+                tvFarmScansSummary.setText("Scan a leaf to measure vigour");
+            }
+        }
+
+        if (tvFarmSectorsFooter != null) {
+            int sectors = overview != null ? overview.totalSectors : 0;
+            tvFarmSectorsFooter.setText(sectors > 0
+                    ? sectors + (sectors == 1 ? " Sector →" : " Sectors →")
+                    : "Manage Sectors →");
         }
     }
 
     private void bindLatestLeafScan(DashboardModels.DashboardData data) {
         if (data.recentLeafScans != null && !data.recentLeafScans.isEmpty()) {
             DashboardModels.ScanRecord latest = data.recentLeafScans.get(0);
+
+            if (ivLeafScanThumb != null) {
+                RemoteImageLoader.load(ivLeafScanThumb, latest.imageUrl, 256, 0);
+            }
+
             if (tvLeafScanTitle != null) {
-                tvLeafScanTitle.setText(!TextUtils.isEmpty(latest.sectorName) ? latest.sectorName : "Leaf Scan");
+                String crop = (latest.diagnosis != null
+                        && !TextUtils.isEmpty(latest.diagnosis.detectedCrop)
+                        && !"Unknown Crop".equalsIgnoreCase(latest.diagnosis.detectedCrop))
+                        ? latest.diagnosis.detectedCrop
+                        : (!TextUtils.isEmpty(latest.cropType) && !"Unknown Crop".equalsIgnoreCase(latest.cropType)
+                                ? latest.cropType
+                                : null);
+                String sector = !TextUtils.isEmpty(latest.sectorName) ? latest.sectorName : "Leaf Scan";
+                tvLeafScanTitle.setText(!TextUtils.isEmpty(crop) ? crop + " • " + sector : sector);
             }
             if (tvLeafScanTime != null) {
                 tvLeafScanTime.setText(TimeFormatUtils.formatRelativeTime(latest.createdAt));
@@ -123,13 +228,14 @@ public final class DashboardBinder {
                 tvLeafScanSubtitle.setText(condition + " • " + vigour);
             }
             if (tvLeafScanNdvi != null) {
-                if (latest.diagnosis != null) {
+                if (latest.diagnosis != null && latest.diagnosis.ndviEstimate > 0) {
                     tvLeafScanNdvi.setText(String.format(Locale.US, "•  %.2f NDVI", latest.diagnosis.ndviEstimate));
                 } else {
                     tvLeafScanNdvi.setText("•  Completed");
                 }
             }
         } else {
+            if (ivLeafScanThumb != null) ivLeafScanThumb.setImageDrawable(null);
             if (tvLeafScanTitle != null) tvLeafScanTitle.setText("No leaf scans yet");
             if (tvLeafScanTime != null) tvLeafScanTime.setText("");
             if (tvLeafScanSubtitle != null) {
@@ -166,12 +272,9 @@ public final class DashboardBinder {
             if (tvDroneScanTitle != null) tvDroneScanTitle.setText("No flight missions yet");
             if (tvDroneScanTime != null) tvDroneScanTime.setText("");
             if (tvDroneScanSubtitle != null) {
-                String droneLabel = data.drone != null && !TextUtils.isEmpty(data.drone.name)
-                        ? data.drone.name + " standing by"
-                        : "Register a drone to start aerial surveys";
-                tvDroneScanSubtitle.setText(droneLabel);
+                tvDroneScanSubtitle.setText("Drone surveys will be enabled in a future release");
             }
-            if (tvDroneScanStatus != null) tvDroneScanStatus.setText("•  Standby");
+            if (tvDroneScanStatus != null) tvDroneScanStatus.setText("•  Deferred");
         }
     }
 }

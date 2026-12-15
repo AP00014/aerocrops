@@ -7,7 +7,6 @@ import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.net.Uri;
 import android.os.Bundle;
-import android.speech.tts.TextToSpeech;
 import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
@@ -83,7 +82,6 @@ public class ScannerActivity extends AppCompatActivity {
     private ScannerHudController hudController;
     private ScanRepository scanRepository;
     private ExecutorService cameraExecutor;
-    private TextToSpeech textToSpeech;
 
     private String selectedScanType = "leaf";
     private String selectedScanMode = "STEM_VEIN";
@@ -135,7 +133,6 @@ public class ScannerActivity extends AppCompatActivity {
 
         applyWindowInsets();
         initCameraController();
-        initTextToSpeech();
         setupInteractions();
 
         hudController.startIdleAnimations();
@@ -215,14 +212,6 @@ public class ScannerActivity extends AppCompatActivity {
                     }
                 }
         );
-    }
-
-    private void initTextToSpeech() {
-        textToSpeech = new TextToSpeech(this, status -> {
-            if (status == TextToSpeech.SUCCESS) {
-                textToSpeech.setLanguage(Locale.US);
-            }
-        });
     }
 
     private void setupInteractions() {
@@ -500,7 +489,6 @@ public class ScannerActivity extends AppCompatActivity {
                 new DiagnosticReportBinder.ReportActions() {
                     @Override
                     public void onBack() {
-                        if (textToSpeech != null) textToSpeech.stop();
                         dialog.dismiss();
                         resetScanningState();
                     }
@@ -509,36 +497,28 @@ public class ScannerActivity extends AppCompatActivity {
                     public void onShare() {
                         Intent shareIntent = new Intent(Intent.ACTION_SEND);
                         shareIntent.setType("text/plain");
-                        String condition = scan.diagnosis != null ? scan.diagnosis.condition : "Leaf Scan";
-                        shareIntent.putExtra(
-                                Intent.EXTRA_TEXT,
-                                "AeroCrop Diagnostic Report: " + condition + " analyzed with AeroCrop Vision."
-                        );
+                        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "AeroCrop Diagnostic Report");
+                        shareIntent.putExtra(Intent.EXTRA_TEXT, DiagnosticReportBinder.buildShareText(scan));
                         startActivity(Intent.createChooser(shareIntent, "Share Diagnostic Report"));
                     }
 
                     @Override
                     public void onOpenAiAgronomistVoice() {
-                        openAiAgronomist(scan, null);
+                        AiAgronomistSheetController.show(ScannerActivity.this, scan, null, true);
                     }
 
                     @Override
                     public void onSendAiAgronomistQuery(String query) {
-                        openAiAgronomist(scan, query);
+                        AiAgronomistSheetController.show(ScannerActivity.this, scan, query, false);
                     }
                 }
         );
 
         dialog.setOnDismissListener(d -> {
             handle.release();
-            if (textToSpeech != null) textToSpeech.stop();
             if (isScanning) resetScanningState();
         });
         dialog.show();
-    }
-
-    private void openAiAgronomist(@NonNull DashboardModels.ScanRecord scan, @Nullable String initialQuery) {
-        AiAgronomistSheetController.show(ScannerActivity.this, scan, initialQuery);
     }
 
     @Override
@@ -587,16 +567,11 @@ public class ScannerActivity extends AppCompatActivity {
         super.onPause();
         cameraController.turnOffTorch();
         hudController.updateFlashUI(false, cameraController.hasFlashUnit());
-        if (textToSpeech != null) textToSpeech.stop();
     }
 
     @Override
     protected void onDestroy() {
         hudController.destroy();
-        if (textToSpeech != null) {
-            textToSpeech.stop();
-            textToSpeech.shutdown();
-        }
         if (cameraExecutor != null) cameraExecutor.shutdown();
         super.onDestroy();
     }

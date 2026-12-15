@@ -130,6 +130,24 @@ public final class DashboardModels {
         @SerializedName("engineStatus")
         public String engineStatus;
 
+        @SerializedName("aiModel")
+        public String aiModel;
+
+        @SerializedName("geminiConfigured")
+        public Boolean geminiConfigured;
+
+        @SerializedName("totalLeafScans")
+        public int totalLeafScans;
+
+        @SerializedName("healthyLeafScans")
+        public int healthyLeafScans;
+
+        @SerializedName("attentionLeafScans")
+        public int attentionLeafScans;
+
+        @SerializedName("averageNdvi")
+        public Double averageNdvi;
+
         @SerializedName("supportedPathogens")
         public int supportedPathogens;
 

@@ -1,12 +1,16 @@
 package com.example.aerocrops.scanner;
 
-import android.animation.Animator;
 import android.animation.AnimatorSet;
 import android.animation.ObjectAnimator;
+import android.animation.ValueAnimator;
 import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.os.Handler;
+import android.os.Looper;
+import android.speech.tts.TextToSpeech;
+import android.speech.tts.UtteranceProgressListener;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -18,6 +22,7 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -31,15 +36,13 @@ import com.example.aerocrops.common.TimeFormatUtils;
 import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.models.DashboardModels;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
 /**
- * Flagship Apple-grade UI controller for bottom_sheet_diagnosis.xml.
- * Handles real data binding, staggered physics entrance transitions (FastOutSlowIn, 320ms),
- * tactile 0.97f press-scale springs, interactive 4-bar audio equalizer animation,
- * and smooth expand/collapse disclosure for the Actionable Treatment Plan.
+ * Live UI & Audio controller for bottom_sheet_diagnosis.xml.
+ * Binds real Gemini/Spectral CV scan data with zero placeholders, real TextToSpeech audio
+ * breakdown with live 4-bar equalizer animation, dynamic treatment plan steps, and tactile motion.
  */
 public final class DiagnosticReportBinder {
 
@@ -58,15 +61,15 @@ public final class DiagnosticReportBinder {
 
     public static final class BindingHandle {
         @Nullable
-        private final AnimatorSet equalizerAnimator;
+        private final AudioBreakdownController audioController;
 
-        BindingHandle(@Nullable AnimatorSet equalizerAnimator) {
-            this.equalizerAnimator = equalizerAnimator;
+        BindingHandle(@Nullable AudioBreakdownController audioController) {
+            this.audioController = audioController;
         }
 
         public void release() {
-            if (equalizerAnimator != null && equalizerAnimator.isRunning()) {
-                equalizerAnimator.cancel();
+            if (audioController != null) {
+                audioController.release();
             }
         }
     }
@@ -93,12 +96,15 @@ public final class DiagnosticReportBinder {
         TextView tvCropTag = rootView.findViewById(R.id.tvCropSpeciesTag);
         TextView tvTimeTag = rootView.findViewById(R.id.tvTimeTag);
         TextView tvCondition = rootView.findViewById(R.id.tvDiagCondition);
+        TextView tvPathogen = rootView.findViewById(R.id.tvDiagPathogen);
         View layoutSeverityPill = rootView.findViewById(R.id.layoutSeverityPill);
         ImageView ivSeverityDot = rootView.findViewById(R.id.ivSeverityDot);
         TextView tvSeverityLabel = rootView.findViewById(R.id.tvSeverityLabel);
         TextView tvDiagNdviBadge = rootView.findViewById(R.id.tvDiagNdviBadge);
+        TextView tvDiagAffectedBadge = rootView.findViewById(R.id.tvDiagAffectedBadge);
         TextView tvSummary = rootView.findViewById(R.id.tvDiagSummary);
         TextView tvStepCountBadge = rootView.findViewById(R.id.tvStepCountBadge);
+
         ViewGroup layoutTreatmentCard = rootView.findViewById(R.id.layoutTreatmentPlanCard);
         View layoutTreatmentHeader = rootView.findViewById(R.id.layoutTreatmentHeader);
         LinearLayout layoutTreatmentSteps = rootView.findViewById(R.id.layoutTreatmentSteps);
@@ -109,8 +115,8 @@ public final class DiagnosticReportBinder {
 
         View cardSpecimen = rootView.findViewById(R.id.cardSpecimenViewport);
         View layoutDiagHeader = rootView.findViewById(R.id.layoutDiagnosisHeader);
+        View layoutAudioCard = rootView.findViewById(R.id.layoutAudioPlayerCard);
         View layoutObservation = rootView.findViewById(R.id.layoutObservationSection);
-
         View layoutAiBar = rootView.findViewById(R.id.layoutAiAgronomistBar);
 
         if (ivDiagPhoto != null) {
@@ -123,7 +129,7 @@ public final class DiagnosticReportBinder {
             }
         }
 
-        // 1. Bind real ScanRecord payload & hero captured image details
+        // 1. Bind real ScanRecord payload (no hardcoded disease/crop placeholders)
         if (scan != null) {
             if (tvTimeTag != null) {
                 String relTime = TimeFormatUtils.formatRelativeTime(scan.createdAt);
@@ -131,17 +137,23 @@ public final class DiagnosticReportBinder {
             }
 
             DashboardModels.ScanDiagnosis d = scan.diagnosis;
+            String crop = resolveCropLabel(scan);
+            if (tvCropTag != null) {
+                tvCropTag.setText(crop);
+            }
+
             if (d != null) {
                 if (tvCondition != null) {
-                    tvCondition.setText(!TextUtils.isEmpty(d.condition) ? d.condition : "Early Blight");
+                    tvCondition.setText(!TextUtils.isEmpty(d.condition) ? d.condition.trim() : "Pathology Analysis Complete");
                 }
-                if (tvCropTag != null) {
-                    String crop = !TextUtils.isEmpty(d.detectedCrop)
-                            ? d.detectedCrop
-                            : (!TextUtils.isEmpty(scan.cropType) && !"Unknown Crop".equals(scan.cropType)
-                            ? scan.cropType
-                            : "Tomato • Solanum lycopersicum");
-                    tvCropTag.setText(crop);
+
+                if (tvPathogen != null) {
+                    if (!TextUtils.isEmpty(d.pathogen) && !"null".equalsIgnoreCase(d.pathogen.trim())) {
+                        tvPathogen.setText(d.pathogen.trim());
+                        tvPathogen.setVisibility(View.VISIBLE);
+                    } else {
+                        tvPathogen.setVisibility(View.GONE);
+                    }
                 }
 
                 String sev = !TextUtils.isEmpty(d.severity)
@@ -165,17 +177,43 @@ public final class DiagnosticReportBinder {
                     }
                 }
 
-                if (tvSummary != null) {
-                    tvSummary.setText(!TextUtils.isEmpty(d.summary)
-                            ? d.summary
-                            : "Pathology scan uploaded and recorded in AeroCrop Cloud.");
+                if (tvDiagAffectedBadge != null) {
+                    double affected = resolveAffectedArea(d);
+                    if (affected >= 1.0 && !"healthy".equalsIgnoreCase(sev)) {
+                        tvDiagAffectedBadge.setText(Math.round(affected) + "% Affected");
+                        tvDiagAffectedBadge.setVisibility(View.VISIBLE);
+                    } else {
+                        tvDiagAffectedBadge.setVisibility(View.GONE);
+                    }
                 }
 
-                bindRecommendations(context, d.recommendations, tvStepCountBadge, layoutTreatmentSteps);
+                if (tvSummary != null) {
+                    tvSummary.setText(!TextUtils.isEmpty(d.summary)
+                            ? d.summary.trim()
+                            : "Scan recorded in AeroCrop Cloud.");
+                }
+
+                bindRecommendations(context, d.recommendations, layoutTreatmentCard, tvStepCountBadge, layoutTreatmentSteps);
+            } else {
+                if (tvCondition != null) tvCondition.setText("Leaf Scan Recorded");
+                if (tvPathogen != null) tvPathogen.setVisibility(View.GONE);
+                if (layoutSeverityPill != null) layoutSeverityPill.setVisibility(View.GONE);
+                if (tvDiagNdviBadge != null) tvDiagNdviBadge.setVisibility(View.GONE);
+                if (tvDiagAffectedBadge != null) tvDiagAffectedBadge.setVisibility(View.GONE);
+                if (tvSummary != null) {
+                    tvSummary.setText(!TextUtils.isEmpty(scan.notes) ? scan.notes.trim() : "No diagnostic notes available.");
+                }
+                if (layoutTreatmentCard != null) layoutTreatmentCard.setVisibility(View.GONE);
             }
         }
 
-        // 2. Tactile press-scale springs & input field actions
+        // 2. Real Text-to-Speech Audio Breakdown Player + Animated 4-Bar Equalizer
+        AudioBreakdownController audioController = null;
+        if (layoutAudioCard != null && scan != null) {
+            audioController = new AudioBreakdownController(context, rootView, buildSpokenBreakdown(scan));
+        }
+
+        // 3. Tactile press-scale springs & input field actions
         attachTactileSpring(btnBack, actions != null ? actions::onBack : null);
         attachTactileSpring(btnShare, actions != null ? actions::onShare : null);
 
@@ -206,8 +244,7 @@ public final class DiagnosticReportBinder {
 
         if (etAiPrompt != null) {
             etAiPrompt.setOnEditorActionListener((v, actionId, event) -> {
-                if (actionId == EditorInfo.IME_ACTION_SEND
-                        || actionId == EditorInfo.IME_ACTION_DONE) {
+                if (actionId == EditorInfo.IME_ACTION_SEND || actionId == EditorInfo.IME_ACTION_DONE) {
                     submitQueryAction.run();
                     return true;
                 }
@@ -215,7 +252,7 @@ public final class DiagnosticReportBinder {
             });
         }
 
-        // 3. Smooth Collapsible / Expandable Actionable Treatment Plan
+        // 4. Smooth Collapsible / Expandable Actionable Treatment Plan
         if (layoutTreatmentHeader != null && layoutTreatmentSteps != null) {
             attachTactileSpring(layoutTreatmentHeader, () -> {
                 boolean expanding = layoutTreatmentSteps.getVisibility() != View.VISIBLE;
@@ -236,16 +273,110 @@ public final class DiagnosticReportBinder {
             });
         }
 
-        // 4. Physics-Inspired Staggered Entrance Reveal (320ms, 12dp upward fade cascade)
+        // 5. Physics-Inspired Staggered Entrance Reveal
         playStaggeredEntrance(
                 cardSpecimen,
                 layoutDiagHeader,
+                layoutAudioCard,
                 layoutObservation,
                 layoutTreatmentCard,
                 layoutAiBar
         );
 
-        return new BindingHandle(null);
+        return new BindingHandle(audioController);
+    }
+
+    @NonNull
+    public static String buildShareText(@Nullable DashboardModels.ScanRecord scan) {
+        if (scan == null) return "AeroCrop Diagnostic Report";
+        StringBuilder sb = new StringBuilder();
+        sb.append("AeroCrop Leaf Diagnostic Report\n");
+        sb.append("Crop: ").append(resolveCropLabel(scan)).append("\n");
+        if (!TextUtils.isEmpty(scan.sectorName)) {
+            sb.append("Sector: ").append(scan.sectorName).append("\n");
+        }
+        DashboardModels.ScanDiagnosis d = scan.diagnosis;
+        if (d != null) {
+            if (!TextUtils.isEmpty(d.condition)) {
+                sb.append("Condition: ").append(d.condition).append("\n");
+            }
+            if (!TextUtils.isEmpty(d.pathogen) && !"null".equalsIgnoreCase(d.pathogen)) {
+                sb.append("Pathogen: ").append(d.pathogen).append("\n");
+            }
+            if (!TextUtils.isEmpty(d.severity)) {
+                sb.append("Severity: ").append(UiUtils.formatSeverityBadge(d.severity, d.confidence)).append("\n");
+            }
+            if (d.ndviEstimate > 0) {
+                sb.append("Estimated NDVI: ").append(String.format(Locale.US, "%.2f", d.ndviEstimate)).append("\n");
+            }
+            if (!TextUtils.isEmpty(d.summary)) {
+                sb.append("\nObservation:\n").append(d.summary).append("\n");
+            }
+            if (d.recommendations != null && !d.recommendations.isEmpty()) {
+                sb.append("\nTreatment Plan:\n");
+                for (int i = 0; i < d.recommendations.size(); i++) {
+                    sb.append(i + 1).append(". ").append(d.recommendations.get(i)).append("\n");
+                }
+            }
+        }
+        return sb.toString().trim();
+    }
+
+    @NonNull
+    private static String buildSpokenBreakdown(@NonNull DashboardModels.ScanRecord scan) {
+        StringBuilder speech = new StringBuilder();
+        String crop = resolveCropLabel(scan);
+        DashboardModels.ScanDiagnosis d = scan.diagnosis;
+        if (d == null) {
+            return "Leaf scan recorded for " + crop + ".";
+        }
+
+        speech.append("Diagnosis for ").append(crop).append(". ");
+        if (!TextUtils.isEmpty(d.condition)) {
+            speech.append(d.condition).append(". ");
+        }
+        if (!TextUtils.isEmpty(d.pathogen) && !"null".equalsIgnoreCase(d.pathogen)) {
+            speech.append("Suspected cause: ").append(d.pathogen).append(". ");
+        }
+        if (!TextUtils.isEmpty(d.summary)) {
+            speech.append(d.summary).append(" ");
+        }
+        if (d.recommendations != null && !d.recommendations.isEmpty()) {
+            speech.append("Recommended actions. ");
+            for (int i = 0; i < d.recommendations.size(); i++) {
+                String step = d.recommendations.get(i);
+                if (!TextUtils.isEmpty(step)) {
+                    speech.append("Step ").append(i + 1).append(": ").append(step).append(". ");
+                }
+            }
+        }
+        return speech.toString().trim();
+    }
+
+    @NonNull
+    private static String resolveCropLabel(@NonNull DashboardModels.ScanRecord scan) {
+        if (scan.diagnosis != null
+                && !TextUtils.isEmpty(scan.diagnosis.detectedCrop)
+                && !"Unknown".equalsIgnoreCase(scan.diagnosis.detectedCrop)
+                && !"Unknown Crop".equalsIgnoreCase(scan.diagnosis.detectedCrop)) {
+            return scan.diagnosis.detectedCrop.trim();
+        }
+        if (!TextUtils.isEmpty(scan.cropType)
+                && !"Unknown".equalsIgnoreCase(scan.cropType)
+                && !"Unknown Crop".equalsIgnoreCase(scan.cropType)) {
+            return scan.cropType.trim();
+        }
+        return "Leaf Specimen";
+    }
+
+    private static double resolveAffectedArea(@NonNull DashboardModels.ScanDiagnosis d) {
+        if (d.affectedAreaPercent != null && d.affectedAreaPercent > 0) {
+            return d.affectedAreaPercent;
+        }
+        if (d.visualMetrics != null) {
+            return d.visualMetrics.lesionPercent + d.visualMetrics.chlorosisPercent;
+        }
+        return 0.0;
     }
 
     private static void applySeverityPill(
@@ -271,7 +402,10 @@ public final class DiagnosticReportBinder {
             dotRes = R.drawable.ic_status_dot_emerald;
         }
 
-        if (pillContainer != null) pillContainer.setBackgroundResource(bgRes);
+        if (pillContainer != null) {
+            pillContainer.setVisibility(View.VISIBLE);
+            pillContainer.setBackgroundResource(bgRes);
+        }
         if (dotView != null) dotView.setImageResource(dotRes);
         if (labelView != null) {
             labelView.setText(UiUtils.formatSeverityBadge(severity, confidence));
@@ -282,23 +416,28 @@ public final class DiagnosticReportBinder {
     private static void bindRecommendations(
             @NonNull Context context,
             @Nullable List<String> recommendations,
+            @Nullable ViewGroup treatmentCard,
             @Nullable TextView tvStepCountBadge,
             @Nullable LinearLayout stepsContainer
     ) {
-        if (recommendations == null || recommendations.isEmpty() || stepsContainer == null) return;
+        if (stepsContainer == null) return;
+        stepsContainer.removeAllViews();
 
-        int count = recommendations.size();
-        if (tvStepCountBadge != null) {
-            tvStepCountBadge.setText(count + (count == 1 ? " Step" : " Steps"));
+        if (recommendations == null || recommendations.isEmpty()) {
+            if (treatmentCard != null) treatmentCard.setVisibility(View.GONE);
+            return;
         }
 
-        stepsContainer.removeAllViews();
+        if (treatmentCard != null) treatmentCard.setVisibility(View.VISIBLE);
+
         int pad = UiUtils.dpToPx(context, 13);
         int badgeSize = UiUtils.dpToPx(context, 26);
+        int rendered = 0;
 
-        for (int i = 0; i < count; i++) {
-            String stepText = recommendations.get(i);
-            if (TextUtils.isEmpty(stepText)) continue;
+        for (String rawStep : recommendations) {
+            if (TextUtils.isEmpty(rawStep)) continue;
+            String stepText = rawStep.trim();
+            if (stepText.isEmpty()) continue;
 
             LinearLayout row = new LinearLayout(context);
             row.setOrientation(LinearLayout.HORIZONTAL);
@@ -309,11 +448,11 @@ public final class DiagnosticReportBinder {
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
             );
-            rowParams.topMargin = UiUtils.dpToPx(context, i == 0 ? 14 : 8);
+            rowParams.topMargin = UiUtils.dpToPx(context, rendered == 0 ? 14 : 8);
             row.setLayoutParams(rowParams);
 
             TextView tvNum = new TextView(context);
-            tvNum.setText(String.valueOf(i + 1));
+            tvNum.setText(String.valueOf(rendered + 1));
             tvNum.setGravity(Gravity.CENTER);
             tvNum.setBackgroundResource(R.drawable.bg_step_number);
             tvNum.setTextColor(Color.parseColor("#34D399"));
@@ -322,7 +461,7 @@ public final class DiagnosticReportBinder {
             tvNum.setLayoutParams(new LinearLayout.LayoutParams(badgeSize, badgeSize));
 
             TextView tvBody = new TextView(context);
-            tvBody.setText(stepText.trim());
+            tvBody.setText(stepText);
             tvBody.setTextColor(Color.parseColor("#E2ECE7"));
             tvBody.setTextSize(13f);
             tvBody.setLineSpacing(UiUtils.dpToPx(context, 2), 1f);
@@ -337,13 +476,22 @@ public final class DiagnosticReportBinder {
             row.addView(tvNum);
             row.addView(tvBody);
             stepsContainer.addView(row);
+            rendered++;
+        }
+
+        if (rendered == 0 && treatmentCard != null) {
+            treatmentCard.setVisibility(View.GONE);
+            return;
+        }
+        if (tvStepCountBadge != null) {
+            tvStepCountBadge.setText(rendered + (rendered == 1 ? " Step" : " Steps"));
         }
     }
 
     public static void playStaggeredEntrance(@Nullable View... elements) {
         long delay = 30L;
         for (View element : elements) {
-            if (element == null) continue;
+            if (element == null || element.getVisibility() != View.VISIBLE) continue;
             float offsetPx = UiUtils.dpToPx(element.getContext(), 12);
             element.setAlpha(0f);
             element.setTranslationY(offsetPx);
@@ -391,5 +539,157 @@ public final class DiagnosticReportBinder {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             if (onClickAction != null) onClickAction.run();
         });
+    }
+
+    /**
+     * Real Android TextToSpeech playback controller with live 4-bar equalizer animation.
+     */
+    private static final class AudioBreakdownController {
+        private final Context appContext;
+        private final Handler mainHandler = new Handler(Looper.getMainLooper());
+        private final String spokenScript;
+        private final TextView tvStatus;
+        private final ImageView ivPlayIcon;
+        private final View[] eqBars;
+
+        private TextToSpeech tts;
+        private AnimatorSet eqAnimator;
+        private boolean ttsReady = false;
+        private boolean pendingPlay = false;
+        private boolean isPlaying = false;
+        private boolean released = false;
+
+        AudioBreakdownController(@NonNull Context context, @NonNull View rootView, @NonNull String script) {
+            this.appContext = context.getApplicationContext();
+            this.spokenScript = script;
+            View audioCard = rootView.findViewById(R.id.layoutAudioPlayerCard);
+            this.tvStatus = rootView.findViewById(R.id.tvAudioPlayerStatus);
+            this.ivPlayIcon = rootView.findViewById(R.id.ivAudioPlayIcon);
+            this.eqBars = new View[]{
+                    rootView.findViewById(R.id.eqBar1),
+                    rootView.findViewById(R.id.eqBar2),
+                    rootView.findViewById(R.id.eqBar3),
+                    rootView.findViewById(R.id.eqBar4)
+            };
+
+            initTts();
+            attachTactileSpring(audioCard, this::togglePlayback);
+        }
+
+        private void initTts() {
+            tts = new TextToSpeech(appContext, status -> {
+                if (released) return;
+                if (status == TextToSpeech.SUCCESS) {
+                    int langResult = tts.setLanguage(Locale.US);
+                    ttsReady = langResult != TextToSpeech.LANG_MISSING_DATA
+                            && langResult != TextToSpeech.LANG_NOT_SUPPORTED;
+                    tts.setSpeechRate(0.98f);
+                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
+                        @Override
+                        public void onStart(String utteranceId) {
+                            mainHandler.post(() -> setPlayingUi(true, "Speaking diagnosis & treatment..."));
+                        }
+
+                        @Override
+                        public void onDone(String utteranceId) {
+                            mainHandler.post(() -> setPlayingUi(false, "Playback complete • Tap to replay"));
+                        }
+
+                        @Override
+                        public void onError(String utteranceId) {
+                            mainHandler.post(() -> setPlayingUi(false, "Audio playback error • Tap to retry"));
+                        }
+                    });
+                    if (pendingPlay && ttsReady) {
+                        pendingPlay = false;
+                        startSpeaking();
+                    }
+                } else {
+                    ttsReady = false;
+                }
+            });
+        }
+
+        private void togglePlayback() {
+            if (released) return;
+            if (isPlaying) {
+                stopSpeaking();
+                return;
+            }
+            if (!ttsReady) {
+                pendingPlay = true;
+                if (tvStatus != null) tvStatus.setText("Preparing audio voice...");
+                Toast.makeText(appContext, "Initializing voice engine...", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            startSpeaking();
+        }
+
+        private void startSpeaking() {
+            if (released || tts == null || TextUtils.isEmpty(spokenScript)) return;
+            setPlayingUi(true, "Speaking diagnosis & treatment...");
+            tts.speak(spokenScript, TextToSpeech.QUEUE_FLUSH, null, "aerocrop_diag_audio");
+        }
+
+        private void stopSpeaking() {
+            pendingPlay = false;
+            if (tts != null) {
+                tts.stop();
+            }
+            setPlayingUi(false, "Tap to listen to diagnosis & treatment");
+        }
+
+        private void setPlayingUi(boolean playing, @NonNull String statusText) {
+            if (released) return;
+            isPlaying = playing;
+            if (tvStatus != null) tvStatus.setText(statusText);
+            if (ivPlayIcon != null) {
+                ivPlayIcon.setImageResource(playing ? R.drawable.ic_listen : R.drawable.ic_play_triangle);
+            }
+            if (playing) {
+                startEqualizer();
+            } else {
+                stopEqualizer();
+            }
+        }
+
+        private void startEqualizer() {
+            stopEqualizer();
+            AnimatorSet set = new AnimatorSet();
+            long[] durations = {340L, 460L, 380L, 500L};
+            float[] mins = {0.30f, 0.25f, 0.35f, 0.28f};
+            for (int i = 0; i < eqBars.length; i++) {
+                View bar = eqBars[i];
+                if (bar == null) continue;
+                bar.setPivotY(bar.getHeight() > 0 ? bar.getHeight() : 16f);
+                ObjectAnimator anim = ObjectAnimator.ofFloat(bar, "scaleY", mins[i], 1.15f);
+                anim.setDuration(durations[i]);
+                anim.setRepeatCount(ValueAnimator.INFINITE);
+                anim.setRepeatMode(ValueAnimator.REVERSE);
+                set.playTogether(anim);
+            }
+            eqAnimator = set;
+            eqAnimator.start();
+        }
+
+        private void stopEqualizer() {
+            if (eqAnimator != null) {
+                eqAnimator.cancel();
+                eqAnimator = null;
+            }
+            for (View bar : eqBars) {
+                if (bar != null) bar.setScaleY(1f);
+            }
+        }
+
+        void release() {
+            released = true;
+            stopEqualizer();
+            if (tts != null) {
+                tts.stop();
+                tts.shutdown();
+                tts = null;
+            }
+        }
     }
 }
