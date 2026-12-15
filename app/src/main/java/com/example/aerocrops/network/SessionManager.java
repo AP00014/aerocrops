@@ -25,6 +25,7 @@ public class SessionManager {
     private static final String KEY_PRIMARY_FARM_ID = "primary_farm_id";
     private static final String KEY_PHONE = "phone";
     private static final String KEY_ROLE = "role";
+    private static final String KEY_AI_VOICE = "ai_voice_name";
     private static final String KEY_REMEMBER_ME = "remember_me";
 
     private final SharedPreferences prefs;
@@ -127,6 +128,16 @@ public class SessionManager {
     @Nullable
     public String getRole() {
         return prefs.getString(KEY_ROLE, null);
+    }
+
+    public String getPreferredAiVoice() {
+        return prefs.getString(KEY_AI_VOICE, "Sulafat");
+    }
+
+    public void setPreferredAiVoice(@Nullable String voiceName) {
+        if (!TextUtils.isEmpty(voiceName)) {
+            prefs.edit().putString(KEY_AI_VOICE, voiceName.trim()).apply();
+        }
     }
 
     public boolean isRemembered() {

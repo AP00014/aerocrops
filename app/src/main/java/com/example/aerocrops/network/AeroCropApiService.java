@@ -8,6 +8,7 @@ import java.util.List;
 
 import okhttp3.MultipartBody;
 import okhttp3.RequestBody;
+import okhttp3.ResponseBody;
 import retrofit2.Call;
 import retrofit2.http.Body;
 import retrofit2.http.DELETE;
@@ -95,9 +96,12 @@ public interface AeroCropApiService {
     @DELETE("scans/{scanId}")
     Call<ApiResponse<Object>> deleteScan(@Path("scanId") String scanId);
 
-    // --- AI Agronomist Chat ---
+    // --- AI Agronomist Chat & Neural Voice ---
     @POST("agronomist/chat")
     Call<ApiResponse<DashboardModels.AgronomistChatResponse>> chatWithAgronomist(
             @Body DashboardModels.AgronomistChatRequest body
     );
+
+    @POST("agronomist/speak")
+    Call<ResponseBody> speakAgronomist(@Body DashboardModels.AgronomistSpeakRequest body);
 }

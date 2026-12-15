@@ -30,6 +30,7 @@ import com.example.aerocrops.network.models.ApiResponse;
 import com.example.aerocrops.network.models.AuthModels;
 import com.example.aerocrops.scanner.DiagnosticReportBinder;
 import com.example.aerocrops.scanner.RecentScansActivity;
+import com.example.aerocrops.scanner.ui.AgronomistVoicePlayer;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -44,15 +45,26 @@ public class ProfileActivity extends AppCompatActivity {
     private AeroCropApiService apiService;
     private SessionManager sessionManager;
 
+    private static final String[] VOICE_IDS = {"Sulafat", "Aoede", "Charon", "Kore", "Zephyr"};
+    private static final String[] VOICE_LABELS = {
+            "Sulafat — Warm & Natural (Default)",
+            "Aoede — Relaxed & Conversational",
+            "Charon — Calm & Informative (Male)",
+            "Kore — Clear & Professional",
+            "Zephyr — Bright & Upbeat"
+    };
+
     private TextView tvInitials;
     private TextView tvHeaderName;
     private TextView tvEmail;
     private TextView tvRole;
+    private TextView tvSelectedAiVoice;
     private EditText etFullName;
     private EditText etFarmName;
     private EditText etPhone;
     private View btnSave;
     private TextView tvSaveLabel;
+    private AgronomistVoicePlayer previewPlayer;
     private boolean isSaving = false;
 
     @Override
@@ -84,11 +96,13 @@ public class ProfileActivity extends AppCompatActivity {
         tvHeaderName = findViewById(R.id.tvProfileHeaderName);
         tvEmail = findViewById(R.id.tvProfileEmail);
         tvRole = findViewById(R.id.tvProfileRole);
+        tvSelectedAiVoice = findViewById(R.id.tvSelectedAiVoice);
         etFullName = findViewById(R.id.etProfileFullName);
         etFarmName = findViewById(R.id.etProfileFarmName);
         etPhone = findViewById(R.id.etProfilePhone);
         btnSave = findViewById(R.id.btnSaveProfile);
         tvSaveLabel = findViewById(R.id.tvSaveProfileLabel);
+        previewPlayer = new AgronomistVoicePlayer(this, null);
 
         populateFromCache();
         fetchProfile();
@@ -99,6 +113,8 @@ public class ProfileActivity extends AppCompatActivity {
                 () -> RecentScansActivity.launch(this));
         DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileOpenFields),
                 () -> FieldsActivity.launch(this));
+        DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileSelectVoice),
+                this::showVoiceSelectorDialog);
         DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileSignOut), this::confirmSignOut);
     }
 
@@ -119,6 +135,48 @@ public class ProfileActivity extends AppCompatActivity {
         if (!TextUtils.isEmpty(farm) && etFarmName != null) etFarmName.setText(farm);
         if (!TextUtils.isEmpty(phone) && etPhone != null) etPhone.setText(phone);
         if (!TextUtils.isEmpty(role) && tvRole != null) tvRole.setText(role);
+        if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(sessionManager.getPreferredAiVoice());
+    }
+
+    private void showVoiceSelectorDialog() {
+        String current = sessionManager.getPreferredAiVoice();
+        int checked = 0;
+        for (int i = 0; i < VOICE_IDS.length; i++) {
+            if (VOICE_IDS[i].equalsIgnoreCase(current)) {
+                checked = i;
+                break;
+            }
+        }
+        final int[] picked = {checked};
+        new AlertDialog.Builder(this)
+                .setTitle("Choose AI Agronomist Voice")
+                .setSingleChoiceItems(VOICE_LABELS, checked, (dialog, which) -> picked[0] = which)
+                .setNeutralButton("Preview", (dialog, which) -> {
+                    String chosen = VOICE_IDS[picked[0]];
+                    sessionManager.setPreferredAiVoice(chosen);
+                    if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(chosen);
+                    Toast.makeText(this, "Previewing " + chosen + " voice...", Toast.LENGTH_SHORT).show();
+                    if (previewPlayer != null) {
+                        previewPlayer.speak("Hello! I am your AeroCrop agronomist assistant. Your foliage looks vibrant and healthy.");
+                    }
+                })
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Use Voice", (dialog, which) -> {
+                    String chosen = VOICE_IDS[picked[0]];
+                    sessionManager.setPreferredAiVoice(chosen);
+                    if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(chosen);
+                    Toast.makeText(this, "AI voice set to " + chosen, Toast.LENGTH_SHORT).show();
+                })
+                .show();
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (previewPlayer != null) {
+            previewPlayer.release();
+            previewPlayer = null;
+        }
+        super.onDestroy();
     }
 
     private void fetchProfile() {

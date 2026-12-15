@@ -7,10 +7,6 @@ import android.annotation.SuppressLint;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
-import android.os.Handler;
-import android.os.Looper;
-import android.speech.tts.TextToSpeech;
-import android.speech.tts.UtteranceProgressListener;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.HapticFeedbackConstants;
@@ -22,7 +18,6 @@ import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
@@ -35,6 +30,7 @@ import com.example.aerocrops.common.RemoteImageLoader;
 import com.example.aerocrops.common.TimeFormatUtils;
 import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.models.DashboardModels;
+import com.example.aerocrops.scanner.ui.AgronomistVoicePlayer;
 
 import java.util.List;
 import java.util.Locale;
@@ -542,25 +538,19 @@ public final class DiagnosticReportBinder {
     }
 
     /**
-     * Real Android TextToSpeech playback controller with live 4-bar equalizer animation.
+     * Natural Gemini 2.5 Neural Voice playback controller with live 4-bar equalizer animation.
      */
     private static final class AudioBreakdownController {
-        private final Context appContext;
-        private final Handler mainHandler = new Handler(Looper.getMainLooper());
         private final String spokenScript;
         private final TextView tvStatus;
         private final ImageView ivPlayIcon;
         private final View[] eqBars;
+        private final AgronomistVoicePlayer voicePlayer;
 
-        private TextToSpeech tts;
         private AnimatorSet eqAnimator;
-        private boolean ttsReady = false;
-        private boolean pendingPlay = false;
-        private boolean isPlaying = false;
         private boolean released = false;
 
         AudioBreakdownController(@NonNull Context context, @NonNull View rootView, @NonNull String script) {
-            this.appContext = context.getApplicationContext();
             this.spokenScript = script;
             View audioCard = rootView.findViewById(R.id.layoutAudioPlayerCard);
             this.tvStatus = rootView.findViewById(R.id.tvAudioPlayerStatus);
@@ -572,76 +562,49 @@ public final class DiagnosticReportBinder {
                     rootView.findViewById(R.id.eqBar4)
             };
 
-            initTts();
-            attachTactileSpring(audioCard, this::togglePlayback);
-        }
+            this.voicePlayer = new AgronomistVoicePlayer(context, new AgronomistVoicePlayer.PlaybackListener() {
+                @Override
+                public void onLoading(@NonNull String voiceName) {
+                    if (released) return;
+                    if (tvStatus != null) tvStatus.setText("Preparing " + voiceName + " AI voice...");
+                    if (ivPlayIcon != null) ivPlayIcon.setImageResource(R.drawable.ic_listen);
+                }
 
-        private void initTts() {
-            tts = new TextToSpeech(appContext, status -> {
-                if (released) return;
-                if (status == TextToSpeech.SUCCESS) {
-                    int langResult = tts.setLanguage(Locale.US);
-                    ttsReady = langResult != TextToSpeech.LANG_MISSING_DATA
-                            && langResult != TextToSpeech.LANG_NOT_SUPPORTED;
-                    tts.setSpeechRate(0.98f);
-                    tts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
-                        @Override
-                        public void onStart(String utteranceId) {
-                            mainHandler.post(() -> setPlayingUi(true, "Speaking diagnosis & treatment..."));
-                        }
+                @Override
+                public void onPlaying(@NonNull String voiceLabel) {
+                    setPlayingUi(true, "Speaking (" + voiceLabel + ") • Tap to stop");
+                }
 
-                        @Override
-                        public void onDone(String utteranceId) {
-                            mainHandler.post(() -> setPlayingUi(false, "Playback complete • Tap to replay"));
-                        }
+                @Override
+                public void onCompleted() {
+                    setPlayingUi(false, "Playback complete • Tap to replay");
+                }
 
-                        @Override
-                        public void onError(String utteranceId) {
-                            mainHandler.post(() -> setPlayingUi(false, "Audio playback error • Tap to retry"));
-                        }
-                    });
-                    if (pendingPlay && ttsReady) {
-                        pendingPlay = false;
-                        startSpeaking();
-                    }
-                } else {
-                    ttsReady = false;
+                @Override
+                public void onStopped() {
+                    setPlayingUi(false, "Tap to listen to diagnosis & treatment");
+                }
+
+                @Override
+                public void onError(@NonNull String message) {
+                    setPlayingUi(false, message + " • Tap to retry");
                 }
             });
+
+            attachTactileSpring(audioCard, this::togglePlayback);
         }
 
         private void togglePlayback() {
             if (released) return;
-            if (isPlaying) {
-                stopSpeaking();
-                return;
+            if (voicePlayer.isBusy()) {
+                voicePlayer.stop();
+            } else {
+                voicePlayer.speak(spokenScript);
             }
-            if (!ttsReady) {
-                pendingPlay = true;
-                if (tvStatus != null) tvStatus.setText("Preparing audio voice...");
-                Toast.makeText(appContext, "Initializing voice engine...", Toast.LENGTH_SHORT).show();
-                return;
-            }
-            startSpeaking();
-        }
-
-        private void startSpeaking() {
-            if (released || tts == null || TextUtils.isEmpty(spokenScript)) return;
-            setPlayingUi(true, "Speaking diagnosis & treatment...");
-            tts.speak(spokenScript, TextToSpeech.QUEUE_FLUSH, null, "aerocrop_diag_audio");
-        }
-
-        private void stopSpeaking() {
-            pendingPlay = false;
-            if (tts != null) {
-                tts.stop();
-            }
-            setPlayingUi(false, "Tap to listen to diagnosis & treatment");
         }
 
         private void setPlayingUi(boolean playing, @NonNull String statusText) {
             if (released) return;
-            isPlaying = playing;
             if (tvStatus != null) tvStatus.setText(statusText);
             if (ivPlayIcon != null) {
                 ivPlayIcon.setImageResource(playing ? R.drawable.ic_listen : R.drawable.ic_play_triangle);
@@ -685,11 +648,7 @@ public final class DiagnosticReportBinder {
         void release() {
             released = true;
             stopEqualizer();
-            if (tts != null) {
-                tts.stop();
-                tts.shutdown();
-                tts = null;
-            }
+            voicePlayer.release();
         }
     }
 }

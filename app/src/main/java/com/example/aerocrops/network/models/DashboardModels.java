@@ -441,4 +441,17 @@ public final class DashboardModels {
         @SerializedName("suggestedFollowUps")
         public List<String> suggestedFollowUps;
     }
+
+    public static class AgronomistSpeakRequest {
+        @SerializedName("text")
+        public final String text;
+
+        @SerializedName("voice")
+        public final String voice;
+
+        public AgronomistSpeakRequest(String text, String voice) {
+            this.text = text;
+            this.voice = voice;
+        }
+    }
 }

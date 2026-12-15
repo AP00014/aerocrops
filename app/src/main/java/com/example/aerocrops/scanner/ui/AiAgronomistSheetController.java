@@ -10,7 +10,6 @@ import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
 import android.speech.SpeechRecognizer;
-import android.speech.tts.TextToSpeech;
 import android.text.TextUtils;
 import android.view.Gravity;
 import android.view.LayoutInflater;
@@ -133,15 +132,42 @@ public final class AiAgronomistSheetController {
             btnCollapse.setOnClickListener(v -> dialog.dismiss());
         }
 
-        // Real TextToSpeech engine for spoken AI Agronomist responses
+        // Real Gemini 2.5 Neural Voice engine for spoken AI Agronomist responses
         final boolean[] autoSpeakEnabled = {autoStartVoice};
-        final boolean[] ttsReady = {false};
-        final TextToSpeech[] ttsHolder = {null};
-        ttsHolder[0] = new TextToSpeech(context.getApplicationContext(), status -> {
-            if (status == TextToSpeech.SUCCESS && ttsHolder[0] != null) {
-                int res = ttsHolder[0].setLanguage(Locale.US);
-                ttsReady[0] = res != TextToSpeech.LANG_MISSING_DATA && res != TextToSpeech.LANG_NOT_SUPPORTED;
-                ttsHolder[0].setSpeechRate(0.98f);
+        final AgronomistVoicePlayer voicePlayer = new AgronomistVoicePlayer(context, new AgronomistVoicePlayer.PlaybackListener() {
+            @Override
+            public void onLoading(@NonNull String voiceName) {
+                if (dialog.isShowing() && tvSubtitle != null) {
+                    tvSubtitle.setText("Preparing " + voiceName + " AI voice...");
+                }
+            }
+
+            @Override
+            public void onPlaying(@NonNull String voiceLabel) {
+                if (dialog.isShowing() && tvSubtitle != null) {
+                    tvSubtitle.setText("Speaking with " + voiceLabel + "...");
+                }
+            }
+
+            @Override
+            public void onCompleted() {
+                if (dialog.isShowing() && tvSubtitle != null) {
+                    String cond = !TextUtils.isEmpty(scanContext.condition) ? scanContext.condition : "Leaf Specimen";
+                    String crop = !TextUtils.isEmpty(scanContext.cropType) && !"Unknown Crop".equalsIgnoreCase(scanContext.cropType)
+                            ? scanContext.cropType + " • "
+                            : "";
+                    tvSubtitle.setText(crop + cond);
+                }
+            }
+
+            @Override
+            public void onStopped() {
+                onCompleted();
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                onCompleted();
             }
         });
 
@@ -156,21 +182,21 @@ public final class AiAgronomistSheetController {
         if (btnSpeakToggle != null) {
             btnSpeakToggle.setOnClickListener(v -> {
                 autoSpeakEnabled[0] = !autoSpeakEnabled[0];
-                if (!autoSpeakEnabled[0] && ttsHolder[0] != null) {
-                    ttsHolder[0].stop();
+                if (!autoSpeakEnabled[0]) {
+                    voicePlayer.stop();
                 }
                 updateSpeakToggleUi.run();
                 Toast.makeText(
                         context,
-                        autoSpeakEnabled[0] ? "Voice replies enabled" : "Voice replies muted",
+                        autoSpeakEnabled[0] ? "AI voice replies enabled" : "AI voice replies muted",
                         Toast.LENGTH_SHORT
                 ).show();
             });
         }
 
         final java.util.function.Consumer<String> speakText = (text) -> {
-            if (ttsHolder[0] != null && ttsReady[0] && !TextUtils.isEmpty(text)) {
-                ttsHolder[0].speak(text, TextToSpeech.QUEUE_FLUSH, null, "aerocrop_ai_reply");
+            if (!TextUtils.isEmpty(text)) {
+                voicePlayer.speak(text);
             }
         };
 
@@ -238,7 +264,7 @@ public final class AiAgronomistSheetController {
             if (TextUtils.isEmpty(trimmed) || isRequestInFlight[0]) return;
 
             isRequestInFlight[0] = true;
-            if (ttsHolder[0] != null) ttsHolder[0].stop();
+            voicePlayer.stop();
 
             addChatMessage(context, layoutMessages, scrollMessages, trimmed, true, null, null);
             View thinkingBubble = addChatMessage(
@@ -320,7 +346,7 @@ public final class AiAgronomistSheetController {
                 return;
             }
 
-            if (ttsHolder[0] != null) ttsHolder[0].stop();
+            voicePlayer.stop();
 
             if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO)
                     != PackageManager.PERMISSION_GRANTED) {
@@ -445,11 +471,7 @@ public final class AiAgronomistSheetController {
                 recognizerHolder[0].destroy();
                 recognizerHolder[0] = null;
             }
-            if (ttsHolder[0] != null) {
-                ttsHolder[0].stop();
-                ttsHolder[0].shutdown();
-                ttsHolder[0] = null;
-            }
+            voicePlayer.release();
         });
 
         dialog.show();
