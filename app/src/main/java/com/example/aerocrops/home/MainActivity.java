@@ -2,38 +2,70 @@ package com.example.aerocrops.home;
 
 import android.content.Intent;
 import android.os.Bundle;
+import android.text.TextUtils;
 import android.view.View;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
+import androidx.annotation.NonNull;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
-import com.example.aerocrops.scanner.ScannerActivity;
-import com.google.android.material.card.MaterialCardView;
 import com.example.aerocrops.R;
-import com.example.aerocrops.home.NotchedBottomNavBackground;
+import com.example.aerocrops.auth.loginPage;
+import com.example.aerocrops.fields.FieldsActivity;
+import com.example.aerocrops.network.AeroCropApiService;
+import com.example.aerocrops.network.ApiClient;
+import com.example.aerocrops.network.SessionManager;
+import com.example.aerocrops.network.models.ApiResponse;
+import com.example.aerocrops.network.models.DashboardModels;
+import com.example.aerocrops.profile.ProfileActivity;
+import com.example.aerocrops.scanner.DiagnosticReportActivity;
+import com.example.aerocrops.scanner.RecentScansActivity;
+import com.example.aerocrops.scanner.ScannerActivity;
+
+import retrofit2.Call;
+import retrofit2.Callback;
+import retrofit2.Response;
 
 public class MainActivity extends AppCompatActivity {
 
-    private boolean isDroneSurveyMode = false;
+    private AeroCropApiService apiService;
+    private SessionManager sessionManager;
+    private DashboardBinder dashboardBinder;
+    private DashboardModeController modeController;
+    private DashboardModels.ScanRecord latestLeafScan;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+
+        sessionManager = ApiClient.getSessionManager(this);
+        apiService = ApiClient.getService(this);
+
+        if (!sessionManager.isLoggedIn()) {
+            redirectToLogin();
+            return;
+        }
+
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_main);
 
-        // System bar insets handling for edge-to-edge design
         ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.main), (v, insets) -> {
             Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
             v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
             return insets;
         });
 
+        dashboardBinder = new DashboardBinder(this);
+        modeController = new DashboardModeController(this);
+
+        dashboardBinder.bindCachedProfile(sessionManager);
         setupDashboardInteractions();
-        setupModeSwitching();
+        modeController.attach();
 
         View bottomNav = findViewById(R.id.bottom_nav_bar);
         if (bottomNav != null) {
@@ -50,144 +82,119 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (sessionManager != null && sessionManager.isLoggedIn()) {
+            fetchDashboardData();
+        }
+    }
+
+    private void fetchDashboardData() {
+        apiService.getDashboard().enqueue(new Callback<ApiResponse<DashboardModels.DashboardData>>() {
+            @Override
+            public void onResponse(
+                    @NonNull Call<ApiResponse<DashboardModels.DashboardData>> call,
+                    @NonNull Response<ApiResponse<DashboardModels.DashboardData>> response
+            ) {
+                if (isFinishing() || isDestroyed()) return;
+
+                if (response.code() == 401) {
+                    sessionManager.clear();
+                    Toast.makeText(MainActivity.this, "Session expired. Please sign in again.", Toast.LENGTH_SHORT).show();
+                    redirectToLogin();
+                    return;
+                }
+
+                if (response.isSuccessful()
+                        && response.body() != null
+                        && response.body().success
+                        && response.body().data != null) {
+                    DashboardModels.DashboardData data = response.body().data;
+                    latestLeafScan = (data.recentLeafScans != null && !data.recentLeafScans.isEmpty())
+                            ? data.recentLeafScans.get(0)
+                            : null;
+                    dashboardBinder.bindDashboard(data, sessionManager);
+                } else {
+                    String err = ApiResponse.extractErrorMessage(response, "Failed to load dashboard");
+                    Toast.makeText(MainActivity.this, err, Toast.LENGTH_SHORT).show();
+                }
+            }
+
+            @Override
+            public void onFailure(
+                    @NonNull Call<ApiResponse<DashboardModels.DashboardData>> call,
+                    @NonNull Throwable t
+            ) {
+                if (isFinishing() || isDestroyed()) return;
+                Toast.makeText(
+                        MainActivity.this,
+                        "Offline mode: could not reach AeroCrop API",
+                        Toast.LENGTH_SHORT
+                ).show();
+            }
+        });
+    }
+
     private void setupDashboardInteractions() {
-        // Welcome message timer to disappear after 3.5 seconds on app start/restart
         View layoutWelcome = findViewById(R.id.layout_welcome);
         if (layoutWelcome != null) {
             layoutWelcome.postDelayed(() -> {
+                if (isFinishing() || isDestroyed()) return;
                 layoutWelcome.animate()
                         .alpha(0f)
                         .setDuration(500)
                         .withEndAction(() -> layoutWelcome.setVisibility(View.GONE))
                         .start();
-            }, 3500); // 3.5 seconds
+            }, 3500);
         }
-    }
 
-    private void setupModeSwitching() {
-        View cardDrone = findViewById(R.id.card_mode_drone);
-        View cardLeaf = findViewById(R.id.card_mode_leaf);
+        View.OnClickListener openProfile = v -> ProfileActivity.launch(MainActivity.this);
+        View avatar = findViewById(R.id.card_profile_avatar);
+        View navProfile = findViewById(R.id.nav_profile);
+        if (avatar != null) avatar.setOnClickListener(openProfile);
+        if (navProfile != null) navProfile.setOnClickListener(openProfile);
 
-        if (cardDrone != null) {
-            cardDrone.setOnClickListener(v -> {
-                if (!isDroneSurveyMode) {
-                    switchMode(true);
+        View navFields = findViewById(R.id.nav_fields);
+        if (navFields != null) {
+            navFields.setOnClickListener(v -> FieldsActivity.launch(MainActivity.this));
+        }
+
+        View navMissions = findViewById(R.id.nav_missions);
+        if (navMissions != null) {
+            navMissions.setOnClickListener(v -> Toast.makeText(
+                    MainActivity.this,
+                    "Drone missions will be added later — use Scan for phone camera leaf checks.",
+                    Toast.LENGTH_SHORT
+            ).show());
+        }
+
+        View notifications = findViewById(R.id.card_notifications);
+        if (notifications != null) {
+            notifications.setOnClickListener(v -> FieldAlertsSheet.show(MainActivity.this));
+        }
+
+        View seeAllScans = findViewById(R.id.tv_see_all_scans);
+        if (seeAllScans != null) {
+            seeAllScans.setOnClickListener(v -> RecentScansActivity.launch(MainActivity.this));
+        }
+
+        View layoutLeafScans = findViewById(R.id.layout_leaf_scans);
+        if (layoutLeafScans != null) {
+            layoutLeafScans.setOnClickListener(v -> {
+                if (latestLeafScan != null) {
+                    DiagnosticReportActivity.launch(MainActivity.this, latestLeafScan);
+                } else {
+                    RecentScansActivity.launch(MainActivity.this);
                 }
             });
         }
-
-        if (cardLeaf != null) {
-            cardLeaf.setOnClickListener(v -> {
-                if (isDroneSurveyMode) {
-                    switchMode(false);
-                }
-            });
-        }
-
-        updateModeUI(false);
     }
 
-    private void switchMode(boolean toDroneSurvey) {
-        if (isDroneSurveyMode == toDroneSurvey) return;
-        isDroneSurveyMode = toDroneSurvey;
-
-        View cardLeafFeature = findViewById(R.id.card_leaf_feature);
-        View cardDroneFeature = findViewById(R.id.card_drone_feature);
-        View layoutLeafStatus = findViewById(R.id.layout_leaf_status);
-        View layoutDroneStatus = findViewById(R.id.layout_drone_status);
-        View layoutLeafScans = findViewById(R.id.layout_leaf_scans);
-        View layoutDroneScans = findViewById(R.id.layout_drone_scans);
-
-        // Directional horizontal slide animations (coming in/out from left and right)
-        float slideOutDelta = toDroneSurvey ? -80f : 80f;
-        float slideInDelta = toDroneSurvey ? 80f : -80f;
-
-        View activeOldFeature = toDroneSurvey ? cardLeafFeature : cardDroneFeature;
-        View activeOldStatus = toDroneSurvey ? layoutLeafStatus : layoutDroneStatus;
-        View activeOldScans = toDroneSurvey ? layoutLeafScans : layoutDroneScans;
-
-        View activeNewFeature = toDroneSurvey ? cardDroneFeature : cardLeafFeature;
-        View activeNewStatus = toDroneSurvey ? layoutDroneStatus : layoutLeafStatus;
-        View activeNewScans = toDroneSurvey ? layoutDroneScans : layoutLeafScans;
-
-        if (activeOldFeature != null) {
-            activeOldFeature.animate()
-                    .alpha(0f)
-                    .translationX(slideOutDelta)
-                    .setDuration(160)
-                    .withEndAction(() -> {
-                        updateModeUI(toDroneSurvey);
-
-                        if (activeNewFeature != null) {
-                            activeNewFeature.setAlpha(0f);
-                            activeNewFeature.setTranslationX(slideInDelta);
-                            activeNewFeature.animate().alpha(1f).translationX(0f).setDuration(220).start();
-                        }
-                        if (activeNewStatus != null) {
-                            activeNewStatus.setAlpha(0f);
-                            activeNewStatus.setTranslationX(slideInDelta);
-                            activeNewStatus.animate().alpha(1f).translationX(0f).setDuration(220).start();
-                        }
-                        if (activeNewScans != null) {
-                            activeNewScans.setAlpha(0f);
-                            activeNewScans.setTranslationX(slideInDelta);
-                            activeNewScans.animate().alpha(1f).translationX(0f).setDuration(220).start();
-                        }
-                    })
-                    .start();
-        }
-
-        if (activeOldStatus != null) {
-            activeOldStatus.animate().alpha(0f).translationX(slideOutDelta).setDuration(160).start();
-        }
-        if (activeOldScans != null) {
-            activeOldScans.animate().alpha(0f).translationX(slideOutDelta).setDuration(160).start();
-        }
-    }
-
-    private void updateModeUI(boolean toDroneSurvey) {
-        MaterialCardView cardDrone = findViewById(R.id.card_mode_drone);
-        MaterialCardView cardLeaf = findViewById(R.id.card_mode_leaf);
-        View dotDrone = findViewById(R.id.dot_drone_active);
-        View dotLeaf = findViewById(R.id.dot_leaf_active);
-        View cardLeafFeature = findViewById(R.id.card_leaf_feature);
-        View cardDroneFeature = findViewById(R.id.card_drone_feature);
-        View layoutLeafStatus = findViewById(R.id.layout_leaf_status);
-        View layoutDroneStatus = findViewById(R.id.layout_drone_status);
-        View layoutLeafScans = findViewById(R.id.layout_leaf_scans);
-        View layoutDroneScans = findViewById(R.id.layout_drone_scans);
-
-        float density = getResources().getDisplayMetrics().density;
-
-        if (toDroneSurvey) {
-            if (cardDrone != null) cardDrone.setStrokeWidth((int)(2.5f * density));
-            if (cardLeaf != null) cardLeaf.setStrokeWidth(0);
-            if (dotDrone != null) dotDrone.setVisibility(View.VISIBLE);
-            if (dotLeaf != null) dotLeaf.setVisibility(View.GONE);
-            if (cardLeafFeature != null) cardLeafFeature.setVisibility(View.GONE);
-            if (cardDroneFeature != null) cardDroneFeature.setVisibility(View.VISIBLE);
-            if (layoutLeafStatus != null) layoutLeafStatus.setVisibility(View.GONE);
-            if (layoutDroneStatus != null) layoutDroneStatus.setVisibility(View.VISIBLE);
-            if (layoutLeafScans != null) layoutLeafScans.setVisibility(View.GONE);
-            if (layoutDroneScans != null) layoutDroneScans.setVisibility(View.VISIBLE);
-        } else {
-            if (cardDrone != null) cardDrone.setStrokeWidth(0);
-            if (cardLeaf != null) cardLeaf.setStrokeWidth((int)(2.5f * density));
-            if (dotDrone != null) dotDrone.setVisibility(View.GONE);
-            if (dotLeaf != null) dotLeaf.setVisibility(View.VISIBLE);
-            if (cardLeafFeature != null) cardLeafFeature.setVisibility(View.VISIBLE);
-            if (cardDroneFeature != null) cardDroneFeature.setVisibility(View.GONE);
-            if (layoutLeafStatus != null) layoutLeafStatus.setVisibility(View.VISIBLE);
-            if (layoutDroneStatus != null) layoutDroneStatus.setVisibility(View.GONE);
-            if (layoutLeafScans != null) layoutLeafScans.setVisibility(View.VISIBLE);
-            if (layoutDroneScans != null) layoutDroneScans.setVisibility(View.GONE);
-        }
-
-        if (cardLeafFeature != null) { cardLeafFeature.setAlpha(1f); cardLeafFeature.setTranslationX(0f); cardLeafFeature.setTranslationY(0f); }
-        if (cardDroneFeature != null) { cardDroneFeature.setAlpha(1f); cardDroneFeature.setTranslationX(0f); cardDroneFeature.setTranslationY(0f); }
-        if (layoutLeafStatus != null) { layoutLeafStatus.setAlpha(1f); layoutLeafStatus.setTranslationX(0f); layoutLeafStatus.setTranslationY(0f); }
-        if (layoutDroneStatus != null) { layoutDroneStatus.setAlpha(1f); layoutDroneStatus.setTranslationX(0f); layoutDroneStatus.setTranslationY(0f); }
-        if (layoutLeafScans != null) { layoutLeafScans.setAlpha(1f); layoutLeafScans.setTranslationX(0f); layoutLeafScans.setTranslationY(0f); }
-        if (layoutDroneScans != null) { layoutDroneScans.setAlpha(1f); layoutDroneScans.setTranslationX(0f); layoutDroneScans.setTranslationY(0f); }
+    private void redirectToLogin() {
+        Intent intent = new Intent(MainActivity.this, loginPage.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 }

@@ -1,0 +1,39 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="148dp"
+    android:height="148dp"
+    android:viewportWidth="148"
+    android:viewportHeight="148">
+    <!-- Top-Left 16dp Precision Bracket -->
+    <path
+        android:strokeColor="#9934D399"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 6,22 L 6,10 Q 6,6 10,6 L 22,6" />
+    <!-- Top-Right 16dp Precision Bracket -->
+    <path
+        android:strokeColor="#9934D399"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 126,6 L 138,6 Q 142,6 142,10 L 142,22" />
+    <!-- Bottom-Left 16dp Precision Bracket -->
+    <path
+        android:strokeColor="#9934D399"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 6,126 L 6,138 Q 6,142 10,142 L 22,142" />
+    <!-- Bottom-Right 16dp Precision Bracket -->
+    <path
+        android:strokeColor="#9934D399"
+        android:strokeWidth="1.75"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round"
+        android:pathData="M 126,142 L 138,142 Q 142,142 142,138 L 142,126" />
+    <!-- Optical Center Focal Point -->
+    <path
+        android:fillColor="#B334D399"
+        android:pathData="M 74,71.5 A 2.5,2.5 0 1,1 74,76.5 A 2.5,2.5 0 1,1 74,71.5 Z" />
+</vector>

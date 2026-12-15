@@ -1,388 +1,471 @@
 <?xml version="1.0" encoding="utf-8"?>
-<androidx.constraintlayout.widget.ConstraintLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/main"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/login_background"
+    android:background="@color/aero_obsidian_bg"
     tools:context=".auth.Register">
 
-    <!-- Dark Overlay -->
+    <!-- Full-bleed macro leaf photography -->
+    <ImageView
+        android:id="@+id/iv_bg_leaf"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:contentDescription="@null"
+        android:importantForAccessibility="no"
+        android:scaleType="centerCrop"
+        android:src="@drawable/login_background" />
+
+    <!-- Multi-stop emerald-obsidian scrim (55% -> 88% -> 96%) -->
     <View
-        android:id="@+id/view4"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:background="@drawable/gradient_overlay" />
+        android:background="@drawable/bg_auth_scrim" />
 
+    <!-- Responsive keyboard-aware scrollable form -->
     <ScrollView
+        android:id="@+id/scroll_auth"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:fillViewport="true">
+        android:clipToPadding="false"
+        android:fillViewport="true"
+        android:overScrollMode="never"
+        android:scrollbars="none">
 
-        <androidx.constraintlayout.widget.ConstraintLayout
+        <LinearLayout
+            android:id="@+id/ll_scroll_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:paddingBottom="32dp">
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="28dp">
 
-            <!-- Pill Badge: AEROCROP AI -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/pill_badge"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="27dp"
-                app:cardBackgroundColor="#11141A"
-                app:cardCornerRadius="50dp"
-                app:cardElevation="0dp"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toTopOf="parent"
-                app:strokeColor="#2A303C"
-                app:strokeWidth="1dp"
-                tools:layout_editor_absoluteY="27dp" />
+            <!-- Dynamic breathing spacer (compresses smoothly when keyboard opens) -->
+            <View
+                android:id="@+id/view_top_spacer"
+                android:layout_width="match_parent"
+                android:layout_height="18dp" />
 
-            <!-- Title -->
-            <TextView
-                android:id="@+id/tv_title"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:text="Create Account"
-                android:textColor="#FFFFFF"
-                android:textSize="28sp"
-                android:textStyle="bold"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/pill_badge" />
-
-            <!-- Subtitle -->
-            <TextView
-                android:id="@+id/tv_subtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
-                android:text="Join AeroCrop to connect your drone fleet\n&amp; diagnostics"
-                android:textAlignment="center"
-                android:textColor="#D1D5DB"
-                android:textSize="14sp"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/tv_title" />
-
-            <!-- Form Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/login_card"
+            <!-- Minimal Brand Wordmark & Header -->
+            <LinearLayout
+                android:id="@+id/ll_header_group"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginHorizontal="24dp"
-                android:layout_marginTop="24dp"
-                app:cardBackgroundColor="#171A21"
-                app:cardCornerRadius="16dp"
-                app:cardElevation="0dp"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/tv_subtitle"
-                app:strokeColor="#2A303C"
-                app:strokeWidth="1dp">
+                android:orientation="vertical">
 
-                <androidx.constraintlayout.widget.ConstraintLayout
-                    android:layout_width="match_parent"
+                <LinearLayout
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:padding="20dp">
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
-                    <!-- 1. FULL NAME / CALL SIGN -->
+                    <FrameLayout
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="@drawable/bg_brand_emblem">
+
+                        <ImageView
+                            android:layout_width="20dp"
+                            android:layout_height="20dp"
+                            android:layout_gravity="center"
+                            android:contentDescription="@null"
+                            android:src="@drawable/ic_aerocrop_mark" />
+                    </FrameLayout>
+
                     <TextView
-                        android:id="@+id/tv_fullname_label"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:letterSpacing="0.1"
-                        android:text="FULL NAME / CALL SIGN"
-                        android:textColor="#A0AAB2"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toTopOf="parent" />
+                        android:layout_marginStart="10dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.22"
+                        android:text="AEROCROP"
+                        android:textColor="@color/aero_emerald"
+                        android:textSize="12sp" />
+                </LinearLayout>
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_fullname"
+                <TextView
+                    android:id="@+id/tv_title"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.02"
+                    android:text="Create Account"
+                    android:textColor="@color/aero_text_primary"
+                    android:textSize="30sp"
+                    android:textStyle="bold" />
+
+                <TextView
+                    android:id="@+id/tv_subtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="4dp"
+                    android:text="Connect your fleet &amp; diagnostics"
+                    android:textColor="@color/aero_text_secondary"
+                    android:textSize="15sp" />
+            </LinearLayout>
+
+            <!-- 1. FULL NAME -->
+            <LinearLayout
+                android:id="@+id/group_fullname"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="24dp"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.12"
+                    android:text="FULL NAME"
+                    android:textColor="@color/aero_text_label"
+                    android:textSize="11sp" />
+
+                <LinearLayout
+                    android:id="@+id/box_fullname"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_glass_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp">
+
+                    <ImageView
+                        android:id="@+id/iv_fullname_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_auth_user" />
+
+                    <EditText
+                        android:id="@+id/et_fullname"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        app:boxBackgroundColor="#11141A"
-                        app:boxCornerRadiusBottomEnd="8dp"
-                        app:boxCornerRadiusBottomStart="8dp"
-                        app:boxCornerRadiusTopEnd="8dp"
-                        app:boxCornerRadiusTopStart="8dp"
-                        app:boxStrokeColor="#57E8A1"
-                        app:boxStrokeWidth="0dp"
-                        app:boxStrokeWidthFocused="1dp"
-                        app:hintEnabled="false"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tv_fullname_label"
-                        app:startIconDrawable="@android:drawable/ic_menu_myplaces"
-                        app:startIconTint="#A0AAB2">
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:autofillHints="name"
+                        android:background="@null"
+                        android:hint="Dr. Helena Vance"
+                        android:imeOptions="actionNext"
+                        android:inputType="textPersonName|textCapWords"
+                        android:maxLines="1"
+                        android:textColor="@color/aero_text_primary"
+                        android:textColorHint="@color/aero_text_hint"
+                        android:textCursorDrawable="@null"
+                        android:textSize="15sp" />
+                </LinearLayout>
+            </LinearLayout>
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_fullname"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="Dr. Helena Vance"
-                            android:inputType="textPersonName"
-                            android:paddingTop="10dp"
-                            android:paddingBottom="10dp"
-                            android:textColor="#FFFFFF"
-                            android:textColorHint="#505A64" />
-                    </com.google.android.material.textfield.TextInputLayout>
+            <!-- 2. FARM / ORGANIZATION -->
+            <LinearLayout
+                android:id="@+id/group_farm"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
 
-                    <!-- 2. FARM OR COMPANY NAME -->
-                    <TextView
-                        android:id="@+id/tv_farm_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:letterSpacing="0.1"
-                        android:text="FARM OR COMPANY NAME"
-                        android:textColor="#A0AAB2"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/til_fullname" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.12"
+                    android:text="FARM / ORGANIZATION"
+                    android:textColor="@color/aero_text_label"
+                    android:textSize="11sp" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_farm"
+                <LinearLayout
+                    android:id="@+id/box_farm"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_glass_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp">
+
+                    <ImageView
+                        android:id="@+id/iv_farm_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_auth_farm" />
+
+                    <EditText
+                        android:id="@+id/et_farm"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        app:boxBackgroundColor="#11141A"
-                        app:boxCornerRadiusBottomEnd="8dp"
-                        app:boxCornerRadiusBottomStart="8dp"
-                        app:boxCornerRadiusTopEnd="8dp"
-                        app:boxCornerRadiusTopStart="8dp"
-                        app:boxStrokeColor="#57E8A1"
-                        app:boxStrokeWidth="0dp"
-                        app:boxStrokeWidthFocused="1dp"
-                        app:hintEnabled="false"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tv_farm_label"
-                        app:startIconDrawable="@android:drawable/ic_menu_compass"
-                        app:startIconTint="#A0AAB2">
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:background="@null"
+                        android:hint="Solis Agri-Dynamics"
+                        android:imeOptions="actionNext"
+                        android:inputType="textCapWords"
+                        android:maxLines="1"
+                        android:textColor="@color/aero_text_primary"
+                        android:textColorHint="@color/aero_text_hint"
+                        android:textCursorDrawable="@null"
+                        android:textSize="15sp" />
+                </LinearLayout>
+            </LinearLayout>
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_farm"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="Solis Agri-Dynamics"
-                            android:inputType="text"
-                            android:paddingTop="10dp"
-                            android:paddingBottom="10dp"
-                            android:textColor="#FFFFFF"
-                            android:textColorHint="#505A64" />
-                    </com.google.android.material.textfield.TextInputLayout>
+            <!-- 3. EMAIL -->
+            <LinearLayout
+                android:id="@+id/group_email"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
 
-                    <!-- 3. OPERATOR EMAIL -->
-                    <TextView
-                        android:id="@+id/tv_email_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:letterSpacing="0.1"
-                        android:text="OPERATOR EMAIL"
-                        android:textColor="#A0AAB2"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/til_farm" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.12"
+                    android:text="EMAIL"
+                    android:textColor="@color/aero_text_label"
+                    android:textSize="11sp" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_email"
+                <LinearLayout
+                    android:id="@+id/box_email"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_glass_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="16dp">
+
+                    <ImageView
+                        android:id="@+id/iv_email_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_auth_mail" />
+
+                    <EditText
+                        android:id="@+id/et_email"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        app:boxBackgroundColor="#11141A"
-                        app:boxCornerRadiusBottomEnd="8dp"
-                        app:boxCornerRadiusBottomStart="8dp"
-                        app:boxCornerRadiusTopEnd="8dp"
-                        app:boxCornerRadiusTopStart="8dp"
-                        app:boxStrokeColor="#57E8A1"
-                        app:boxStrokeWidth="0dp"
-                        app:boxStrokeWidthFocused="1dp"
-                        app:hintEnabled="false"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tv_email_label"
-                        app:startIconDrawable="@android:drawable/ic_dialog_email"
-                        app:startIconTint="#A0AAB2">
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:autofillHints="emailAddress"
+                        android:background="@null"
+                        android:hint="pilot@aerocrop.ai"
+                        android:imeOptions="actionNext"
+                        android:inputType="textEmailAddress"
+                        android:maxLines="1"
+                        android:textColor="@color/aero_text_primary"
+                        android:textColorHint="@color/aero_text_hint"
+                        android:textCursorDrawable="@null"
+                        android:textSize="15sp" />
+                </LinearLayout>
+            </LinearLayout>
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_email"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="pilot@aerocrop.ai"
-                            android:inputType="textEmailAddress"
-                            android:paddingTop="10dp"
-                            android:paddingBottom="10dp"
-                            android:textColor="#FFFFFF"
-                            android:textColorHint="#505A64" />
-                    </com.google.android.material.textfield.TextInputLayout>
+            <!-- 4. PASSWORD -->
+            <LinearLayout
+                android:id="@+id/group_password"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
 
-                    <!-- 4. PASSWORD -->
-                    <TextView
-                        android:id="@+id/tv_password_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:letterSpacing="0.1"
-                        android:text="PASSWORD"
-                        android:textColor="#A0AAB2"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/til_email" />
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.12"
+                    android:text="PASSWORD"
+                    android:textColor="@color/aero_text_label"
+                    android:textSize="11sp" />
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_password"
+                <LinearLayout
+                    android:id="@+id/box_password"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_glass_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="8dp">
+
+                    <ImageView
+                        android:id="@+id/iv_password_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_auth_lock" />
+
+                    <EditText
+                        android:id="@+id/et_password"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        app:boxBackgroundColor="#11141A"
-                        app:boxCornerRadiusBottomEnd="8dp"
-                        app:boxCornerRadiusBottomStart="8dp"
-                        app:boxCornerRadiusTopEnd="8dp"
-                        app:boxCornerRadiusTopStart="8dp"
-                        app:boxStrokeColor="#57E8A1"
-                        app:boxStrokeWidth="0dp"
-                        app:boxStrokeWidthFocused="1dp"
-                        app:endIconMode="password_toggle"
-                        app:endIconTint="#A0AAB2"
-                        app:hintEnabled="false"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tv_password_label"
-                        app:startIconDrawable="@android:drawable/ic_lock_idle_lock"
-                        app:startIconTint="#A0AAB2">
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:autofillHints="newPassword"
+                        android:background="@null"
+                        android:hint="••••••••••••"
+                        android:imeOptions="actionNext"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:textColor="@color/aero_text_primary"
+                        android:textColorHint="@color/aero_text_hint"
+                        android:textCursorDrawable="@null"
+                        android:textSize="15sp" />
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_password"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="••••••••••••"
-                            android:inputType="textPassword"
-                            android:paddingTop="10dp"
-                            android:paddingBottom="10dp"
-                            android:textColor="#FFFFFF"
-                            android:textColorHint="#505A64" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                    <ImageView
+                        android:id="@+id/iv_password_toggle"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Toggle password visibility"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_auth_eye" />
+                </LinearLayout>
+            </LinearLayout>
 
-                    <!-- 5. CONFIRM PASSWORD -->
-                    <TextView
-                        android:id="@+id/tv_confirm_password_label"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:letterSpacing="0.1"
-                        android:text="CONFIRM PASSWORD"
-                        android:textColor="#A0AAB2"
-                        android:textSize="10sp"
-                        android:textStyle="bold"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/til_password" />
+            <!-- 5. CONFIRM PASSWORD -->
+            <LinearLayout
+                android:id="@+id/group_confirm_password"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:orientation="vertical">
 
-                    <com.google.android.material.textfield.TextInputLayout
-                        android:id="@+id/til_confirm_password"
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="2dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="0.12"
+                    android:text="CONFIRM PASSWORD"
+                    android:textColor="@color/aero_text_label"
+                    android:textSize="11sp" />
+
+                <LinearLayout
+                    android:id="@+id/box_confirm_password"
+                    android:layout_width="match_parent"
+                    android:layout_height="52dp"
+                    android:layout_marginTop="7dp"
+                    android:background="@drawable/bg_glass_input"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingStart="16dp"
+                    android:paddingEnd="8dp">
+
+                    <ImageView
+                        android:id="@+id/iv_confirm_password_icon"
+                        android:layout_width="18dp"
+                        android:layout_height="18dp"
+                        android:contentDescription="@null"
+                        android:src="@drawable/ic_auth_lock" />
+
+                    <EditText
+                        android:id="@+id/et_confirm_password"
                         android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        app:boxBackgroundColor="#11141A"
-                        app:boxCornerRadiusBottomEnd="8dp"
-                        app:boxCornerRadiusBottomStart="8dp"
-                        app:boxCornerRadiusTopEnd="8dp"
-                        app:boxCornerRadiusTopStart="8dp"
-                        app:boxStrokeColor="#57E8A1"
-                        app:boxStrokeWidth="0dp"
-                        app:boxStrokeWidthFocused="1dp"
-                        app:hintEnabled="false"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/tv_confirm_password_label"
-                        app:startIconDrawable="@android:drawable/ic_lock_idle_lock"
-                        app:startIconTint="#A0AAB2">
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="12dp"
+                        android:layout_weight="1"
+                        android:autofillHints="newPassword"
+                        android:background="@null"
+                        android:hint="••••••••••••"
+                        android:imeOptions="actionDone"
+                        android:inputType="textPassword"
+                        android:maxLines="1"
+                        android:textColor="@color/aero_text_primary"
+                        android:textColorHint="@color/aero_text_hint"
+                        android:textCursorDrawable="@null"
+                        android:textSize="15sp" />
 
-                        <com.google.android.material.textfield.TextInputEditText
-                            android:id="@+id/et_confirm_password"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:hint="••••••••••••"
-                            android:inputType="textPassword"
-                            android:paddingTop="10dp"
-                            android:paddingBottom="10dp"
-                            android:textColor="#FFFFFF"
-                            android:textColorHint="#505A64" />
-                    </com.google.android.material.textfield.TextInputLayout>
+                    <ImageView
+                        android:id="@+id/iv_confirm_password_toggle"
+                        android:layout_width="36dp"
+                        android:layout_height="36dp"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:contentDescription="Toggle confirm password visibility"
+                        android:padding="9dp"
+                        android:src="@drawable/ic_auth_eye" />
+                </LinearLayout>
+            </LinearLayout>
 
-                    <!-- Terms Checkbox -->
-                    <CheckBox
-                        android:id="@+id/cb_terms"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:checked="true"
-                        android:text="I agree to the Terms of Service &amp; Privacy Policy"
-                        android:textColor="#A0AAB2"
-                        android:textSize="11sp"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/til_confirm_password" />
+            <!-- Custom Botanical Emerald Terms Checkbox -->
+            <CheckBox
+                android:id="@+id/cb_terms"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="16dp"
+                android:button="@drawable/selector_checkbox_emerald"
+                android:checked="true"
+                android:minHeight="36dp"
+                android:paddingStart="10dp"
+                android:text="I agree to the Terms of Service &amp; Privacy Policy"
+                android:textColor="@color/aero_text_secondary"
+                android:textSize="12.5sp"
+                app:buttonTint="@null" />
 
-                    <!-- Create Account Button -->
-                    <Button
-                        android:id="@+id/btn_register"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="16dp"
-                        android:backgroundTint="#57E8A1"
-                        android:text="Create Account"
-                        android:textColor="#10161D"
-                        android:textStyle="bold"
-                        app:cornerRadius="8dp"
-                        app:layout_constraintEnd_toEndOf="parent"
-                        app:layout_constraintStart_toStartOf="parent"
-                        app:layout_constraintTop_toBottomOf="@+id/cb_terms" />
+            <!-- Primary Emerald CTA Button (54dp height, 14dp radius) -->
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btn_register"
+                android:layout_width="match_parent"
+                android:layout_height="54dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/bg_auth_cta"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.01"
+                android:stateListAnimator="@null"
+                android:text="Create Account"
+                android:textAllCaps="false"
+                android:textColor="@color/aero_forest_ink"
+                android:textSize="16sp"
+                android:textStyle="bold" />
 
-                </androidx.constraintlayout.widget.ConstraintLayout>
-            </com.google.android.material.card.MaterialCardView>
+            <!-- Flexible Spacer pushes footer symmetrically to bottom -->
+            <View
+                android:layout_width="match_parent"
+                android:layout_height="0dp"
+                android:layout_weight="1"
+                android:minHeight="20dp" />
 
-            <!-- Bottom Navigation Link -->
+            <!-- Bottom Navigation Link (symmetric with Login screen) -->
             <LinearLayout
                 android:id="@+id/ll_login_navigation"
-                android:layout_width="wrap_content"
+                android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
+                android:gravity="center"
                 android:orientation="horizontal"
-                app:layout_constraintEnd_toEndOf="parent"
-                app:layout_constraintStart_toStartOf="parent"
-                app:layout_constraintTop_toBottomOf="@+id/login_card">
+                android:paddingVertical="6dp">
 
                 <TextView
                     android:id="@+id/tv_already_account"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Already have an account? "
-                    android:textColor="#FFFFFF"
-                    android:textSize="12sp" />
+                    android:text="Already have an account?  "
+                    android:textColor="@color/aero_text_secondary"
+                    android:textSize="14sp" />
 
                 <TextView
                     android:id="@+id/tv_login_link"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:text="Sign In"
-                    android:textColor="#57E8A1"
-                    android:textSize="12sp"
+                    android:background="?attr/selectableItemBackgroundBorderless"
+                    android:fontFamily="sans-serif-medium"
+                    android:paddingVertical="4dp"
+                    android:text="Sign in"
+                    android:textColor="@color/aero_emerald"
+                    android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
-        </androidx.constraintlayout.widget.ConstraintLayout>
+        </LinearLayout>
     </ScrollView>
 
-</androidx.constraintlayout.widget.ConstraintLayout>
+</FrameLayout>

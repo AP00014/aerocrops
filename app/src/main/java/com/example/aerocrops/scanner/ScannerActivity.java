@@ -1,15 +1,18 @@
 package com.example.aerocrops.scanner;
 
 import android.Manifest;
-import android.animation.ObjectAnimator;
-import android.animation.ValueAnimator;
+import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.graphics.Bitmap;
 import android.graphics.Color;
+import android.net.Uri;
 import android.os.Bundle;
+import android.speech.tts.TextToSpeech;
+import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
+import android.view.LayoutInflater;
 import android.view.View;
 import android.view.animation.DecelerateInterpolator;
-import android.view.animation.LinearInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
@@ -18,275 +21,589 @@ import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.PickVisualMediaRequest;
 import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.appcompat.app.AppCompatActivity;
-import androidx.camera.core.CameraSelector;
-import androidx.camera.core.Preview;
-import androidx.camera.lifecycle.ProcessCameraProvider;
-import androidx.camera.view.PreviewView;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.aerocrops.R;
-import com.google.common.util.concurrent.ListenableFuture;
+import com.example.aerocrops.common.RemoteImageLoader;
+import com.example.aerocrops.network.ApiClient;
+import com.example.aerocrops.network.models.DashboardModels;
+import com.example.aerocrops.scanner.camera.CameraController;
+import com.example.aerocrops.scanner.camera.ImagePreprocessor;
+import com.example.aerocrops.scanner.camera.LeafFrameAnalyzer;
+import com.example.aerocrops.scanner.data.ScanRepository;
+import com.example.aerocrops.scanner.ui.AiAgronomistSheetController;
+import com.example.aerocrops.scanner.ui.ScannerDialogs;
+import com.example.aerocrops.scanner.ui.ScannerHudController;
+import com.google.android.material.bottomsheet.BottomSheetBehavior;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 
+import java.io.File;
+import java.util.List;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+
+/**
+ * Flagship CameraX Scanner Activity powered by live Smart Guidance HUD,
+ * real-time YUV optical CV (lighting, glare, sharpness, foliage lock),
+ * EXIF-aware image preprocessing, and Apple-grade Diagnostic Report bottom sheet.
+ */
 public class ScannerActivity extends AppCompatActivity {
 
-    private PreviewView cameraPreview;
-    private ListenableFuture<ProcessCameraProvider> cameraProviderFuture;
-    
+    public static final String EXTRA_FARM_ID = "extra_farm_id";
+    public static final String EXTRA_SECTOR_ID = "extra_sector_id";
+    public static final String EXTRA_SECTOR_NAME = "extra_sector_name";
+    public static final String EXTRA_CROP_TYPE = "extra_crop_type";
+
+    public static void launchForSector(
+            @NonNull android.content.Context context,
+            @Nullable String farmId,
+            @Nullable String sectorId,
+            @Nullable String sectorName,
+            @Nullable String cropType
+    ) {
+        Intent intent = new Intent(context, ScannerActivity.class);
+        if (!TextUtils.isEmpty(farmId)) intent.putExtra(EXTRA_FARM_ID, farmId);
+        if (!TextUtils.isEmpty(sectorId)) intent.putExtra(EXTRA_SECTOR_ID, sectorId);
+        if (!TextUtils.isEmpty(sectorName)) intent.putExtra(EXTRA_SECTOR_NAME, sectorName);
+        if (!TextUtils.isEmpty(cropType)) intent.putExtra(EXTRA_CROP_TYPE, cropType);
+        context.startActivity(intent);
+    }
+
+    private CameraController cameraController;
+    private ScannerHudController hudController;
+    private ScanRepository scanRepository;
+    private ExecutorService cameraExecutor;
+    private TextToSpeech textToSpeech;
+
+    private String selectedScanType = "leaf";
+    private String selectedScanMode = "STEM_VEIN";
+    private String selectedZoomLabel = "1x MACRO";
+    @Nullable
+    private String selectedFarmId;
+    @Nullable
+    private String selectedSectorId;
+    private String selectedCropType = "Unknown Crop";
+    private String selectedSectorName = "Field Leaf Sample";
+    private boolean isScanning = false;
+
+    @Nullable
+    private Bitmap lastPreviewBitmap;
+
     private final ActivityResultLauncher<String> requestPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
                 if (isGranted) {
-                    startCamera();
+                    cameraController.start(1.0f);
                 } else {
-                    Toast.makeText(this, "Camera permission is required.", Toast.LENGTH_SHORT).show();
-                    finish();
+                    new AlertDialog.Builder(this)
+                            .setTitle("Camera Permission Needed")
+                            .setMessage("Grant camera access to scan leaves live, or pick an existing photo from your gallery.")
+                            .setPositiveButton("Import from Gallery", (d, w) -> launchGalleryPicker())
+                            .setNegativeButton("Close", (d, w) -> finish())
+                            .setCancelable(false)
+                            .show();
                 }
+            });
+
+    private final ActivityResultLauncher<PickVisualMediaRequest> pickMediaLauncher =
+            registerForActivityResult(new ActivityResultContracts.PickVisualMedia(), uri -> {
+                if (uri != null) analyzeGalleryImage(uri);
             });
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
-        // Add nice fade-in animation for a modern transition from the Dashboard
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-        
+
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_camera);
-        
-        cameraPreview = findViewById(R.id.cameraPreview);
 
-        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root), (v, insets) -> {
-            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-            
-            // Apply top inset to topControls (so it pushes down below notch/status bar)
-            View topControls = findViewById(R.id.topControls);
-            if (topControls != null) {
-                topControls.setPadding(0, systemBars.top + 32, 0, 0); 
-            }
-            
-            // Apply bottom inset to captureContainer (so it pushes up above nav bar)
-            View captureContainer = findViewById(R.id.captureContainer);
-            if (captureContainer != null) {
-                captureContainer.setPadding(0, 0, 0, systemBars.bottom + 48); 
-            }
-            
-            return insets;
-        });
+        cameraExecutor = Executors.newSingleThreadExecutor();
+        scanRepository = new ScanRepository(ApiClient.getService(this), ApiClient.getSessionManager(this));
+        hudController = new ScannerHudController(this);
 
+        applyLaunchSectorExtras(getIntent());
+
+        applyWindowInsets();
+        initCameraController();
+        initTextToSpeech();
         setupInteractions();
 
-        // Request camera permissions
+        hudController.startIdleAnimations();
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
-            startCamera();
+            cameraController.start(1.0f);
         } else {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA);
         }
     }
 
+    private void applyLaunchSectorExtras(@Nullable Intent intent) {
+        if (intent == null) return;
+        String farmId = intent.getStringExtra(EXTRA_FARM_ID);
+        String sectorId = intent.getStringExtra(EXTRA_SECTOR_ID);
+        String sectorName = intent.getStringExtra(EXTRA_SECTOR_NAME);
+        String cropType = intent.getStringExtra(EXTRA_CROP_TYPE);
+        if (!TextUtils.isEmpty(farmId)) selectedFarmId = farmId;
+        if (!TextUtils.isEmpty(sectorId)) selectedSectorId = sectorId;
+        if (!TextUtils.isEmpty(sectorName)) selectedSectorName = sectorName;
+        if (!TextUtils.isEmpty(cropType) && !"General Crop".equalsIgnoreCase(cropType)) {
+            selectedCropType = cropType;
+        }
+        if (!TextUtils.isEmpty(sectorName)) {
+            Toast.makeText(this, "Scanning for " + sectorName, Toast.LENGTH_SHORT).show();
+        }
+    }
+
+    private void applyWindowInsets() {
+        ViewCompat.setOnApplyWindowInsetsListener(findViewById(R.id.root), (v, insets) -> {
+            Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
+            View topControls = findViewById(R.id.topControls);
+            if (topControls != null) topControls.setPadding(0, systemBars.top + 24, 0, 0);
+
+            View captureContainer = findViewById(R.id.captureContainer);
+            if (captureContainer != null) captureContainer.setPadding(0, 0, 0, systemBars.bottom + 36);
+            return insets;
+        });
+    }
+
+    private void initCameraController() {
+        cameraController = new CameraController(
+                this,
+                this,
+                findViewById(R.id.cameraPreview),
+                cameraExecutor,
+                new CameraController.Callback() {
+                    @Override
+                    public void onCameraReady(boolean hasFlashUnit, float appliedZoomRatio) {
+                        if (isFinishing() || isDestroyed()) return;
+                        hudController.updateFlashUI(cameraController.isTorchEnabled(), hasFlashUnit);
+                        selectedZoomLabel = hudController.updateZoomUI(appliedZoomRatio);
+                    }
+
+                    @Override
+                    public void onCameraError(@NonNull String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        Toast.makeText(ScannerActivity.this, message, Toast.LENGTH_LONG).show();
+                    }
+
+                    @Override
+                    public void onZoomChanged(float zoomRatio) {
+                        if (isFinishing() || isDestroyed()) return;
+                        selectedZoomLabel = hudController.updateZoomUI(zoomRatio);
+                    }
+
+                    @Override
+                    public void onTapFocus(float x, float y) {
+                        if (isFinishing() || isDestroyed()) return;
+                        hudController.animateFocusRing(x, y);
+                    }
+
+                    @Override
+                    public void onFrameMetrics(@NonNull LeafFrameAnalyzer.FrameMetrics metrics) {
+                        runOnUiThread(() -> hudController.updateLiveHud(metrics));
+                    }
+                }
+        );
+    }
+
+    private void initTextToSpeech() {
+        textToSpeech = new TextToSpeech(this, status -> {
+            if (status == TextToSpeech.SUCCESS) {
+                textToSpeech.setLanguage(Locale.US);
+            }
+        });
+    }
+
     private void setupInteractions() {
         View btnClose = findViewById(R.id.btnClose);
-        if (btnClose != null) {
-            btnClose.setOnClickListener(v -> finish());
+        if (btnClose != null) btnClose.setOnClickListener(v -> finish());
+
+        // Smart Guidance HUD pill interactive tap (enables torch in low light, or lets user tag crop/sector)
+        View hudPill = findViewById(R.id.hudStatusPill);
+        if (hudPill != null) {
+            hudPill.setOnClickListener(v -> {
+                if (isScanning) return;
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                if (hudController.getLastGuidanceState() == LeafFrameAnalyzer.GuidanceState.LOW_LIGHT
+                        && cameraController.hasFlashUnit()
+                        && !cameraController.isTorchEnabled()) {
+                    boolean enabled = cameraController.toggleTorch();
+                    hudController.updateFlashUI(enabled, true);
+                } else {
+                    ScannerDialogs.showCropAndSectorDialog(
+                            this,
+                            selectedCropType,
+                            selectedSectorName,
+                            (crop, sector) -> {
+                                selectedCropType = crop;
+                                selectedSectorName = sector;
+                                Toast.makeText(this, "Target: " + sector, Toast.LENGTH_SHORT).show();
+                            }
+                    );
+                }
+            });
         }
-        
+
         View captureBtn = findViewById(R.id.btnCaptureInner);
         if (captureBtn != null) {
             captureBtn.setOnClickListener(v -> {
-                // Haptic feedback for tactile feel
+                if (isScanning) return;
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                
-                // Snappy press animation with spring/overshoot recovery
-                v.animate().scaleX(0.85f).scaleY(0.85f).setDuration(80)
-                    .setInterpolator(new DecelerateInterpolator())
-                    .withEndAction(() -> 
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(200)
-                         .setInterpolator(new OvershootInterpolator(1.5f))
-                         .start()
-                    ).start();
-                
-                startScanningProcess();
+                animateShutterPress(v);
+                captureAndAnalyzeLeaf();
             });
         }
 
-        // Set up the recent scans thumbnail
         View btnRecentScans = findViewById(R.id.btnRecentScans);
         if (btnRecentScans != null) {
             btnRecentScans.setOnClickListener(v -> {
-                // Subtle tap animation for the thumbnail
-                v.animate().scaleX(0.9f).scaleY(0.9f).setDuration(80)
-                    .withEndAction(() -> 
-                        v.animate().scaleX(1f).scaleY(1f).setDuration(150).start()
-                    ).start();
-                
-                Toast.makeText(this, "Opening recent scans...", Toast.LENGTH_SHORT).show();
+                if (isScanning) return;
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                RecentScansActivity.launch(this);
             });
         }
 
-        // --- AI Glowing Border Idle Animation ---
-        View aiGradientRing = findViewById(R.id.aiGradientRing);
-        if (aiGradientRing != null) {
-            // Elegant, continuous rotating sweep gradient
-            ObjectAnimator rotate = ObjectAnimator.ofFloat(aiGradientRing, "rotation", 0f, 360f);
-            rotate.setDuration(2500);
-            rotate.setRepeatCount(ObjectAnimator.INFINITE);
-            rotate.setInterpolator(new LinearInterpolator());
-            rotate.start();
+        View btnGalleryImport = findViewById(R.id.btnGalleryImport);
+        if (btnGalleryImport != null) {
+            btnGalleryImport.setOnClickListener(v -> {
+                if (isScanning) return;
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                v.animate().scaleX(0.88f).scaleY(0.88f).setDuration(80)
+                        .withEndAction(() -> v.animate().scaleX(1f).scaleY(1f).setDuration(140).start())
+                        .start();
+                launchGalleryPicker();
+            });
         }
 
-        setupTypeSelector();
+        View btnFlash = findViewById(R.id.btnFlash);
+        if (btnFlash != null) {
+            btnFlash.setOnClickListener(v -> {
+                if (!cameraController.hasFlashUnit()) {
+                    Toast.makeText(this, "Flash torch unavailable on this device", Toast.LENGTH_SHORT).show();
+                    return;
+                }
+                boolean enabled = cameraController.toggleTorch();
+                hudController.updateFlashUI(enabled, true);
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            });
+        }
+
+        View tvZoom1x = findViewById(R.id.tvZoom1x);
+        View tvZoom2x = findViewById(R.id.tvZoom2x);
+        if (tvZoom1x != null) {
+            tvZoom1x.setOnClickListener(v -> {
+                cameraController.setZoomRatio(1.0f);
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            });
+        }
+        if (tvZoom2x != null) {
+            tvZoom2x.setOnClickListener(v -> {
+                cameraController.setZoomRatio(2.0f);
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            });
+        }
+
+        setupModeCarousel();
     }
 
-    private void setupTypeSelector() {
+    private void animateShutterPress(@NonNull View v) {
+        v.animate().scaleX(0.86f).scaleY(0.86f).setDuration(80)
+                .setInterpolator(new DecelerateInterpolator())
+                .withEndAction(() ->
+                        v.animate().scaleX(1f).scaleY(1f).setDuration(200)
+                                .setInterpolator(new OvershootInterpolator(1.5f))
+                                .start()
+                ).start();
+    }
+
+    private void setupModeCarousel() {
         HorizontalScrollView scroll = findViewById(R.id.typeSelectorScroll);
-        
         TextView[] modes = new TextView[]{
-            findViewById(R.id.tvModeLeafBlade),
-            findViewById(R.id.tvModeStemVein),
-            findViewById(R.id.tvModeWholePlant),
-            findViewById(R.id.tvModePestBlight)
+                findViewById(R.id.tvModeLeafBlade),
+                findViewById(R.id.tvModeStemVein),
+                findViewById(R.id.tvModeWholePlant),
+                findViewById(R.id.tvModePestBlight)
         };
+        String[] modeKeys = new String[]{"LEAF_BLADE", "STEM_VEIN", "WHOLE_PLANT", "PEST_BLIGHT"};
 
-        for (TextView mode : modes) {
-            if (mode != null) {
-                mode.setOnClickListener(v -> {
-                    // Reset all to white
-                    for (TextView t : modes) {
-                        if (t != null) {
-                            t.setTextColor(Color.parseColor("#FFFFFF"));
-                        }
-                    }
-                    
-                    // Set tapped mode to active green
-                    ((TextView) v).setTextColor(Color.parseColor("#59E8B5"));
-                    
-                    // Smoothly scroll the tapped item directly to the center of the screen
-                    if (scroll != null) {
-                        int scrollX = (v.getLeft() + (v.getWidth() / 2)) - (scroll.getWidth() / 2);
-                        scroll.smoothScrollTo(scrollX, 0);
-                    }
-                    
-                    // Subtle haptic feedback when changing modes
-                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                });
-            }
+        for (int i = 0; i < modes.length; i++) {
+            final TextView mode = modes[i];
+            final String modeKey = modeKeys[i];
+            if (mode == null) continue;
+
+            mode.setOnClickListener(v -> {
+                selectedScanMode = modeKey;
+                selectedScanType = "leaf";
+                for (TextView t : modes) {
+                    if (t != null) t.setTextColor(Color.WHITE);
+                }
+                ((TextView) v).setTextColor(Color.parseColor("#34D399"));
+
+                if (scroll != null) {
+                    int scrollX = (v.getLeft() + (v.getWidth() / 2)) - (scroll.getWidth() / 2);
+                    scroll.smoothScrollTo(scrollX, 0);
+                }
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            });
         }
     }
 
-    private void startCamera() {
-        cameraProviderFuture = ProcessCameraProvider.getInstance(this);
-        cameraProviderFuture.addListener(() -> {
-            try {
-                ProcessCameraProvider cameraProvider = cameraProviderFuture.get();
-                bindPreview(cameraProvider);
-            } catch (Exception e) {
-                // Handle exception
-            }
-        }, ContextCompat.getMainExecutor(this));
+    private void launchGalleryPicker() {
+        pickMediaLauncher.launch(
+                new PickVisualMediaRequest.Builder()
+                        .setMediaType(ActivityResultContracts.PickVisualMedia.ImageOnly.INSTANCE)
+                        .build()
+        );
     }
 
-    private void bindPreview(@NonNull ProcessCameraProvider cameraProvider) {
-        Preview preview = new Preview.Builder()
-                .build();
+    private void captureAndAnalyzeLeaf() {
+        if (!cameraController.isReadyForCapture()) {
+            new AlertDialog.Builder(this)
+                    .setTitle("Camera Unavailable")
+                    .setMessage("No active camera sensor detected. Would you like to analyze a leaf photo from your gallery instead?")
+                    .setPositiveButton("Import from Gallery", (d, w) -> launchGalleryPicker())
+                    .setNegativeButton("Cancel", null)
+                    .show();
+            return;
+        }
 
-        CameraSelector cameraSelector = new CameraSelector.Builder()
-                .requireLensFacing(CameraSelector.LENS_FACING_BACK)
-                .build();
+        beginScanPipeline("Capturing optical specimen...");
+        File rawFile = new File(getCacheDir(), "aerocrop_raw_" + System.currentTimeMillis() + ".jpg");
 
-        preview.setSurfaceProvider(cameraPreview.getSurfaceProvider());
+        cameraController.capturePhoto(rawFile, new CameraController.CaptureCallback() {
+            @Override
+            public void onCaptured(@NonNull File capturedFile) {
+                preprocessAndUpload(() -> ImagePreprocessor.processCapturedFile(ScannerActivity.this, capturedFile), capturedFile);
+            }
 
+            @Override
+            public void onError(@NonNull String message) {
+                ScanRepository.cleanupTempFile(rawFile);
+                runOnUiThread(() -> failScan("Capture failed: " + message));
+            }
+        });
+    }
+
+    private void analyzeGalleryImage(@NonNull Uri uri) {
+        if (isScanning) return;
+        beginScanPipeline("Preparing gallery leaf specimen...");
+        cameraExecutor.execute(() ->
+                preprocessAndUpload(() -> ImagePreprocessor.processGalleryUri(ScannerActivity.this, uri), null));
+    }
+
+    private interface ImageTask {
+        ImagePreprocessor.ProcessedImage run() throws Exception;
+    }
+
+    private void preprocessAndUpload(@NonNull ImageTask task, @Nullable File rawToCleanup) {
         try {
-            cameraProvider.unbindAll();
-            cameraProvider.bindToLifecycle(this, cameraSelector, preview);
+            runOnUiThread(() -> hudController.updateAnalyzingStage("Optimizing image for pathology AI..."));
+            ImagePreprocessor.ProcessedImage processed = task.run();
+            ScanRepository.cleanupTempFile(rawToCleanup);
+
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) {
+                    ScanRepository.cleanupTempFile(processed.uploadFile);
+                    return;
+                }
+                lastPreviewBitmap = processed.previewBitmap;
+                hudController.showFrozenPreview(processed.previewBitmap);
+                long kb = Math.max(1, processed.sizeBytes / 1024);
+                hudController.updateAnalyzingStage("Uploading (" + kb + " KB) to AeroCrop Cloud...");
+
+                ScanRepository.ScanMetadata meta = new ScanRepository.ScanMetadata(
+                        selectedScanType,
+                        selectedScanMode,
+                        selectedFarmId,
+                        selectedSectorId,
+                        selectedSectorName,
+                        selectedCropType,
+                        selectedZoomLabel,
+                        ""
+                );
+                scanRepository.uploadScan(processed.uploadFile, meta, new ScanRepository.ResultCallback<DashboardModels.ScanRecord>() {
+                    @Override
+                    public void onSuccess(@NonNull DashboardModels.ScanRecord scan) {
+                        if (isFinishing() || isDestroyed()) return;
+                        View badge = findViewById(R.id.ivRecentScanBadge);
+                        if (badge != null) badge.setVisibility(View.VISIBLE);
+                        hudController.completeProgress();
+                        showDiagnosisBottomSheet(scan, processed.previewBitmap);
+                    }
+
+                    @Override
+                    public void onError(@NonNull String message) {
+                        if (isFinishing() || isDestroyed()) return;
+                        failScan(message);
+                    }
+                });
+            });
         } catch (Exception e) {
-            // Handle binding failure
+            ScanRepository.cleanupTempFile(rawToCleanup);
+            runOnUiThread(() -> failScan("Image processing error: " + e.getMessage()));
         }
+    }
+
+    private void beginScanPipeline(@NonNull String initialStage) {
+        isScanning = true;
+        cameraController.setAnalysisPaused(true);
+        hudController.startScanningAnimation(initialStage);
+    }
+
+    private void failScan(@NonNull String message) {
+        if (isFinishing() || isDestroyed()) return;
+        resetScanningState();
+        Toast.makeText(this, message, Toast.LENGTH_LONG).show();
+    }
+
+    private void resetScanningState() {
+        isScanning = false;
+        cameraController.setAnalysisPaused(false);
+        hudController.resetScanningUI(false);
+    }
+
+    private void showDiagnosisBottomSheet(
+            @NonNull DashboardModels.ScanRecord scan,
+            @Nullable Bitmap previewBitmap
+    ) {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View sheet = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_diagnosis, null);
+        dialog.setContentView(sheet);
+        dialog.setCancelable(true);
+
+        dialog.setOnShowListener(di -> {
+            View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            if (bottomSheet != null) {
+                bottomSheet.setBackgroundColor(Color.TRANSPARENT);
+                BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheet);
+                behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                behavior.setSkipCollapsed(true);
+            }
+        });
+
+        DiagnosticReportBinder.BindingHandle handle = DiagnosticReportBinder.bind(
+                this,
+                sheet,
+                scan,
+                previewBitmap != null ? previewBitmap : lastPreviewBitmap,
+                new DiagnosticReportBinder.ReportActions() {
+                    @Override
+                    public void onBack() {
+                        if (textToSpeech != null) textToSpeech.stop();
+                        dialog.dismiss();
+                        resetScanningState();
+                    }
+
+                    @Override
+                    public void onShare() {
+                        Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                        shareIntent.setType("text/plain");
+                        String condition = scan.diagnosis != null ? scan.diagnosis.condition : "Leaf Scan";
+                        shareIntent.putExtra(
+                                Intent.EXTRA_TEXT,
+                                "AeroCrop Diagnostic Report: " + condition + " analyzed with AeroCrop Vision."
+                        );
+                        startActivity(Intent.createChooser(shareIntent, "Share Diagnostic Report"));
+                    }
+
+                    @Override
+                    public void onOpenAiAgronomistVoice() {
+                        openAiAgronomist(scan, null);
+                    }
+
+                    @Override
+                    public void onSendAiAgronomistQuery(String query) {
+                        openAiAgronomist(scan, query);
+                    }
+                }
+        );
+
+        dialog.setOnDismissListener(d -> {
+            handle.release();
+            if (textToSpeech != null) textToSpeech.stop();
+            if (isScanning) resetScanningState();
+        });
+        dialog.show();
+    }
+
+    private void openAiAgronomist(@NonNull DashboardModels.ScanRecord scan, @Nullable String initialQuery) {
+        AiAgronomistSheetController.show(ScannerActivity.this, scan, initialQuery);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (!isScanning) {
+            refreshLatestScanThumbnail();
+        }
+    }
+
+    private void refreshLatestScanThumbnail() {
+        scanRepository.fetchRecentScans(1, new ScanRepository.ResultCallback<List<DashboardModels.ScanRecord>>() {
+            @Override
+            public void onSuccess(@NonNull List<DashboardModels.ScanRecord> scans) {
+                if (isFinishing() || isDestroyed() || isScanning) return;
+                ImageView ivThumb = findViewById(R.id.ivRecentScanThumb);
+                View badge = findViewById(R.id.ivRecentScanBadge);
+
+                if (scans.isEmpty()) {
+                    lastPreviewBitmap = null;
+                    if (ivThumb != null) {
+                        ivThumb.setImageDrawable(null);
+                    }
+                    if (badge != null) {
+                        badge.setVisibility(View.GONE);
+                    }
+                    return;
+                }
+
+                DashboardModels.ScanRecord latest = scans.get(0);
+                if (badge != null) badge.setVisibility(View.VISIBLE);
+                if (ivThumb != null && !TextUtils.isEmpty(latest.imageUrl)) {
+                    RemoteImageLoader.load(ivThumb, latest.imageUrl, 256, 0);
+                }
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                // Keep current thumbnail state silently when offline
+            }
+        });
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        cameraController.turnOffTorch();
+        hudController.updateFlashUI(false, cameraController.hasFlashUnit());
+        if (textToSpeech != null) textToSpeech.stop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        hudController.destroy();
+        if (textToSpeech != null) {
+            textToSpeech.stop();
+            textToSpeech.shutdown();
+        }
+        if (cameraExecutor != null) cameraExecutor.shutdown();
+        super.onDestroy();
     }
 
     @Override
     public void finish() {
         super.finish();
         overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out);
-    }
-
-    private void startScanningProcess() {
-        View topControls = findViewById(R.id.topControls);
-        View typeSelectorScroll = findViewById(R.id.typeSelectorScroll);
-        View layoutAnalyzing = findViewById(R.id.layoutAnalyzing);
-        View scanLine = findViewById(R.id.scanLine);
-        ImageView ivSync = findViewById(R.id.ivSync);
-        TextView tvAnalyzingPercent = findViewById(R.id.tvAnalyzingPercent);
-        View progressFill = findViewById(R.id.progressFill);
-        View ivReticle = findViewById(R.id.ivReticle);
-        View btnCaptureLayer = findViewById(R.id.btnCapture);
-
-        // 1. Crossfade Top Controls & Type Selector into the Analyzing Card
-        if (topControls != null) topControls.animate().alpha(0f).setDuration(300).start();
-        if (typeSelectorScroll != null) {
-            typeSelectorScroll.animate().alpha(0f).setDuration(300).withEndAction(() -> {
-                typeSelectorScroll.setVisibility(View.GONE);
-                if (topControls != null) topControls.setVisibility(View.GONE);
-
-                if (layoutAnalyzing != null) {
-                    layoutAnalyzing.setVisibility(View.VISIBLE);
-                    layoutAnalyzing.animate().alpha(1f).setDuration(300).start();
-                }
-            }).start();
-        }
-
-        // 2. Spin the Sync Icon infinitely
-        if (ivSync != null) {
-            ObjectAnimator spin = ObjectAnimator.ofFloat(ivSync, "rotation", 0f, 360f);
-            spin.setDuration(1200);
-            spin.setRepeatCount(ObjectAnimator.INFINITE);
-            spin.setInterpolator(new LinearInterpolator());
-            spin.start();
-        }
-
-        // 3. Progress Bar & Percent Text Animation (0 to 100%)
-        if (progressFill != null && tvAnalyzingPercent != null) {
-            // Anchor the scaling to the left edge of the progress bar
-            progressFill.setPivotX(0f);
-            progressFill.setScaleX(0f); // Start empty
-            
-            ValueAnimator progressAnim = ValueAnimator.ofInt(0, 100);
-            progressAnim.setDuration(4000); // 4 seconds analysis
-            progressAnim.setInterpolator(new DecelerateInterpolator());
-            progressAnim.addUpdateListener(animation -> {
-                int val = (int) animation.getAnimatedValue();
-                tvAnalyzingPercent.setText(val + "%");
-                // Scale from 0.0 to 1.0 (100% width)
-                progressFill.setScaleX(val / 100f);
-            });
-            progressAnim.start();
-        }
-
-        // 4. Sweep the Scan Line down the Reticle continuously
-        if (scanLine != null && ivReticle != null) {
-            scanLine.setVisibility(View.VISIBLE);
-            scanLine.setAlpha(0f);
-            scanLine.animate().alpha(1f).setDuration(300).start();
-
-            // Measure height dynamically after a tiny delay for layout bounds to settle
-            ivReticle.post(() -> {
-                float dist = ivReticle.getHeight();
-                ObjectAnimator scanAnim = ObjectAnimator.ofFloat(scanLine, "translationY", 0f, dist);
-                scanAnim.setDuration(1800);
-                scanAnim.setRepeatCount(ObjectAnimator.INFINITE);
-                scanAnim.setRepeatMode(ObjectAnimator.RESTART);
-                scanAnim.setInterpolator(new LinearInterpolator());
-                scanAnim.start();
-            });
-        }
-        
-        // Disable capture button during scan to prevent double clicks
-        if (btnCaptureLayer != null) {
-            btnCaptureLayer.setEnabled(false);
-            btnCaptureLayer.animate().alpha(0.5f).setDuration(300).start();
-        }
     }
 }
