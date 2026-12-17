@@ -4,7 +4,7 @@
     xmlns:tools="http://schemas.android.com/tools"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_bottom_sheet_obsidian">
+    android:background="@drawable/bg_chat_sheet_surface">
 
     <!-- Loading Overlay (used when DiagnosticReportActivity fetches latest scan from cloud) -->
     <LinearLayout
@@ -45,38 +45,24 @@
             android:id="@+id/layoutSheetContent"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:animateLayoutChanges="true"
             android:clipToPadding="false"
             android:orientation="vertical"
-            android:paddingHorizontal="16dp"
-            android:paddingTop="12dp"
-            android:paddingBottom="24dp">
+            android:paddingBottom="28dp">
 
-            <!-- Centered Tactile Drag Handle Pill (36dp x 4dp) -->
-            <View
-                android:id="@+id/viewDragHandle"
-                android:layout_width="36dp"
-                android:layout_height="4dp"
-                android:layout_gravity="center_horizontal"
-                android:layout_marginBottom="12dp"
-                android:background="@drawable/bg_drag_handle_pill" />
-
-            <!-- TOP SPECIMEN HERO BANNER CARD (Mimicking exact UI Image mockup) -->
+            <!-- FULL-WIDTH HERO SPECIMEN BANNER CARD -->
             <com.google.android.material.card.MaterialCardView
                 android:id="@+id/cardSpecimenViewport"
                 android:layout_width="match_parent"
-                android:layout_height="250dp"
+                android:layout_height="252dp"
                 app:cardBackgroundColor="#0D1511"
-                app:cardCornerRadius="24dp"
+                app:cardCornerRadius="26dp"
                 app:cardElevation="0dp"
-                app:strokeColor="#2634D399"
-                app:strokeWidth="1dp">
+                app:strokeWidth="0dp">
 
                 <RelativeLayout
                     android:layout_width="match_parent"
                     android:layout_height="match_parent">
 
-                    <!-- Full-Bleed Captured Specimen Image -->
                     <ImageView
                         android:id="@+id/ivDiagPhoto"
                         android:layout_width="match_parent"
@@ -85,25 +71,35 @@
                         android:scaleType="centerCrop"
                         tools:src="@drawable/sample_thumb" />
 
-                    <!-- Dark Gradient Vignette Overlay for Crisp Text Legibility -->
                     <View
                         android:layout_width="match_parent"
                         android:layout_height="match_parent"
                         android:background="@drawable/bg_specimen_vignette" />
 
-                    <!-- Top Navigation Bar Inside Hero Card -->
+                    <View
+                        android:id="@+id/viewDragHandle"
+                        android:layout_width="36dp"
+                        android:layout_height="4dp"
+                        android:layout_alignParentTop="true"
+                        android:layout_centerHorizontal="true"
+                        android:layout_marginTop="12dp"
+                        android:background="@drawable/bg_drag_handle_pill" />
+
+                    <!-- Top Navigation Bar Inside Hero Card (Back & Share) -->
                     <RelativeLayout
                         android:id="@+id/layoutHeaderBar"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:padding="14dp">
+                        android:layout_below="@id/viewDragHandle"
+                        android:paddingHorizontal="16dp"
+                        android:paddingTop="8dp">
 
                         <ImageView
                             android:id="@+id/btnDiagBack"
                             android:layout_width="38dp"
                             android:layout_height="38dp"
                             android:layout_alignParentStart="true"
-                            android:background="@drawable/bg_action_btn_circle"
+                            android:background="?attr/selectableItemBackgroundBorderless"
                             android:clickable="true"
                             android:contentDescription="Back"
                             android:focusable="true"
@@ -116,7 +112,7 @@
                             android:layout_width="38dp"
                             android:layout_height="38dp"
                             android:layout_alignParentEnd="true"
-                            android:background="@drawable/bg_action_btn_circle"
+                            android:background="?attr/selectableItemBackgroundBorderless"
                             android:clickable="true"
                             android:contentDescription="Share Report"
                             android:focusable="true"
@@ -125,48 +121,32 @@
                             app:tint="#F3F7F5" />
                     </RelativeLayout>
 
-                    <!-- Center Overlaid Condition Title & Subtitle Info -->
+                    <!-- Bottom-Left Specimen Metadata Tag -->
                     <LinearLayout
-                        android:id="@+id/layoutDiagnosisHeader"
-                        android:layout_width="match_parent"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_centerInParent="true"
-                        android:gravity="center"
-                        android:orientation="vertical"
-                        android:paddingHorizontal="20dp">
-
-                        <TextView
-                            android:id="@+id/tvDiagCondition"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif-medium"
-                            android:gravity="center"
-                            android:letterSpacing="-0.02"
-                            android:shadowColor="#80000000"
-                            android:shadowDx="0"
-                            android:shadowDy="2"
-                            android:shadowRadius="4"
-                            android:textColor="#F3F7F5"
-                            android:textSize="24sp"
-                            android:textStyle="bold"
-                            tools:text="Early Blight" />
+                        android:layout_alignParentStart="true"
+                        android:layout_alignParentBottom="true"
+                        android:layout_marginStart="18dp"
+                        android:layout_marginBottom="16dp"
+                        android:layout_toStartOf="@id/btnAudioPlayPause"
+                        android:orientation="vertical">
 
                         <TextView
                             android:id="@+id/tvCropSpeciesTag"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="4dp"
                             android:ellipsize="end"
                             android:fontFamily="sans-serif-medium"
-                            android:gravity="center"
                             android:maxLines="1"
                             android:shadowColor="#80000000"
                             android:shadowDx="0"
                             android:shadowDy="1"
-                            android:shadowRadius="3"
-                            android:textColor="#CBD5E1"
-                            android:textSize="13sp"
-                            tools:text="Tomato • Solanum lycopersicum" />
+                            android:shadowRadius="4"
+                            android:textColor="#F3F7F5"
+                            android:textSize="14sp"
+                            android:textStyle="bold"
+                            tools:text="Tomato • North Field" />
 
                         <TextView
                             android:id="@+id/tvTimeTag"
@@ -174,13 +154,12 @@
                             android:layout_height="wrap_content"
                             android:layout_marginTop="2dp"
                             android:fontFamily="sans-serif"
-                            android:gravity="center"
-                            android:textColor="#94A3B8"
+                            android:textColor="#B5C7BE"
                             android:textSize="11.5sp"
                             tools:text="Just now" />
                     </LinearLayout>
 
-                    <!-- Bottom-Right Floating Circular Action Button (Overlaid on Hero Card Edge) -->
+                    <!-- Bottom-Right Floating Neural Voice Breakdown Button -->
                     <FrameLayout
                         android:id="@+id/btnAudioPlayPause"
                         android:layout_width="44dp"
@@ -188,244 +167,435 @@
                         android:layout_alignParentEnd="true"
                         android:layout_alignParentBottom="true"
                         android:layout_margin="14dp"
-                        android:background="@drawable/bg_action_btn_circle"
+                        android:background="?attr/selectableItemBackgroundBorderless"
                         android:clickable="true"
-                        android:elevation="4dp"
                         android:focusable="true">
 
                         <ImageView
                             android:id="@+id/ivAudioPlayIcon"
-                            android:layout_width="18dp"
-                            android:layout_height="18dp"
+                            android:layout_width="17dp"
+                            android:layout_height="17dp"
                             android:layout_gravity="center"
-                            android:contentDescription="Play audio breakdown"
+                            android:contentDescription="Listen to pathology report"
                             android:src="@drawable/ic_play_triangle"
                             app:tint="#F3F7F5" />
                     </FrameLayout>
-
                 </RelativeLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Hidden / Compatibility View Placeholders for Java Binder -->
-            <TextView
-                android:id="@+id/tvDiagPathogen"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:visibility="gone" />
-
+            <!-- ============================================================ -->
+            <!-- REDESIGNED EDITORIAL PATHOLOGY REPORT SECTOR (LIVE WRITING)  -->
+            <!-- ============================================================ -->
             <LinearLayout
-                android:id="@+id/layoutSeverityPill"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:visibility="gone">
-                <ImageView android:id="@+id/ivSeverityDot" android:layout_width="1dp" android:layout_height="1dp" />
-                <TextView android:id="@+id/tvSeverityLabel" android:layout_width="wrap_content" android:layout_height="wrap_content" />
-            </LinearLayout>
-
-            <TextView android:id="@+id/tvDiagNdviBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" />
-            <TextView android:id="@+id/tvDiagAffectedBadge" android:layout_width="wrap_content" android:layout_height="wrap_content" android:visibility="gone" />
-
-            <!-- Live Agronomist Audio Player Card -->
-            <LinearLayout
-                android:id="@+id/layoutAudioPlayerCard"
+                android:id="@+id/layoutPathologyReportBody"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="14dp"
-                android:background="@drawable/bg_pinedepth_card"
-                android:clickable="true"
-                android:focusable="true"
-                android:gravity="center_vertical"
-                android:orientation="horizontal"
-                android:paddingHorizontal="14dp"
-                android:paddingVertical="12dp">
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="18dp">
 
+                <!-- 1. Live Authoring Status Row + Audio Status -->
                 <LinearLayout
-                    android:layout_width="0dp"
+                    android:id="@+id/layoutWritingHeader"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/dotWritingPulse"
+                        android:layout_width="7dp"
+                        android:layout_height="7dp"
+                        android:background="@drawable/ic_status_dot_emerald" />
+
+                    <TextView
+                        android:id="@+id/tvWritingStatus"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="8dp"
+                        android:layout_weight="1"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.06"
+                        android:text="WRITING PATHOLOGY REPORT"
+                        android:textColor="#7D9186"
+                        android:textSize="10.5sp" />
+
+                    <TextView
+                        android:id="@+id/tvSkipWriting"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:background="?attr/selectableItemBackgroundBorderless"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:fontFamily="sans-serif-medium"
+                        android:paddingHorizontal="6dp"
+                        android:paddingVertical="2dp"
+                        android:text="Skip"
+                        android:textColor="#8A9E94"
+                        android:textSize="12sp"
+                        android:visibility="gone" />
+                </LinearLayout>
+
+                <!-- 2. Diagnosis Condition Headline + Pathogen + Live-Written Verdict -->
+                <TextView
+                    android:id="@+id/tvDiagCondition"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.02"
+                    android:lineSpacingMultiplier="1.08"
+                    android:textColor="#F5F8F6"
+                    android:textSize="24sp"
+                    android:textStyle="bold"
+                    tools:text="Early Blight" />
+
+                <TextView
+                    android:id="@+id/tvDiagPathogen"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="3dp"
+                    android:fontFamily="sans-serif"
+                    android:textColor="#879B90"
+                    android:textSize="13.5sp"
+                    android:textStyle="italic"
+                    android:visibility="gone"
+                    tools:text="Alternaria solani"
+                    tools:visibility="visible" />
+
+                <TextView
+                    android:id="@+id/tvDiagVerdict"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="10dp"
+                    android:lineSpacingMultiplier="1.4"
+                    android:textColor="#C9D7CF"
+                    android:textSize="14.5sp"
+                    tools:text="Early-stage fungal leaf spot localized to lower foliage — treatable before upper canopy spread." />
+
+                <!-- 3. Swiss-Grid 3-Column Clinical Telemetry Strip -->
+                <LinearLayout
+                    android:id="@+id/layoutTelemetryGrid"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:background="@drawable/bg_report_telemetry_grid"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal"
+                    android:paddingVertical="13dp">
+
+                    <!-- Column 1: Risk / Status + Confidence -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1.15"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="6dp">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <View
+                                android:id="@+id/dotTelemetrySeverity"
+                                android:layout_width="7dp"
+                                android:layout_height="7dp"
+                                android:layout_marginEnd="6dp"
+                                android:background="@drawable/ic_status_dot_emerald" />
+
+                            <TextView
+                                android:id="@+id/tvTelemetrySeverity"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:textColor="#F3F7F5"
+                                android:textSize="14sp"
+                                android:textStyle="bold"
+                                tools:text="Moderate" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvTelemetryConfidence"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="#72857B"
+                            android:textSize="11sp"
+                            tools:text="91% confidence" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="30dp"
+                        android:background="#14FFFFFF" />
+
+                    <!-- Column 2: Leaf Vigour / NDVI -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.95"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="6dp">
+
+                        <TextView
+                            android:id="@+id/tvTelemetryNdvi"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="#F3F7F5"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                            tools:text="0.64" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="NDVI vigour"
+                            android:textColor="#72857B"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+
+                    <View
+                        android:layout_width="1dp"
+                        android:layout_height="30dp"
+                        android:background="#14FFFFFF" />
+
+                    <!-- Column 3: Affected Area -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="0.95"
+                        android:gravity="center"
+                        android:orientation="vertical"
+                        android:paddingHorizontal="6dp">
+
+                        <TextView
+                            android:id="@+id/tvTelemetryAffected"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="#F3F7F5"
+                            android:textSize="15sp"
+                            android:textStyle="bold"
+                            tools:text="16%" />
+
+                        <TextView
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:text="Affected"
+                            android:textColor="#72857B"
+                            android:textSize="11sp" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- 4. Visual Findings (Editorial Borderless Prose — Live Written) -->
+                <LinearLayout
+                    android:id="@+id/layoutFindingsSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
                     android:orientation="vertical">
 
                     <TextView
-                        android:id="@+id/tvAudioPlayerTitle"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:text="Audio Breakdown"
-                        android:textColor="#F3F7F5"
-                        android:textSize="13.5sp"
-                        android:textStyle="bold" />
+                        android:letterSpacing="0.09"
+                        android:text="VISUAL FINDINGS"
+                        android:textColor="#72857B"
+                        android:textSize="10.5sp" />
 
                     <TextView
-                        android:id="@+id/tvAudioPlayerStatus"
+                        android:id="@+id/tvFindingsBody"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="7dp"
+                        android:lineSpacingMultiplier="1.48"
+                        android:textColor="#E5ECE8"
+                        android:textSize="14.5sp"
+                        tools:text="Concentric dark brown rings with faint yellow halos appear along the lower leaf margin while upper vein tissue remains firm." />
+                </LinearLayout>
+
+                <!-- 5. Probable Cause (Editorial Prose — Live Written) -->
+                <LinearLayout
+                    android:id="@+id/layoutCauseSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:orientation="vertical">
+
+                    <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
-                        android:text="Tap play icon to listen to diagnosis &amp; treatment"
-                        android:textColor="#8A9E94"
-                        android:textSize="11.5sp" />
-                </LinearLayout>
-
-                <!-- 4-Bar Equalizer Animation -->
-                <LinearLayout
-                    android:id="@+id/layoutAudioEqualizer"
-                    android:layout_width="wrap_content"
-                    android:layout_height="22dp"
-                    android:gravity="bottom|center_horizontal"
-                    android:orientation="horizontal"
-                    android:paddingStart="8dp">
-
-                    <View
-                        android:id="@+id/eqBar1"
-                        android:layout_width="3dp"
-                        android:layout_height="10dp"
-                        android:layout_marginHorizontal="1.5dp"
-                        android:background="@drawable/bg_eq_bar" />
-
-                    <View
-                        android:id="@+id/eqBar2"
-                        android:layout_width="3dp"
-                        android:layout_height="18dp"
-                        android:layout_marginHorizontal="1.5dp"
-                        android:background="@drawable/bg_eq_bar" />
-
-                    <View
-                        android:id="@+id/eqBar3"
-                        android:layout_width="3dp"
-                        android:layout_height="14dp"
-                        android:layout_marginHorizontal="1.5dp"
-                        android:background="@drawable/bg_eq_bar" />
-
-                    <View
-                        android:id="@+id/eqBar4"
-                        android:layout_width="3dp"
-                        android:layout_height="8dp"
-                        android:layout_marginHorizontal="1.5dp"
-                        android:background="@drawable/bg_eq_bar" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- Clinical Observation Block -->
-            <LinearLayout
-                android:id="@+id/layoutObservationSection"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:orientation="vertical">
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.1"
-                    android:text="CLINICAL OBSERVATION"
-                    android:textColor="#8A9E94"
-                    android:textSize="10.5sp" />
-
-                <TextView
-                    android:id="@+id/tvDiagSummary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="6dp"
-                    android:lineSpacingExtra="4dp"
-                    android:textColor="#D9E5DF"
-                    android:textSize="13.5sp"
-                    tools:text="Chlorophyll distribution is uniform across the leaf blade." />
-            </LinearLayout>
-
-            <!-- Actionable Treatment Plan Card -->
-            <LinearLayout
-                android:id="@+id/layoutTreatmentPlanCard"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="16dp"
-                android:animateLayoutChanges="true"
-                android:background="@drawable/bg_pinedepth_card"
-                android:orientation="vertical"
-                android:padding="16dp">
-
-                <LinearLayout
-                    android:id="@+id/layoutTreatmentHeader"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingVertical="2dp">
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.09"
+                        android:text="WHY THIS HAPPENS"
+                        android:textColor="#72857B"
+                        android:textSize="10.5sp" />
 
                     <TextView
-                        android:layout_width="0dp"
+                        android:id="@+id/tvCauseBody"
+                        android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="sans-serif-medium"
-                        android:text="Actionable Treatment Plan"
-                        android:textColor="#F3F7F5"
-                        android:textSize="15.5sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/tvStepCountBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:background="@drawable/bg_pill_emerald_risk"
-                        android:fontFamily="sans-serif-medium"
-                        android:fontFeatureSettings="tnum"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:textColor="#34D399"
-                        android:textSize="11sp"
-                        android:textStyle="bold"
-                        tools:text="3 Steps" />
-
-                    <ImageView
-                        android:id="@+id/ivTreatmentChevron"
-                        android:layout_width="20dp"
-                        android:layout_height="20dp"
-                        android:layout_marginStart="8dp"
-                        android:contentDescription="Expand or collapse treatment plan"
-                        android:rotation="180"
-                        android:src="@drawable/ic_chevron_rotate" />
+                        android:layout_marginTop="7dp"
+                        android:lineSpacingMultiplier="1.45"
+                        android:textColor="#B8C7BF"
+                        android:textSize="14sp"
+                        tools:text="Warm humid nights and soil splash onto lower foliage accelerate fungal spore germination." />
                 </LinearLayout>
 
-                <!-- Dynamic Steps Container -->
+                <!-- 6. Recommended Care Timeline (Clean Editorial Numbered Steps — Live Written) -->
                 <LinearLayout
-                    android:id="@+id/layoutTreatmentSteps"
+                    android:id="@+id/layoutTreatmentSection"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="22dp"
+                    android:orientation="vertical">
+
+                    <View
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginBottom="18dp"
+                        android:background="#12FFFFFF" />
+
+                    <LinearLayout
+                        android:id="@+id/layoutTreatmentHeader"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.09"
+                            android:text="RECOMMENDED CARE"
+                            android:textColor="#72857B"
+                            android:textSize="10.5sp" />
+
+                        <TextView
+                            android:id="@+id/tvStepCountBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:textColor="#8A9E94"
+                            android:textSize="11.5sp"
+                            tools:text="3 steps" />
+
+                        <ImageView
+                            android:id="@+id/ivTreatmentChevron"
+                            android:layout_width="18dp"
+                            android:layout_height="18dp"
+                            android:layout_marginStart="6dp"
+                            android:contentDescription="Expand or collapse steps"
+                            android:rotation="180"
+                            android:src="@drawable/ic_chevron_rotate" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/layoutTreatmentSteps"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="14dp"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <!-- 7. Prevention & Follow-Up Schedule Callout (Live Written) -->
+                <LinearLayout
+                    android:id="@+id/layoutPreventionSection"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="18dp"
+                    android:background="@drawable/bg_report_prevention_bar"
                     android:orientation="vertical"
-                    android:visibility="visible" />
-            </LinearLayout>
+                    android:padding="15dp">
 
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <TextView
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.08"
+                            android:text="PREVENTION &amp; FOLLOW-UP"
+                            android:textColor="#72857B"
+                            android:textSize="10sp" />
+
+                        <TextView
+                            android:id="@+id/tvRecheckBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:background="@drawable/bg_report_timing_chip"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:paddingHorizontal="9dp"
+                            android:paddingVertical="3dp"
+                            android:textColor="#34D399"
+                            android:textSize="11sp"
+                            tools:text="Re-scan in 3 days" />
+                    </LinearLayout>
+
+                    <TextView
+                        android:id="@+id/tvPreventionBody"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="8dp"
+                        android:lineSpacingMultiplier="1.45"
+                        android:textColor="#C2D0C8"
+                        android:textSize="13.5sp"
+                        tools:text="Mulch soil beneath stems to stop rain splash and water at the base in the morning." />
+                </LinearLayout>
+
+            </LinearLayout>
         </LinearLayout>
     </androidx.core.widget.NestedScrollView>
 
-    <!-- FIXED BOTTOM NAV BAR: AI AGRONOMIST DOCK -->
+    <!-- FIXED BOTTOM COMPOSER DOCK: FIELD AGRONOMIST -->
     <LinearLayout
         android:id="@+id/layoutAiDockContainer"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
-        android:background="#0A110E"
+        android:background="#0C100E"
         android:elevation="12dp"
         android:orientation="vertical">
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#1AFFFFFF" />
+            android:background="#12FFFFFF" />
 
         <LinearLayout
             android:id="@+id/layoutAiAgronomistBar"
             android:layout_width="match_parent"
             android:layout_height="52dp"
-            android:layout_marginHorizontal="20dp"
-            android:layout_marginTop="12dp"
-            android:layout_marginBottom="16dp"
-            android:background="@drawable/bg_ai_input_bar"
+            android:layout_marginHorizontal="16dp"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="14dp"
+            android:background="@drawable/bg_chat_composer"
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="16dp"
-            android:paddingEnd="10dp">
+            android:paddingEnd="7dp">
 
             <EditText
                 android:id="@+id/etAiAgronomistPrompt"
@@ -435,49 +605,48 @@
                 android:autofillHints="none"
                 android:background="@null"
                 android:fontFamily="sans-serif"
-                android:hint="Ask Gemini Agronomist..."
+                android:hint="Ask Field Agronomist..."
                 android:imeOptions="actionSend"
                 android:inputType="textCapSentences"
                 android:maxLines="1"
-                android:textColor="#F3F7F5"
-                android:textColorHint="#8A9E94"
-                android:textSize="13.5sp" />
+                android:textColor="#F3F6F4"
+                android:textColorHint="#6E7F76"
+                android:textSize="14sp" />
 
-            <!-- Mic Voice Button -->
             <FrameLayout
                 android:id="@+id/btnAiMic"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:background="@drawable/bg_action_btn_circle"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
                 android:focusable="true">
 
                 <ImageView
                     android:id="@+id/ivMicIcon"
-                    android:layout_width="16dp"
-                    android:layout_height="16dp"
+                    android:layout_width="19dp"
+                    android:layout_height="19dp"
                     android:layout_gravity="center"
                     android:contentDescription="Ask by voice"
                     android:src="@drawable/ic_mic"
-                    app:tint="#34D399" />
+                    app:tint="#9AA9A1" />
             </FrameLayout>
 
-            <!-- Send Action Button -->
             <FrameLayout
                 android:id="@+id/btnAiSend"
-                android:layout_width="34dp"
-                android:layout_height="34dp"
-                android:layout_marginStart="6dp"
-                android:background="@drawable/bg_action_btn_circle"
+                android:layout_width="38dp"
+                android:layout_height="38dp"
+                android:layout_marginStart="4dp"
+                android:background="@drawable/bg_chat_send_active"
                 android:clickable="true"
                 android:focusable="true">
 
                 <ImageView
-                    android:layout_width="15dp"
-                    android:layout_height="15dp"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
                     android:layout_gravity="center"
                     android:contentDescription="Send"
-                    android:src="@drawable/ic_send" />
+                    android:src="@drawable/ic_chat_arrow_up"
+                    app:tint="#062117" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

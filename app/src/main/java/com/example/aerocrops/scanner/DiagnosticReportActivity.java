@@ -21,8 +21,8 @@ import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.models.ApiResponse;
 import com.example.aerocrops.network.models.DashboardModels;
 import com.example.aerocrops.scanner.ui.AiAgronomistSheetController;
+import com.google.gson.Gson;
 
-import java.util.ArrayList;
 import java.util.List;
 
 import retrofit2.Call;
@@ -31,19 +31,8 @@ import retrofit2.Response;
 
 public class DiagnosticReportActivity extends AppCompatActivity {
 
-    public static final String EXTRA_CONDITION = "extra_condition";
-    public static final String EXTRA_PATHOGEN = "extra_pathogen";
-    public static final String EXTRA_CROP = "extra_crop";
-    public static final String EXTRA_SECTOR = "extra_sector";
-    public static final String EXTRA_SEVERITY = "extra_severity";
-    public static final String EXTRA_CONFIDENCE = "extra_confidence";
-    public static final String EXTRA_NDVI = "extra_ndvi";
-    public static final String EXTRA_AFFECTED_AREA = "extra_affected_area";
-    public static final String EXTRA_STAGE = "extra_stage";
-    public static final String EXTRA_SUMMARY = "extra_summary";
-    public static final String EXTRA_RECOMMENDATIONS = "extra_recommendations";
-    public static final String EXTRA_TIMESTAMP = "extra_timestamp";
-    public static final String EXTRA_IMAGE_URL = "extra_image_url";
+    public static final String EXTRA_SCAN_JSON = "extra_scan_json";
+    private static final Gson GSON = new Gson();
 
     private AeroCropApiService apiService;
     @Nullable
@@ -52,41 +41,10 @@ public class DiagnosticReportActivity extends AppCompatActivity {
     private View scrollContent;
     private View layoutAiDock;
 
-    public static void launch(Context context, @Nullable DashboardModels.ScanRecord scan) {
+    public static void launch(@NonNull Context context, @Nullable DashboardModels.ScanRecord scan) {
         Intent intent = new Intent(context, DiagnosticReportActivity.class);
         if (scan != null) {
-            DashboardModels.ScanDiagnosis d = scan.diagnosis;
-            if (d != null) {
-                if (!TextUtils.isEmpty(d.condition)) intent.putExtra(EXTRA_CONDITION, d.condition);
-                if (!TextUtils.isEmpty(d.pathogen)) intent.putExtra(EXTRA_PATHOGEN, d.pathogen);
-                if (!TextUtils.isEmpty(d.detectedCrop)) {
-                    intent.putExtra(EXTRA_CROP, d.detectedCrop);
-                } else if (!TextUtils.isEmpty(scan.cropType)) {
-                    intent.putExtra(EXTRA_CROP, scan.cropType);
-                }
-                if (!TextUtils.isEmpty(d.severity)) intent.putExtra(EXTRA_SEVERITY, d.severity);
-                intent.putExtra(EXTRA_CONFIDENCE, d.confidence);
-                intent.putExtra(EXTRA_NDVI, d.ndviEstimate);
-
-                double affected = d.affectedAreaPercent != null
-                        ? d.affectedAreaPercent
-                        : (d.visualMetrics != null ? d.visualMetrics.lesionPercent + d.visualMetrics.chlorosisPercent : 0.0);
-                intent.putExtra(EXTRA_AFFECTED_AREA, affected);
-
-                if (!TextUtils.isEmpty(d.vigourLabel)) intent.putExtra(EXTRA_STAGE, d.vigourLabel);
-                if (!TextUtils.isEmpty(d.summary)) intent.putExtra(EXTRA_SUMMARY, d.summary);
-
-                if (d.recommendations != null && !d.recommendations.isEmpty()) {
-                    intent.putStringArrayListExtra(EXTRA_RECOMMENDATIONS, new ArrayList<>(d.recommendations));
-                }
-            } else {
-                if (!TextUtils.isEmpty(scan.cropType)) intent.putExtra(EXTRA_CROP, scan.cropType);
-                if (!TextUtils.isEmpty(scan.notes)) intent.putExtra(EXTRA_SUMMARY, scan.notes);
-            }
-
-            if (!TextUtils.isEmpty(scan.sectorName)) intent.putExtra(EXTRA_SECTOR, scan.sectorName);
-            if (!TextUtils.isEmpty(scan.createdAt)) intent.putExtra(EXTRA_TIMESTAMP, scan.createdAt);
-            if (!TextUtils.isEmpty(scan.imageUrl)) intent.putExtra(EXTRA_IMAGE_URL, scan.imageUrl);
+            intent.putExtra(EXTRA_SCAN_JSON, GSON.toJson(scan));
         }
         context.startActivity(intent);
     }
@@ -111,15 +69,22 @@ public class DiagnosticReportActivity extends AppCompatActivity {
             });
         }
 
-        if (getIntent().hasExtra(EXTRA_CONDITION)
-                || getIntent().hasExtra(EXTRA_CROP)
-                || getIntent().hasExtra(EXTRA_IMAGE_URL)) {
-            setLoadingVisible(false);
-            renderFromIntent(getIntent());
-        } else {
-            setLoadingVisible(true);
-            fetchLatestScanFromBackend();
+        String scanJson = getIntent().getStringExtra(EXTRA_SCAN_JSON);
+        if (!TextUtils.isEmpty(scanJson)) {
+            try {
+                DashboardModels.ScanRecord scan = GSON.fromJson(scanJson, DashboardModels.ScanRecord.class);
+                if (scan != null) {
+                    setLoadingVisible(false);
+                    bindScanRecord(scan);
+                    return;
+                }
+            } catch (Exception ignored) {
+                // Fall back to cloud fetch
+            }
         }
+
+        setLoadingVisible(true);
+        fetchLatestScanFromBackend();
     }
 
     private void setLoadingVisible(boolean loading) {
@@ -182,9 +147,9 @@ public class DiagnosticReportActivity extends AppCompatActivity {
             public void onShare() {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("text/plain");
-                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "AeroCrop Diagnostic Report");
+                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "AeroCrop Pathology Report");
                 shareIntent.putExtra(Intent.EXTRA_TEXT, DiagnosticReportBinder.buildShareText(scan));
-                startActivity(Intent.createChooser(shareIntent, "Share Diagnostic Report"));
+                startActivity(Intent.createChooser(shareIntent, "Share Pathology Report"));
             }
 
             @Override
@@ -197,29 +162,6 @@ public class DiagnosticReportActivity extends AppCompatActivity {
                 AiAgronomistSheetController.show(DiagnosticReportActivity.this, scan, query, false);
             }
         });
-    }
-
-    private void renderFromIntent(@NonNull Intent intent) {
-        DashboardModels.ScanRecord scan = new DashboardModels.ScanRecord();
-        DashboardModels.ScanDiagnosis d = new DashboardModels.ScanDiagnosis();
-
-        d.condition = intent.getStringExtra(EXTRA_CONDITION);
-        d.pathogen = intent.getStringExtra(EXTRA_PATHOGEN);
-        d.detectedCrop = intent.getStringExtra(EXTRA_CROP);
-        d.severity = intent.getStringExtra(EXTRA_SEVERITY);
-        d.confidence = intent.getDoubleExtra(EXTRA_CONFIDENCE, 0.0);
-        d.ndviEstimate = intent.getDoubleExtra(EXTRA_NDVI, 0.0);
-        d.affectedAreaPercent = intent.getDoubleExtra(EXTRA_AFFECTED_AREA, 0.0);
-        d.vigourLabel = intent.getStringExtra(EXTRA_STAGE);
-        d.summary = intent.getStringExtra(EXTRA_SUMMARY);
-        d.recommendations = intent.getStringArrayListExtra(EXTRA_RECOMMENDATIONS);
-
-        scan.diagnosis = d;
-        scan.sectorName = intent.getStringExtra(EXTRA_SECTOR);
-        scan.createdAt = intent.getStringExtra(EXTRA_TIMESTAMP);
-        scan.imageUrl = intent.getStringExtra(EXTRA_IMAGE_URL);
-
-        bindScanRecord(scan);
     }
 
     @Override

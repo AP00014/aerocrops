@@ -239,8 +239,50 @@ public final class DashboardModels {
         @SerializedName("recommendations")
         public List<String> recommendations;
 
+        @SerializedName("report")
+        public PathologyReport report;
+
         @SerializedName("visualMetrics")
         public VisualMetrics visualMetrics;
+    }
+
+    public static class PathologyReport {
+        @SerializedName("verdict")
+        public String verdict;
+
+        @SerializedName("visualFindings")
+        public String visualFindings;
+
+        @SerializedName("causeExplanation")
+        public String causeExplanation;
+
+        @SerializedName("actionSteps")
+        public List<ActionStep> actionSteps;
+
+        @SerializedName("preventionNote")
+        public String preventionNote;
+
+        @SerializedName("recheckDays")
+        public int recheckDays;
+    }
+
+    public static class ActionStep {
+        @SerializedName("title")
+        public String title;
+
+        @SerializedName("timing")
+        public String timing;
+
+        @SerializedName("detail")
+        public String detail;
+
+        public ActionStep() {}
+
+        public ActionStep(String title, String timing, String detail) {
+            this.title = title;
+            this.timing = timing;
+            this.detail = detail;
+        }
     }
 
     public static class VisualMetrics {
