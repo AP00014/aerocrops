@@ -102,7 +102,26 @@ public class ProfileActivity extends AppCompatActivity {
         etPhone = findViewById(R.id.etProfilePhone);
         btnSave = findViewById(R.id.btnSaveProfile);
         tvSaveLabel = findViewById(R.id.tvSaveProfileLabel);
-        previewPlayer = new AgronomistVoicePlayer(this, null);
+        previewPlayer = new AgronomistVoicePlayer(this, new AgronomistVoicePlayer.PlaybackListener() {
+            @Override
+            public void onLoading(@NonNull String voiceName) {}
+
+            @Override
+            public void onPlaying(@NonNull String voiceLabel) {}
+
+            @Override
+            public void onCompleted() {}
+
+            @Override
+            public void onStopped() {}
+
+            @Override
+            public void onError(@NonNull String message) {
+                if (!isFinishing() && !isDestroyed()) {
+                    Toast.makeText(ProfileActivity.this, message, Toast.LENGTH_SHORT).show();
+                }
+            }
+        });
 
         populateFromCache();
         fetchProfile();

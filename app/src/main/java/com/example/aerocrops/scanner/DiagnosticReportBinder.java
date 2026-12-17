@@ -357,16 +357,21 @@ public final class DiagnosticReportBinder {
         // Begin live writing right after layout settles
         rootView.post(liveWriter::start);
 
-        // 4. Hero Neural Voice Audio Button (Gemini 2.5 Neural TTS)
+        // 4. Hero Neural Voice Audio Button (Gemini Neural TTS)
         HeroAudioController audioController = null;
-        if (scan != null) {
+        String spokenScript = scan != null ? buildSpokenBreakdown(scan, resolved) : "";
+        View btnAudioPlayPause = rootView.findViewById(R.id.btnAudioPlayPause);
+        if (scan != null && !TextUtils.isEmpty(spokenScript)) {
+            if (btnAudioPlayPause != null) btnAudioPlayPause.setVisibility(View.VISIBLE);
             audioController = new HeroAudioController(
                     context,
                     rootView,
-                    buildSpokenBreakdown(scan, resolved),
+                    spokenScript,
                     tvWritingStatus,
                     liveWriter
             );
+        } else if (btnAudioPlayPause != null) {
+            btnAudioPlayPause.setVisibility(View.GONE);
         }
 
         // 5. Actions & Composer Dock

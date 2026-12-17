@@ -257,7 +257,7 @@ public final class AiAgronomistSheetController {
             @Override
             public void onCompleted() {
                 if (!dialog.isShowing()) return;
-                if (tvStatusLine != null) tvStatusLine.setText("Crop care & treatment advisor");
+                if (tvStatusLine != null) tvStatusLine.setText("Plant, flower & crop care advisor");
                 resetActiveMessagePlayButton.run();
             }
 
@@ -385,7 +385,7 @@ public final class AiAgronomistSheetController {
             }
             if (layoutVoiceComposer != null) layoutVoiceComposer.setVisibility(View.GONE);
             if (layoutTextComposer != null) layoutTextComposer.setVisibility(View.VISIBLE);
-            if (tvStatusLine != null) tvStatusLine.setText("Crop care & treatment advisor");
+            if (tvStatusLine != null) tvStatusLine.setText("Plant, flower & crop care advisor");
             for (View bar : voiceBars) {
                 if (bar != null) bar.setScaleY(1f);
             }
@@ -429,7 +429,7 @@ public final class AiAgronomistSheetController {
                     typing.remove(layoutMessages);
                     typingAnimHolder[0] = null;
                     if (!dialog.isShowing()) return;
-                    if (tvStatusLine != null) tvStatusLine.setText("Crop care & treatment advisor");
+                    if (tvStatusLine != null) tvStatusLine.setText("Plant, flower & crop care advisor");
 
                     if (response.isSuccessful()
                             && response.body() != null
@@ -701,12 +701,20 @@ public final class AiAgronomistSheetController {
             RemoteImageLoader.load(ivThumb, thumbUrl, 160, 0);
         }
 
-        String crop = !TextUtils.isEmpty(ctx.cropType) && !"Unknown Crop".equalsIgnoreCase(ctx.cropType)
+        String crop = !TextUtils.isEmpty(ctx.cropType)
+                && !"Unknown Crop".equalsIgnoreCase(ctx.cropType)
+                && !"Unknown".equalsIgnoreCase(ctx.cropType)
                 ? ctx.cropType.trim()
-                : "Leaf Specimen";
-        String condition = !TextUtils.isEmpty(ctx.condition) ? ctx.condition.trim() : "Analyzed";
+                : "";
+        String condition = !TextUtils.isEmpty(ctx.condition) ? ctx.condition.trim() : "";
         if (tvSubtitle != null) {
-            tvSubtitle.setText(crop + " • " + condition);
+            if (!crop.isEmpty() && !condition.isEmpty()) {
+                tvSubtitle.setText(crop + " • " + condition);
+            } else if (!crop.isEmpty()) {
+                tvSubtitle.setText(crop);
+            } else {
+                tvSubtitle.setText(condition);
+            }
         }
 
         String sev = !TextUtils.isEmpty(ctx.severity) ? ctx.severity.trim().toLowerCase(Locale.US) : "healthy";

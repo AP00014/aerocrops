@@ -2,7 +2,10 @@ package com.example.aerocrops.scanner.ui;
 
 import android.content.Context;
 import android.media.AudioAttributes;
+import android.media.AudioFocusRequest;
+import android.media.AudioManager;
 import android.media.MediaPlayer;
+import android.os.Build;
 import android.os.Handler;
 import android.os.Looper;
 import android.speech.tts.TextToSpeech;
@@ -60,8 +63,8 @@ public final class AgronomistVoicePlayer {
         void onFailed();
     }
 
-    private static final int FIRST_CHUNK_MAX_CHARS = 185;
-    private static final int NEXT_CHUNK_MAX_CHARS = 360;
+    private static final int FIRST_CHUNK_MAX_CHARS = 135;
+    private static final int NEXT_CHUNK_MAX_CHARS = 340;
     private static final int MAX_TOTAL_CHARS = 1200;
 
     private static final ExecutorService IO_EXECUTOR = Executors.newFixedThreadPool(2);
@@ -77,6 +80,10 @@ public final class AgronomistVoicePlayer {
     @Nullable
     private MediaPlayer mediaPlayer;
     @Nullable
+    private AudioManager audioManager;
+    @Nullable
+    private AudioFocusRequest audioFocusRequest;
+    @Nullable
     private TextToSpeech fallbackTts;
     private boolean fallbackTtsReady = false;
     @Nullable
@@ -90,6 +97,7 @@ public final class AgronomistVoicePlayer {
         this.appContext = context.getApplicationContext();
         this.apiService = ApiClient.getService(appContext);
         this.sessionManager = ApiClient.getSessionManager(appContext);
+        this.audioManager = (AudioManager) appContext.getSystemService(Context.AUDIO_SERVICE);
         this.listener = listener;
     }
 
@@ -157,6 +165,7 @@ public final class AgronomistVoicePlayer {
         isPlaying = false;
         pendingFallbackText = null;
         releaseMediaPlayer();
+        abandonAudioFocus();
         if (fallbackTts != null) {
             try {
                 fallbackTts.stop();
@@ -179,6 +188,7 @@ public final class AgronomistVoicePlayer {
         if (index >= chunks.size()) {
             isLoading = false;
             isPlaying = false;
+            abandonAudioFocus();
             if (listener != null) listener.onCompleted();
             return;
         }
@@ -192,6 +202,7 @@ public final class AgronomistVoicePlayer {
         }
 
         if (cached != null && cached.exists() && cached.length() > 64) {
+            isLoading = true;
             playWavChunk(gen, voice, chunks, index, cached);
             return;
         }
@@ -246,6 +257,8 @@ public final class AgronomistVoicePlayer {
                 }
                 isLoading = false;
                 isPlaying = true;
+                requestAudioFocus();
+                player.setVolume(1.0f, 1.0f);
                 player.start();
                 if (index == 0 && listener != null) {
                     listener.onPlaying(voice + " AI");
@@ -545,6 +558,40 @@ public final class AgronomistVoicePlayer {
             return new File(appContext.getCacheDir(), "aerocrop_voice_" + hex + ".wav");
         } catch (Exception e) {
             return null;
+        }
+    }
+
+    private void requestAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                AudioAttributes attrs = new AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_MEDIA)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                        .build();
+                audioFocusRequest = new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK)
+                        .setAudioAttributes(attrs)
+                        .build();
+                audioManager.requestAudioFocus(audioFocusRequest);
+            } else {
+                //noinspection deprecation
+                audioManager.requestAudioFocus(null, AudioManager.STREAM_MUSIC, AudioManager.AUDIOFOCUS_GAIN_TRANSIENT_MAY_DUCK);
+            }
+        } catch (Exception ignored) {
+        }
+    }
+
+    private void abandonAudioFocus() {
+        if (audioManager == null) return;
+        try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && audioFocusRequest != null) {
+                audioManager.abandonAudioFocusRequest(audioFocusRequest);
+                audioFocusRequest = null;
+            } else {
+                //noinspection deprecation
+                audioManager.abandonAudioFocus(null);
+            }
+        } catch (Exception ignored) {
         }
     }
 
