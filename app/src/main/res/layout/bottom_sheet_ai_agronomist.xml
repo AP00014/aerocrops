@@ -47,7 +47,7 @@
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
                 android:fontFamily="sans-serif"
-                android:text="Crop care &amp; treatment advisor"
+                android:text="Plant, flower &amp; crop care advisor"
                 android:textColor="#7D8F86"
                 android:textSize="12sp" />
         </LinearLayout>
@@ -220,7 +220,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="-0.02"
-                    android:text="How can I help with this leaf?"
+                    android:text="How can I help with this plant?"
                     android:textColor="#F3F6F4"
                     android:textSize="20sp"
                     android:textStyle="bold" />

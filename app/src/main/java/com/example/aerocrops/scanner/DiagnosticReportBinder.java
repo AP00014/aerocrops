@@ -60,6 +60,7 @@ public final class DiagnosticReportBinder {
             "unassigned",
             "plant",
             "leaf",
+            "flower",
             "null",
             "n/a"
     ));
@@ -758,9 +759,10 @@ public final class DiagnosticReportBinder {
         StringBuilder speech = new StringBuilder();
         String plant = resolvePlantName(scan);
 
-        // Natural, warm spoken opening using exact identified plant name
+        // Natural, warm spoken opening using exact identified flower/plant name
         if (!TextUtils.isEmpty(plant)) {
-            speech.append("Looking at your ").append(plant).append(" leaf");
+            String noun = resolveSpecimenNoun(scan);
+            speech.append("Looking at your ").append(plant).append(" ").append(noun);
             if (!TextUtils.isEmpty(r.condition)) {
                 speech.append(", it shows ").append(r.condition);
             }
@@ -807,6 +809,29 @@ public final class DiagnosticReportBinder {
             return null;
         }
         return trimmed;
+    }
+
+    @NonNull
+    private static String resolveSpecimenNoun(@NonNull DashboardModels.ScanRecord scan) {
+        String cat = (scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.specimenCategory))
+                ? scan.diagnosis.specimenCategory.trim().toLowerCase(Locale.US)
+                : "";
+        switch (cat) {
+            case "flower":
+                return "flower";
+            case "tree":
+                return "tree";
+            case "herb":
+                return "herb";
+            case "fruit":
+                return "fruit";
+            case "succulent":
+            case "houseplant":
+            case "shrub":
+                return "plant";
+            default:
+                return "leaf";
+        }
     }
 
     @Nullable

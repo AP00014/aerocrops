@@ -209,6 +209,9 @@ public final class DashboardModels {
         @SerializedName("isPlantDetected")
         public Boolean isPlantDetected;
 
+        @SerializedName("specimenCategory")
+        public String specimenCategory;
+
         @SerializedName("detectedCrop")
         public String detectedCrop;
 
