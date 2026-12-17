@@ -75,7 +75,7 @@ public final class PathologyLiveWriter {
     }
 
     private static final FastOutSlowInInterpolator EASE = new FastOutSlowInInterpolator();
-    private static final int CARET_COLOR = 0xFF34D399;
+    private static final int CARET_COLOR = 0xFF10B981;
     private static final String CARET_GLYPH = " \u258D"; // subtle thin block cursor
 
     private final Handler handler = new Handler(Looper.getMainLooper());

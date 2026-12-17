@@ -3,21 +3,21 @@
     <color name="black">#FF000000</color>
     <color name="white">#FFFFFFFF</color>
 
-    <!-- AeroCrop Flagship Botanical Obsidian & Emerald Palette -->
-    <color name="aero_obsidian_bg">#080D0B</color>
-    <color name="aero_emerald">#34D399</color>
-    <color name="aero_emerald_pressed">#26B883</color>
-    <color name="aero_emerald_glow">#2634D399</color>
-    <color name="aero_forest_ink">#062117</color>
-    <color name="aero_check_ink">#071A12</color>
+    <!-- AeroCrop Clean Light Surface & Botanical Emerald Palette (Matches Home) -->
+    <color name="aero_obsidian_bg">#F8FAFC</color>
+    <color name="aero_emerald">#10B981</color>
+    <color name="aero_emerald_pressed">#059669</color>
+    <color name="aero_emerald_glow">#1F10B981</color>
+    <color name="aero_forest_ink">#FFFFFF</color>
+    <color name="aero_check_ink">#FFFFFF</color>
 
-    <color name="aero_text_primary">#F8FAFC</color>
-    <color name="aero_text_secondary">#B8C7C1</color>
-    <color name="aero_text_label">#90A49C</color>
-    <color name="aero_text_hint">#6B7F77</color>
+    <color name="aero_text_primary">#0F172A</color>
+    <color name="aero_text_secondary">#475569</color>
+    <color name="aero_text_label">#64748B</color>
+    <color name="aero_text_hint">#94A3B8</color>
 
-    <color name="aero_glass_fill">#14FFFFFF</color>
-    <color name="aero_glass_fill_focused">#1EFFFFFF</color>
-    <color name="aero_glass_stroke">#24FFFFFF</color>
-    <color name="aero_error">#F87171</color>
+    <color name="aero_glass_fill">#FFFFFF</color>
+    <color name="aero_glass_fill_focused">#FFFFFF</color>
+    <color name="aero_glass_stroke">#E2E8F0</color>
+    <color name="aero_error">#DC2626</color>
 </resources>

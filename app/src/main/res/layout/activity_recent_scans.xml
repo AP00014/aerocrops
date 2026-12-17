@@ -5,7 +5,7 @@
     android:id="@+id/rootRecentScans"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0A0F0D">
+    android:background="#F8FAFC">
 
     <!-- Flagship Top Navigation Bar -->
     <androidx.constraintlayout.widget.ConstraintLayout
@@ -28,7 +28,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="#F3F7F5" />
+            app:tint="#0F172A" />
 
         <LinearLayout
             android:layout_width="wrap_content"
@@ -47,20 +47,9 @@
                 android:fontFamily="sans-serif-medium"
                 android:letterSpacing="-0.01"
                 android:text="Scan Library"
-                android:textColor="#F3F7F5"
+                android:textColor="#0F172A"
                 android:textSize="17sp"
                 android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvGallerySubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:fontFamily="sans-serif"
-                android:fontFeatureSettings="tnum"
-                android:text="Field Specimens"
-                android:textColor="#8A9E94"
-                android:textSize="11sp" />
         </LinearLayout>
 
         <LinearLayout
@@ -83,7 +72,7 @@
                 android:gravity="center"
                 android:paddingHorizontal="13dp"
                 android:text="Select"
-                android:textColor="#34D399"
+                android:textColor="#059669"
                 android:textSize="12.5sp"
                 android:textStyle="bold"
                 android:visibility="gone"
@@ -100,291 +89,16 @@
                 android:focusable="true"
                 android:padding="10dp"
                 android:src="@drawable/ic_gallery_camera"
-                app:tint="#34D399" />
+                app:tint="#059669" />
         </LinearLayout>
     </androidx.constraintlayout.widget.ConstraintLayout>
-
-    <!-- Collapsible Top Controls Container (Summary Bento + Search + Filter Pills) -->
-    <LinearLayout
-        android:id="@+id/layoutHeaderControls"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_below="@id/layoutTopBar"
-        android:orientation="vertical">
-
-        <!-- Compact Field Telemetry Summary Bento -->
-        <LinearLayout
-            android:id="@+id/layoutSummaryBento"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="18dp"
-            android:layout_marginTop="4dp"
-            android:layout_marginBottom="12dp"
-            android:background="@drawable/bg_pinedepth_card"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingVertical="12dp"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvStatTotal"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:fontFeatureSettings="tnum"
-                    android:textColor="#F3F7F5"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    tools:text="14" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.08"
-                    android:text="TOTAL"
-                    android:textColor="#6F857B"
-                    android:textSize="9.5sp" />
-            </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="26dp"
-                android:background="#14FFFFFF" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvStatHealthy"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:fontFeatureSettings="tnum"
-                    android:textColor="#34D399"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    tools:text="78%" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.08"
-                    android:text="HEALTHY"
-                    android:textColor="#6F857B"
-                    android:textSize="9.5sp" />
-            </LinearLayout>
-
-            <View
-                android:layout_width="1dp"
-                android:layout_height="26dp"
-                android:background="#14FFFFFF" />
-
-            <LinearLayout
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_weight="1"
-                android:gravity="center"
-                android:orientation="vertical">
-
-                <TextView
-                    android:id="@+id/tvStatAttention"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:fontFeatureSettings="tnum"
-                    android:textColor="#F59E0B"
-                    android:textSize="18sp"
-                    android:textStyle="bold"
-                    tools:text="3" />
-
-                <TextView
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:fontFamily="sans-serif-medium"
-                    android:letterSpacing="0.08"
-                    android:text="ATTENTION"
-                    android:textColor="#6F857B"
-                    android:textSize="9.5sp" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <!-- Sleek Search Bar -->
-        <LinearLayout
-            android:id="@+id/layoutSearchBar"
-            android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginHorizontal="18dp"
-            android:layout_marginBottom="10dp"
-            android:background="@drawable/bg_gallery_search_bar"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="13dp"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_gallery_search"
-                app:tint="#6F857B" />
-
-            <EditText
-                android:id="@+id/etSearchScans"
-                android:layout_width="0dp"
-                android:layout_height="match_parent"
-                android:layout_marginStart="10dp"
-                android:layout_weight="1"
-                android:background="@android:color/transparent"
-                android:fontFamily="sans-serif"
-                android:hint="Search crop, condition, or sector..."
-                android:imeOptions="actionSearch"
-                android:inputType="text"
-                android:maxLines="1"
-                android:singleLine="true"
-                android:textColor="#F3F7F5"
-                android:textColorHint="#6F857B"
-                android:textSize="13.5sp" />
-
-            <ImageView
-                android:id="@+id/btnClearSearch"
-                android:layout_width="28dp"
-                android:layout_height="28dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:contentDescription="Clear search"
-                android:focusable="true"
-                android:padding="6dp"
-                android:src="@drawable/ic_close"
-                android:visibility="gone"
-                app:tint="#8A9E94" />
-        </LinearLayout>
-
-        <!-- Tactile Filter Pills with Semantic Indicator Dots -->
-        <HorizontalScrollView
-            android:id="@+id/scrollFilterChips"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:overScrollMode="never"
-            android:scrollbars="none"
-            android:visibility="gone"
-            tools:visibility="visible">
-
-            <LinearLayout
-                android:id="@+id/layoutFilterChips"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:orientation="horizontal"
-                android:paddingHorizontal="18dp"
-                android:paddingBottom="10dp">
-
-                <LinearLayout
-                    android:id="@+id/chipAll"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_pill_emerald_risk"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp">
-
-                    <TextView
-                        android:id="@+id/tvChipAllLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:fontFeatureSettings="tnum"
-                        android:text="All  0"
-                        android:textColor="#34D399"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/chipHealthy"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:layout_marginEnd="8dp"
-                    android:background="@drawable/bg_gallery_chip_inactive"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp">
-
-                    <View
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:layout_marginEnd="7dp"
-                        android:background="@drawable/ic_status_dot_emerald" />
-
-                    <TextView
-                        android:id="@+id/tvChipHealthyLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:fontFeatureSettings="tnum"
-                        android:text="Healthy  0"
-                        android:textColor="#8A9E94"
-                        android:textSize="12.5sp" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/chipAttention"
-                    android:layout_width="wrap_content"
-                    android:layout_height="34dp"
-                    android:background="@drawable/bg_gallery_chip_inactive"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp">
-
-                    <View
-                        android:layout_width="6dp"
-                        android:layout_height="6dp"
-                        android:layout_marginEnd="7dp"
-                        android:background="@drawable/ic_status_dot_amber" />
-
-                    <TextView
-                        android:id="@+id/tvChipAttentionLabel"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:fontFamily="sans-serif-medium"
-                        android:fontFeatureSettings="tnum"
-                        android:text="Attention  0"
-                        android:textColor="#8A9E94"
-                        android:textSize="12.5sp" />
-                </LinearLayout>
-            </LinearLayout>
-        </HorizontalScrollView>
-    </LinearLayout>
 
     <!-- 2-Column Precision Specimen Grid -->
     <androidx.recyclerview.widget.RecyclerView
         android:id="@+id/rvRecentScans"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
-        android:layout_below="@id/layoutHeaderControls"
+        android:layout_below="@id/layoutTopBar"
         android:clipToPadding="false"
         android:overScrollMode="never"
         android:paddingHorizontal="13dp"
@@ -413,7 +127,7 @@
             android:layout_marginTop="12dp"
             android:fontFamily="sans-serif-medium"
             android:text="Loading field scans..."
-            android:textColor="#8A9E94"
+            android:textColor="#64748B"
             android:textSize="13sp" />
     </LinearLayout>
 
@@ -439,7 +153,7 @@
                 android:layout_gravity="center"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_hud_leaf"
-                app:tint="#34D399" />
+                app:tint="#059669" />
         </FrameLayout>
 
         <TextView
@@ -450,7 +164,7 @@
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="-0.01"
             android:text="No Scans Yet"
-            android:textColor="#F3F7F5"
+            android:textColor="#0F172A"
             android:textSize="19sp"
             android:textStyle="bold" />
 
@@ -462,7 +176,7 @@
             android:gravity="center"
             android:lineSpacingMultiplier="1.3"
             android:text="Capture a leaf or import a specimen photo to start building your agronomic scan library."
-            android:textColor="#8A9E94"
+            android:textColor="#64748B"
             android:textSize="13.5sp" />
 
         <LinearLayout
@@ -484,7 +198,7 @@
                 android:layout_marginEnd="8dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_gallery_camera"
-                app:tint="#062117" />
+                app:tint="#FFFFFF" />
 
             <TextView
                 android:id="@+id/tvEmptyCtaLabel"
@@ -492,7 +206,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:text="Scan a Leaf"
-                android:textColor="#062117"
+                android:textColor="#FFFFFF"
                 android:textSize="14sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -516,7 +230,7 @@
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="-0.01"
             android:text="Unable to Sync Library"
-            android:textColor="#F3F7F5"
+            android:textColor="#0F172A"
             android:textSize="18sp"
             android:textStyle="bold" />
 
@@ -528,7 +242,7 @@
             android:gravity="center"
             android:lineSpacingMultiplier="1.3"
             android:text="Check your internet connection and try again."
-            android:textColor="#8A9E94"
+            android:textColor="#64748B"
             android:textSize="13.5sp" />
 
         <LinearLayout
@@ -549,14 +263,14 @@
                 android:layout_marginEnd="8dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_gallery_retry"
-                app:tint="#34D399" />
+                app:tint="#059669" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:text="Retry Sync"
-                android:textColor="#34D399"
+                android:textColor="#059669"
                 android:textSize="13.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -578,43 +292,6 @@
         android:paddingBottom="14dp"
         android:visibility="gone"
         tools:visibility="visible">
-
-        <!-- Selection Utility Row: Count + Select All / Clear -->
-        <RelativeLayout
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:paddingHorizontal="2dp">
-
-            <TextView
-                android:id="@+id/tvDockSelectionCount"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentStart="true"
-                android:layout_centerVertical="true"
-                android:fontFamily="sans-serif-medium"
-                android:fontFeatureSettings="tnum"
-                android:text="0 selected"
-                android:textColor="#B5C7BE"
-                android:textSize="12.5sp" />
-
-            <TextView
-                android:id="@+id/btnSelectAllToggle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_alignParentEnd="true"
-                android:layout_centerVertical="true"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true"
-                android:fontFamily="sans-serif-medium"
-                android:paddingHorizontal="4dp"
-                android:paddingVertical="2dp"
-                android:text="Select All"
-                android:textColor="#34D399"
-                android:textSize="12.5sp"
-                android:textStyle="bold" />
-        </RelativeLayout>
 
         <!-- Primary Action Buttons Row -->
         <LinearLayout
@@ -642,7 +319,7 @@
                     android:layout_marginEnd="7dp"
                     android:contentDescription="Export"
                     android:src="@drawable/ic_export"
-                    app:tint="#062117" />
+                    app:tint="#FFFFFF" />
 
                 <TextView
                     android:id="@+id/tvExportLabel"
@@ -651,7 +328,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:fontFeatureSettings="tnum"
                     android:text="Export (0)"
-                    android:textColor="#062117"
+                    android:textColor="#FFFFFF"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>
@@ -675,7 +352,7 @@
                     android:layout_marginEnd="7dp"
                     android:contentDescription="Delete"
                     android:src="@drawable/ic_delete"
-                    app:tint="#F87171" />
+                    app:tint="#DC2626" />
 
                 <TextView
                     android:id="@+id/tvDeleteLabel"
@@ -683,7 +360,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:text="Delete"
-                    android:textColor="#F87171"
+                    android:textColor="#DC2626"
                     android:textSize="13.5sp"
                     android:textStyle="bold" />
             </LinearLayout>

@@ -8,7 +8,7 @@
     android:background="@color/aero_obsidian_bg"
     tools:context=".auth.loginPage">
 
-    <!-- Full-bleed macro leaf photography -->
+    <!-- Hidden background photo so Auth matches the clean white Home canvas -->
     <ImageView
         android:id="@+id/iv_bg_leaf"
         android:layout_width="match_parent"
@@ -16,7 +16,8 @@
         android:contentDescription="@null"
         android:importantForAccessibility="no"
         android:scaleType="centerCrop"
-        android:src="@drawable/login_background" />
+        android:src="@drawable/login_background"
+        android:visibility="gone" />
 
     <!-- Multi-stop emerald-obsidian scrim (55% -> 88% -> 96%) -->
     <View

@@ -210,19 +210,19 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
         if (isSelectionMode) {
             holder.layoutSelectionCheck.setVisibility(View.VISIBLE);
             if (isSelected) {
-                holder.cardContainer.setStrokeColor(Color.parseColor("#34D399"));
+                holder.cardContainer.setStrokeColor(Color.parseColor("#10B981"));
                 holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 2));
                 holder.layoutSelectionCheck.setBackgroundResource(R.drawable.bg_selection_check_selected);
                 holder.ivCheckIcon.setVisibility(View.VISIBLE);
             } else {
-                holder.cardContainer.setStrokeColor(Color.parseColor("#1AFFFFFF"));
+                holder.cardContainer.setStrokeColor(Color.parseColor("#E2E8F0"));
                 holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 1));
                 holder.layoutSelectionCheck.setBackgroundResource(R.drawable.bg_selection_check_unselected);
                 holder.ivCheckIcon.setVisibility(View.GONE);
             }
         } else {
             holder.layoutSelectionCheck.setVisibility(View.GONE);
-            holder.cardContainer.setStrokeColor(Color.parseColor("#1AFFFFFF"));
+            holder.cardContainer.setStrokeColor(Color.parseColor("#E2E8F0"));
             holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 1));
         }
 

@@ -37,7 +37,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:letterSpacing="-0.02"
                 android:text="Field Agronomist"
-                android:textColor="#F3F6F4"
+                android:textColor="#0F172A"
                 android:textSize="18sp"
                 android:textStyle="bold" />
 
@@ -48,7 +48,7 @@
                 android:layout_marginTop="1dp"
                 android:fontFamily="sans-serif"
                 android:text="Plant, flower &amp; crop care advisor"
-                android:textColor="#7D8F86"
+                android:textColor="#64748B"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -72,7 +72,7 @@
                 android:layout_height="15dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_listen"
-                app:tint="#7D8F86" />
+                app:tint="#64748B" />
 
             <TextView
                 android:id="@+id/tvSpeakToggleLabel"
@@ -81,7 +81,7 @@
                 android:layout_marginStart="6dp"
                 android:fontFamily="sans-serif-medium"
                 android:text="Voice"
-                android:textColor="#9AA9A1"
+                android:textColor="#475569"
                 android:textSize="12sp" />
         </LinearLayout>
 
@@ -96,7 +96,7 @@
             android:focusable="true"
             android:padding="9dp"
             android:src="@drawable/ic_close"
-            app:tint="#C9D4CE" />
+            app:tint="#475569" />
     </LinearLayout>
 
     <!-- SECTION 2: Pinned Leaf Specimen Context Strip -->
@@ -115,7 +115,7 @@
         <com.google.android.material.card.MaterialCardView
             android:layout_width="36dp"
             android:layout_height="36dp"
-            app:cardBackgroundColor="#1A231E"
+            app:cardBackgroundColor="#ECFDF5"
             app:cardCornerRadius="10dp"
             app:cardElevation="0dp"
             app:strokeWidth="0dp">
@@ -124,10 +124,10 @@
                 android:layout_width="16dp"
                 android:layout_height="16dp"
                 android:layout_gravity="center"
-                android:alpha="0.45"
+                android:alpha="0.55"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_hud_leaf"
-                app:tint="#34D399" />
+                app:tint="#10B981" />
 
             <ImageView
                 android:id="@+id/ivContextThumb"
@@ -151,7 +151,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:textColor="#E8EFEA"
+                android:textColor="#0F172A"
                 android:textSize="13sp"
                 tools:text="Tomato • Early Blight" />
 
@@ -175,7 +175,7 @@
                     android:layout_height="wrap_content"
                     android:ellipsize="end"
                     android:maxLines="1"
-                    android:textColor="#82948B"
+                    android:textColor="#64748B"
                     android:textSize="11.5sp"
                     tools:text="Moderate • NDVI 0.62" />
             </LinearLayout>
@@ -185,7 +185,7 @@
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
-        android:background="#10FFFFFF" />
+        android:background="#E2E8F0" />
 
     <!-- SECTION 3: Fluid Conversation Stream (Fills all available height) -->
     <androidx.core.widget.NestedScrollView
@@ -221,7 +221,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="-0.02"
                     android:text="How can I help with this plant?"
-                    android:textColor="#F3F6F4"
+                    android:textColor="#0F172A"
                     android:textSize="20sp"
                     android:textStyle="bold" />
 
@@ -232,7 +232,7 @@
                     android:layout_marginTop="5dp"
                     android:lineSpacingMultiplier="1.35"
                     android:text="Ask about treatment timing, organic options, pruning, or how to keep nearby plants protected."
-                    android:textColor="#7D8F86"
+                    android:textColor="#64748B"
                     android:textSize="13.5sp" />
 
                 <LinearLayout
@@ -257,7 +257,7 @@
         android:id="@+id/layoutAiChatInputDock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="#0C100E"
+        android:background="#FFFFFF"
         android:orientation="vertical"
         android:paddingTop="6dp"
         android:paddingBottom="14dp">
@@ -265,7 +265,7 @@
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
-            android:background="#10FFFFFF" />
+            android:background="#E2E8F0" />
 
         <!-- Post-Reply Follow-Up Suggestions -->
         <HorizontalScrollView
@@ -316,8 +316,8 @@
                 android:maxLines="4"
                 android:minHeight="38dp"
                 android:paddingVertical="6dp"
-                android:textColor="#F3F6F4"
-                android:textColorHint="#6E7F76"
+                android:textColor="#0F172A"
+                android:textColorHint="#94A3B8"
                 android:textSize="14.5sp" />
 
             <!-- Mic Button -->
@@ -337,7 +337,7 @@
                     android:layout_gravity="center"
                     android:contentDescription="Speak question"
                     android:src="@drawable/ic_mic"
-                    app:tint="#9AA9A1" />
+                    app:tint="#64748B" />
             </FrameLayout>
 
             <!-- Smart Up-Arrow Send Button -->
@@ -357,7 +357,7 @@
                     android:layout_gravity="center"
                     android:contentDescription="Send message"
                     android:src="@drawable/ic_chat_arrow_up"
-                    app:tint="#5E6E66" />
+                    app:tint="#94A3B8" />
             </FrameLayout>
         </LinearLayout>
 
@@ -384,7 +384,7 @@
                 android:focusable="true"
                 android:padding="9dp"
                 android:src="@drawable/ic_close"
-                app:tint="#C9D4CE" />
+                app:tint="#475569" />
 
             <View
                 android:id="@+id/dotRecordingPulse"
@@ -403,7 +403,7 @@
                 android:fontFamily="sans-serif"
                 android:maxLines="1"
                 android:text="Listening..."
-                android:textColor="#E8EFEA"
+                android:textColor="#0F172A"
                 android:textSize="14sp" />
 
             <!-- Live RMS Audio Bars -->
@@ -464,7 +464,7 @@
                     android:layout_gravity="center"
                     android:contentDescription="Finish speaking"
                     android:src="@drawable/ic_check_mark"
-                    app:tint="#062117" />
+                    app:tint="#FFFFFF" />
             </FrameLayout>
         </LinearLayout>
     </LinearLayout>

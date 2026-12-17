@@ -5,7 +5,7 @@
     android:id="@+id/rootProfile"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="#0A0F0D"
+    android:background="#F8FAFC"
     android:orientation="vertical">
 
     <!-- Top Navigation Bar -->
@@ -27,7 +27,7 @@
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent"
-            app:tint="#F3F7F5" />
+            app:tint="#0F172A" />
 
         <TextView
             android:layout_width="wrap_content"
@@ -35,7 +35,7 @@
             android:fontFamily="sans-serif-medium"
             android:letterSpacing="-0.01"
             android:text="Grower Profile"
-            android:textColor="#F3F7F5"
+            android:textColor="#0F172A"
             android:textSize="17sp"
             android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="parent"
@@ -80,7 +80,7 @@
                         android:layout_gravity="center"
                         android:fontFamily="sans-serif-medium"
                         android:text="AC"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="18sp"
                         android:textStyle="bold" />
                 </FrameLayout>
@@ -97,7 +97,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
-                        android:textColor="#F3F7F5"
+                        android:textColor="#0F172A"
                         android:textSize="17sp"
                         android:textStyle="bold"
                         tools:text="Helena Vance" />
@@ -107,7 +107,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="2dp"
-                        android:textColor="#8A9E94"
+                        android:textColor="#64748B"
                         android:textSize="12.5sp"
                         tools:text="helena@aerocrop.ai" />
 
@@ -116,12 +116,12 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="6dp"
-                        android:background="@drawable/bg_gallery_metric_pill"
+                        android:background="@drawable/bg_report_timing_chip"
                         android:fontFamily="sans-serif-medium"
                         android:paddingHorizontal="8dp"
                         android:paddingVertical="3dp"
                         android:text="Leaf Scanner Operator"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="10.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -142,7 +142,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="0.08"
                     android:text="ACCOUNT DETAILS"
-                    android:textColor="#6F857B"
+                    android:textColor="#64748B"
                     android:textSize="10.5sp"
                     android:textStyle="bold" />
 
@@ -151,7 +151,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:text="Full Name"
-                    android:textColor="#B5C7BE"
+                    android:textColor="#475569"
                     android:textSize="12sp" />
 
                 <EditText
@@ -164,8 +164,8 @@
                     android:inputType="textPersonName|textCapWords"
                     android:maxLines="1"
                     android:paddingHorizontal="14dp"
-                    android:textColor="#F3F7F5"
-                    android:textColorHint="#6F857B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="14sp" />
 
                 <TextView
@@ -173,7 +173,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:text="Farm / Organization"
-                    android:textColor="#B5C7BE"
+                    android:textColor="#475569"
                     android:textSize="12sp" />
 
                 <EditText
@@ -186,8 +186,8 @@
                     android:inputType="textCapWords"
                     android:maxLines="1"
                     android:paddingHorizontal="14dp"
-                    android:textColor="#F3F7F5"
-                    android:textColorHint="#6F857B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="14sp" />
 
                 <TextView
@@ -195,7 +195,7 @@
                     android:layout_height="wrap_content"
                     android:layout_marginTop="14dp"
                     android:text="Phone (Optional)"
-                    android:textColor="#B5C7BE"
+                    android:textColor="#475569"
                     android:textSize="12sp" />
 
                 <EditText
@@ -208,8 +208,8 @@
                     android:inputType="phone"
                     android:maxLines="1"
                     android:paddingHorizontal="14dp"
-                    android:textColor="#F3F7F5"
-                    android:textColorHint="#6F857B"
+                    android:textColor="#0F172A"
+                    android:textColorHint="#94A3B8"
                     android:textSize="14sp" />
 
                 <LinearLayout
@@ -229,7 +229,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
                         android:text="Save Profile"
-                        android:textColor="#062117"
+                        android:textColor="#FFFFFF"
                         android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -250,7 +250,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="0.08"
                     android:text="SCANNING SHORTCUTS"
-                    android:textColor="#6F857B"
+                    android:textColor="#64748B"
                     android:textSize="10.5sp"
                     android:textStyle="bold" />
 
@@ -271,7 +271,7 @@
                         android:layout_height="18dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_hud_leaf"
-                        app:tint="#34D399" />
+                        app:tint="#059669" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -280,14 +280,14 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
                         android:text="Open Leaf Scan Library"
-                        android:textColor="#F3F7F5"
+                        android:textColor="#0F172A"
                         android:textSize="13.5sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="→"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -309,7 +309,7 @@
                         android:layout_height="18dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_fields"
-                        app:tint="#34D399" />
+                        app:tint="#059669" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -318,14 +318,14 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
                         android:text="Manage Field Sectors"
-                        android:textColor="#F3F7F5"
+                        android:textColor="#0F172A"
                         android:textSize="13.5sp" />
 
                     <TextView
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:text="→"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="14sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -347,7 +347,7 @@
                         android:layout_height="18dp"
                         android:importantForAccessibility="no"
                         android:src="@drawable/ic_listen"
-                        app:tint="#34D399" />
+                        app:tint="#059669" />
 
                     <TextView
                         android:layout_width="0dp"
@@ -356,7 +356,7 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
                         android:text="AI Agronomist Voice"
-                        android:textColor="#F3F7F5"
+                        android:textColor="#0F172A"
                         android:textSize="13.5sp" />
 
                     <TextView
@@ -365,7 +365,7 @@
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
                         android:text="Aoede"
-                        android:textColor="#34D399"
+                        android:textColor="#059669"
                         android:textSize="12.5sp"
                         android:textStyle="bold" />
                 </LinearLayout>
@@ -388,7 +388,7 @@
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:text="Sign Out"
-                    android:textColor="#F87171"
+                    android:textColor="#DC2626"
                     android:textSize="14sp"
                     android:textStyle="bold" />
             </LinearLayout>

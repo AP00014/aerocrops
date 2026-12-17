@@ -220,11 +220,11 @@ public final class AiAgronomistSheetController {
         Runnable resetActiveMessagePlayButton = () -> {
             if (activePlayLabelRef[0] != null) {
                 activePlayLabelRef[0].setText("Listen");
-                activePlayLabelRef[0].setTextColor(Color.parseColor("#9AA9A1"));
+                activePlayLabelRef[0].setTextColor(Color.parseColor("#475569"));
             }
             if (activePlayIconRef[0] != null) {
                 activePlayIconRef[0].setImageResource(R.drawable.ic_play_triangle);
-                activePlayIconRef[0].setColorFilter(Color.parseColor("#9AA9A1"));
+                activePlayIconRef[0].setColorFilter(Color.parseColor("#475569"));
             }
             activePlayLabelRef[0] = null;
             activePlayIconRef[0] = null;
@@ -246,11 +246,11 @@ public final class AiAgronomistSheetController {
                 if (tvStatusLine != null) tvStatusLine.setText("Speaking • " + voiceLabel);
                 if (activePlayLabelRef[0] != null) {
                     activePlayLabelRef[0].setText("Stop");
-                    activePlayLabelRef[0].setTextColor(Color.parseColor("#34D399"));
+                    activePlayLabelRef[0].setTextColor(Color.parseColor("#059669"));
                 }
                 if (activePlayIconRef[0] != null) {
                     activePlayIconRef[0].setImageResource(R.drawable.ic_chat_stop);
-                    activePlayIconRef[0].setColorFilter(Color.parseColor("#34D399"));
+                    activePlayIconRef[0].setColorFilter(Color.parseColor("#059669"));
                 }
             }
 
@@ -278,11 +278,11 @@ public final class AiAgronomistSheetController {
                 btnSpeakToggle.setBackgroundResource(on ? R.drawable.bg_pill_emerald_risk : R.drawable.bg_chat_action_pill);
             }
             if (ivSpeakToggleIcon != null) {
-                ivSpeakToggleIcon.setColorFilter(Color.parseColor(on ? "#34D399" : "#7D8F86"));
+                ivSpeakToggleIcon.setColorFilter(Color.parseColor(on ? "#059669" : "#64748B"));
             }
             if (tvSpeakToggleLabel != null) {
                 tvSpeakToggleLabel.setText(on ? "Voice on" : "Voice");
-                tvSpeakToggleLabel.setTextColor(Color.parseColor(on ? "#34D399" : "#9AA9A1"));
+                tvSpeakToggleLabel.setTextColor(Color.parseColor(on ? "#059669" : "#475569"));
             }
         };
         updateSpeakToggleUi.run();
@@ -303,7 +303,7 @@ public final class AiAgronomistSheetController {
             if (btnSend == null || ivSendIcon == null || etInput == null) return;
             boolean hasText = etInput.getText() != null && !TextUtils.isEmpty(etInput.getText().toString().trim());
             btnSend.setBackgroundResource(hasText ? R.drawable.bg_chat_send_active : R.drawable.bg_chat_send_inactive);
-            ivSendIcon.setColorFilter(Color.parseColor(hasText ? "#062117" : "#5E6E66"));
+            ivSendIcon.setColorFilter(Color.parseColor(hasText ? "#FFFFFF" : "#94A3B8"));
             btnSend.setEnabled(hasText);
         };
         updateSendButtonUi.run();
@@ -357,7 +357,7 @@ public final class AiAgronomistSheetController {
                 if (TextUtils.isEmpty(chipText)) continue;
                 TextView chip = new TextView(context);
                 chip.setText(chipText.trim());
-                chip.setTextColor(Color.parseColor("#C7D4CD"));
+                chip.setTextColor(Color.parseColor("#334155"));
                 chip.setTextSize(12.5f);
                 chip.setBackgroundResource(R.drawable.bg_chat_action_pill);
                 chip.setPadding(padH, padV, padH, padV);
@@ -763,13 +763,13 @@ public final class AiAgronomistSheetController {
 
         TextView tvText = new TextView(context);
         tvText.setText(promptText);
-        tvText.setTextColor(Color.parseColor("#DDE6E1"));
+        tvText.setTextColor(Color.parseColor("#0F172A"));
         tvText.setTextSize(14f);
         tvText.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
 
         TextView tvArrow = new TextView(context);
         tvArrow.setText("→");
-        tvArrow.setTextColor(Color.parseColor("#6E7F76"));
+        tvArrow.setTextColor(Color.parseColor("#64748B"));
         tvArrow.setTextSize(14f);
         LinearLayout.LayoutParams arrowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -807,7 +807,7 @@ public final class AiAgronomistSheetController {
 
         TextView bubble = new TextView(context);
         bubble.setText(text);
-        bubble.setTextColor(Color.parseColor("#F5F7F6"));
+        bubble.setTextColor(Color.parseColor("#FFFFFF"));
         bubble.setTextSize(14.5f);
         bubble.setLineSpacing(UiUtils.dpToPx(context, 2), 1f);
         bubble.setBackgroundResource(R.drawable.bg_chat_user_bubble);
@@ -869,7 +869,7 @@ public final class AiAgronomistSheetController {
         body.setText(text);
         body.setTextSize(15f);
         body.setLineSpacing(UiUtils.dpToPx(context, 4), 1.05f);
-        body.setTextColor(Color.parseColor(isError ? "#F87171" : "#E8EFEA"));
+        body.setTextColor(Color.parseColor(isError ? "#DC2626" : "#0F172A"));
         block.addView(body);
 
         ReplyAudioControls controls = null;
@@ -900,14 +900,14 @@ public final class AiAgronomistSheetController {
 
             ImageView ivPlay = new ImageView(context);
             ivPlay.setImageResource(R.drawable.ic_play_triangle);
-            ivPlay.setColorFilter(Color.parseColor("#9AA9A1"));
+            ivPlay.setColorFilter(Color.parseColor("#475569"));
             int iconSize = UiUtils.dpToPx(context, 12);
             ivPlay.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
 
             TextView tvPlay = new TextView(context);
             tvPlay.setText("Listen");
             tvPlay.setTextSize(12f);
-            tvPlay.setTextColor(Color.parseColor("#9AA9A1"));
+            tvPlay.setTextColor(Color.parseColor("#475569"));
             LinearLayout.LayoutParams lpPlay = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -945,14 +945,14 @@ public final class AiAgronomistSheetController {
 
             ImageView ivCopy = new ImageView(context);
             ivCopy.setImageResource(R.drawable.ic_chat_copy);
-            ivCopy.setColorFilter(Color.parseColor("#9AA9A1"));
+            ivCopy.setColorFilter(Color.parseColor("#475569"));
             int copySize = UiUtils.dpToPx(context, 13);
             ivCopy.setLayoutParams(new LinearLayout.LayoutParams(copySize, copySize));
 
             TextView tvCopy = new TextView(context);
             tvCopy.setText("Copy");
             tvCopy.setTextSize(12f);
-            tvCopy.setTextColor(Color.parseColor("#9AA9A1"));
+            tvCopy.setTextColor(Color.parseColor("#475569"));
             LinearLayout.LayoutParams lpCopy = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.WRAP_CONTENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
@@ -968,10 +968,10 @@ public final class AiAgronomistSheetController {
                 if (cm != null) {
                     cm.setPrimaryClip(ClipData.newPlainText("Agronomist Advice", text));
                     tvCopy.setText("Copied");
-                    tvCopy.setTextColor(Color.parseColor("#34D399"));
+                    tvCopy.setTextColor(Color.parseColor("#059669"));
                     copyPill.postDelayed(() -> {
                         tvCopy.setText("Copy");
-                        tvCopy.setTextColor(Color.parseColor("#9AA9A1"));
+                        tvCopy.setTextColor(Color.parseColor("#475569"));
                     }, 1400L);
                 }
             });

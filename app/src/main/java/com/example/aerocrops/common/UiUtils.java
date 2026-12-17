@@ -40,16 +40,16 @@ public final class UiUtils {
 
     @ColorInt
     public static int getSeverityColor(@Nullable String severity) {
-        if (severity == null) return Color.parseColor("#34D399");
+        if (severity == null) return Color.parseColor("#059669");
         switch (severity.toLowerCase(Locale.US)) {
             case "critical":
             case "high":
-                return Color.parseColor("#F87171");
+                return Color.parseColor("#DC2626");
             case "moderate":
             case "low":
-                return Color.parseColor("#F59E0B");
+                return Color.parseColor("#D97706");
             default:
-                return Color.parseColor("#34D399");
+                return Color.parseColor("#059669");
         }
     }
 

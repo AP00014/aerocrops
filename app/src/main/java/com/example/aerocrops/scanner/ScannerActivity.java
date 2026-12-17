@@ -31,7 +31,9 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
+import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.example.aerocrops.R;
 import com.example.aerocrops.common.KeyboardInsetsHelper;
@@ -127,6 +129,14 @@ public class ScannerActivity extends AppCompatActivity {
 
         EdgeToEdge.enable(this);
         setContentView(R.layout.activity_camera);
+
+        // Keep white status-bar icons over the dark live camera viewfinder
+        WindowInsetsControllerCompat insetsController =
+                WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
+        if (insetsController != null) {
+            insetsController.setAppearanceLightStatusBars(false);
+            insetsController.setAppearanceLightNavigationBars(false);
+        }
 
         cameraExecutor = Executors.newSingleThreadExecutor();
         scanRepository = new ScanRepository(ApiClient.getService(this), ApiClient.getSessionManager(this));

@@ -569,11 +569,11 @@ public final class DiagnosticReportBinder {
             if (affected != null) {
                 tvAffected.setText(Math.round(affected) + "%");
                 tvAffected.setTextColor(affected >= 15.0
-                        ? Color.parseColor("#F59E0B")
-                        : Color.parseColor("#F3F7F5"));
+                        ? Color.parseColor("#D97706")
+                        : Color.parseColor("#0F172A"));
             } else {
                 tvAffected.setText("—");
-                tvAffected.setTextColor(Color.parseColor("#F3F7F5"));
+                tvAffected.setTextColor(Color.parseColor("#0F172A"));
             }
         }
     }
@@ -605,7 +605,7 @@ public final class DiagnosticReportBinder {
         // Clean editorial tabular step number ("01", "02", "03")
         TextView tvNum = new TextView(context);
         tvNum.setText(String.format(Locale.US, "%02d", stepNumber));
-        tvNum.setTextColor(Color.parseColor("#34D399"));
+        tvNum.setTextColor(Color.parseColor("#059669"));
         tvNum.setTextSize(13f);
         tvNum.setTypeface(tvNum.getTypeface(), android.graphics.Typeface.BOLD);
         LinearLayout.LayoutParams numLp = new LinearLayout.LayoutParams(
@@ -634,7 +634,7 @@ public final class DiagnosticReportBinder {
             if (hasTitle) {
                 TextView tvTitle = new TextView(context);
                 tvTitle.setText(title);
-                tvTitle.setTextColor(Color.parseColor("#F3F7F5"));
+                tvTitle.setTextColor(Color.parseColor("#0F172A"));
                 tvTitle.setTextSize(14.5f);
                 tvTitle.setTypeface(tvTitle.getTypeface(), android.graphics.Typeface.BOLD);
                 tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
@@ -644,7 +644,7 @@ public final class DiagnosticReportBinder {
             if (hasTiming) {
                 TextView tvTiming = new TextView(context);
                 tvTiming.setText(timing);
-                tvTiming.setTextColor(Color.parseColor("#8A9E94"));
+                tvTiming.setTextColor(Color.parseColor("#475569"));
                 tvTiming.setTextSize(11f);
                 tvTiming.setBackgroundResource(R.drawable.bg_report_timing_chip);
                 tvTiming.setPadding(
@@ -667,7 +667,7 @@ public final class DiagnosticReportBinder {
 
         // Live-written detail paragraph
         TextView tvDetail = new TextView(context);
-        tvDetail.setTextColor(Color.parseColor("#B8C7BF"));
+        tvDetail.setTextColor(Color.parseColor("#334155"));
         tvDetail.setTextSize(13.5f);
         tvDetail.setLineSpacing(UiUtils.dpToPx(context, 3), 1.05f);
         LinearLayout.LayoutParams dLp = new LinearLayout.LayoutParams(
@@ -686,7 +686,7 @@ public final class DiagnosticReportBinder {
 
         if (showBottomDivider) {
             View divider = new View(context);
-            divider.setBackgroundColor(Color.parseColor("#10FFFFFF"));
+            divider.setBackgroundColor(Color.parseColor("#E2E8F0"));
             LinearLayout.LayoutParams divLp = new LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     UiUtils.dpToPx(context, 1)

@@ -1,23 +1,24 @@
 <resources xmlns:tools="http://schemas.android.com/tools">
-    <style name="Base.Theme.Aerocrops" parent="Theme.Material3.Dark.NoActionBar">
+    <style name="Base.Theme.Aerocrops" parent="Theme.Material3.Light.NoActionBar">
         <item name="colorPrimary">@color/aero_emerald</item>
-        <item name="colorOnPrimary">@color/aero_forest_ink</item>
+        <item name="colorOnPrimary">@color/white</item>
         <item name="colorSecondary">@color/aero_emerald</item>
-        <item name="colorOnSecondary">@color/aero_forest_ink</item>
+        <item name="colorOnSecondary">@color/white</item>
         <item name="colorControlActivated">@color/aero_emerald</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
-        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowLightStatusBar">true</item>
         <item name="android:windowBackground">@color/aero_obsidian_bg</item>
     </style>
 
     <style name="Theme.Aerocrops" parent="Base.Theme.Aerocrops" />
 
-    <!-- Keyboard-safe BottomSheetDialog theme so soft keyboard never covers bottom prompt inputs -->
+    <!-- Keyboard-safe Light BottomSheetDialog theme so soft keyboard never covers bottom prompt inputs -->
     <style name="ThemeOverlay.Aerocrops.BottomSheetDialog" parent="ThemeOverlay.Material3.BottomSheetDialog">
         <item name="android:windowIsFloating">false</item>
         <item name="android:windowSoftInputMode">adjustResize</item>
         <item name="android:statusBarColor">@android:color/transparent</item>
         <item name="android:navigationBarColor">@android:color/transparent</item>
+        <item name="android:windowLightStatusBar">true</item>
     </style>
 </resources>

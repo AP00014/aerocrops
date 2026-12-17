@@ -136,8 +136,8 @@ public class RecentScansActivity extends AppCompatActivity {
         WindowInsetsControllerCompat insetsController =
                 WindowCompat.getInsetsController(getWindow(), getWindow().getDecorView());
         if (insetsController != null) {
-            insetsController.setAppearanceLightStatusBars(false);
-            insetsController.setAppearanceLightNavigationBars(false);
+            insetsController.setAppearanceLightStatusBars(true);
+            insetsController.setAppearanceLightNavigationBars(true);
         }
 
         apiService = ApiClient.getService(this);
@@ -168,26 +168,26 @@ public class RecentScansActivity extends AppCompatActivity {
         rootRecentScans = findViewById(R.id.rootRecentScans);
         btnBack = findViewById(R.id.btnBack);
         tvGalleryTitle = findViewById(R.id.tvGalleryTitle);
-        tvGallerySubtitle = findViewById(R.id.tvGallerySubtitle);
+        tvGallerySubtitle = null;
         btnSelectToggle = findViewById(R.id.btnSelectToggle);
         btnQuickScan = findViewById(R.id.btnQuickScan);
 
-        layoutSummaryBento = findViewById(R.id.layoutSummaryBento);
-        tvStatTotal = findViewById(R.id.tvStatTotal);
-        tvStatHealthy = findViewById(R.id.tvStatHealthy);
-        tvStatAttention = findViewById(R.id.tvStatAttention);
+        layoutSummaryBento = null;
+        tvStatTotal = null;
+        tvStatHealthy = null;
+        tvStatAttention = null;
 
-        layoutSearchBar = findViewById(R.id.layoutSearchBar);
-        etSearchScans = findViewById(R.id.etSearchScans);
-        btnClearSearch = findViewById(R.id.btnClearSearch);
+        layoutSearchBar = null;
+        etSearchScans = null;
+        btnClearSearch = null;
 
-        scrollFilterChips = findViewById(R.id.scrollFilterChips);
-        chipAll = findViewById(R.id.chipAll);
-        chipHealthy = findViewById(R.id.chipHealthy);
-        chipAttention = findViewById(R.id.chipAttention);
-        tvChipAllLabel = findViewById(R.id.tvChipAllLabel);
-        tvChipHealthyLabel = findViewById(R.id.tvChipHealthyLabel);
-        tvChipAttentionLabel = findViewById(R.id.tvChipAttentionLabel);
+        scrollFilterChips = null;
+        chipAll = null;
+        chipHealthy = null;
+        chipAttention = null;
+        tvChipAllLabel = null;
+        tvChipHealthyLabel = null;
+        tvChipAttentionLabel = null;
 
         rvRecentScans = findViewById(R.id.rvRecentScans);
 
@@ -203,8 +203,8 @@ public class RecentScansActivity extends AppCompatActivity {
         btnRetryLoad = findViewById(R.id.btnRetryLoad);
 
         layoutSelectionDock = findViewById(R.id.layoutSelectionDock);
-        tvDockSelectionCount = findViewById(R.id.tvDockSelectionCount);
-        btnSelectAllToggle = findViewById(R.id.btnSelectAllToggle);
+        tvDockSelectionCount = null;
+        btnSelectAllToggle = null;
         btnExportSelected = findViewById(R.id.btnExportSelected);
         tvExportLabel = findViewById(R.id.tvExportLabel);
         btnDeleteSelected = findViewById(R.id.btnDeleteSelected);
@@ -388,7 +388,7 @@ public class RecentScansActivity extends AppCompatActivity {
         }
         if (tvStatAttention != null) {
             tvStatAttention.setText(String.valueOf(attention));
-            tvStatAttention.setTextColor(Color.parseColor(attention > 0 ? "#F59E0B" : "#8A9E94"));
+            tvStatAttention.setTextColor(Color.parseColor(attention > 0 ? "#D97706" : "#64748B"));
         }
 
         if (adapter == null || !adapter.isSelectionMode()) {
@@ -417,21 +417,21 @@ public class RecentScansActivity extends AppCompatActivity {
             tvChipAllLabel.setText("All  " + allScans.size());
             boolean active = currentFilter == FilterMode.ALL;
             chipAll.setBackgroundResource(active ? R.drawable.bg_pill_emerald_risk : R.drawable.bg_gallery_chip_inactive);
-            tvChipAllLabel.setTextColor(Color.parseColor(active ? "#34D399" : "#8A9E94"));
+            tvChipAllLabel.setTextColor(Color.parseColor(active ? "#059669" : "#64748B"));
         }
 
         if (chipHealthy != null && tvChipHealthyLabel != null) {
             tvChipHealthyLabel.setText("Healthy  " + healthyCount);
             boolean active = currentFilter == FilterMode.HEALTHY;
             chipHealthy.setBackgroundResource(active ? R.drawable.bg_pill_emerald_risk : R.drawable.bg_gallery_chip_inactive);
-            tvChipHealthyLabel.setTextColor(Color.parseColor(active ? "#34D399" : "#8A9E94"));
+            tvChipHealthyLabel.setTextColor(Color.parseColor(active ? "#059669" : "#64748B"));
         }
 
         if (chipAttention != null && tvChipAttentionLabel != null) {
             tvChipAttentionLabel.setText("Attention  " + attentionCount);
             boolean active = currentFilter == FilterMode.ATTENTION;
             chipAttention.setBackgroundResource(active ? R.drawable.bg_pill_amber_risk : R.drawable.bg_gallery_chip_inactive);
-            tvChipAttentionLabel.setTextColor(Color.parseColor(active ? "#F59E0B" : "#8A9E94"));
+            tvChipAttentionLabel.setTextColor(Color.parseColor(active ? "#D97706" : "#64748B"));
         }
     }
 
@@ -562,7 +562,7 @@ public class RecentScansActivity extends AppCompatActivity {
             btnSelectToggle.setBackgroundResource(selectionMode
                     ? R.drawable.bg_pill_emerald_risk
                     : R.drawable.bg_gallery_chip_inactive);
-            btnSelectToggle.setTextColor(Color.parseColor("#34D399"));
+            btnSelectToggle.setTextColor(Color.parseColor("#059669"));
         }
 
         if (btnQuickScan != null) {

@@ -90,17 +90,17 @@ public class SectorAdapter extends RecyclerView.Adapter<SectorAdapter.SectorView
             holder.layoutStatusPill.setBackgroundResource(R.drawable.bg_pill_crimson_risk);
             holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_red);
             holder.tvStatus.setText("Critical");
-            holder.tvStatus.setTextColor(Color.parseColor("#F87171"));
+            holder.tvStatus.setTextColor(Color.parseColor("#DC2626"));
         } else if ("attention".equals(health)) {
             holder.layoutStatusPill.setBackgroundResource(R.drawable.bg_pill_amber_risk);
             holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_amber);
             holder.tvStatus.setText("Attention");
-            holder.tvStatus.setTextColor(Color.parseColor("#F59E0B"));
+            holder.tvStatus.setTextColor(Color.parseColor("#D97706"));
         } else {
             holder.layoutStatusPill.setBackgroundResource(R.drawable.bg_pill_emerald_risk);
             holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_emerald);
             holder.tvStatus.setText("Healthy");
-            holder.tvStatus.setTextColor(Color.parseColor("#34D399"));
+            holder.tvStatus.setTextColor(Color.parseColor("#059669"));
         }
 
         DiagnosticReportBinder.attachTactileSpring(holder.cardItem, () -> listener.onScanSector(sector));

@@ -39,7 +39,7 @@ public final class FieldAlertsSheet {
     private FieldAlertsSheet() {}
 
     public static void show(@NonNull Context context) {
-        BottomSheetDialog dialog = new BottomSheetDialog(context);
+        BottomSheetDialog dialog = new BottomSheetDialog(context, R.style.ThemeOverlay_Aerocrops_BottomSheetDialog);
         int pad = UiUtils.dpToPx(context, 20);
 
         LinearLayout root = new LinearLayout(context);
@@ -61,14 +61,14 @@ public final class FieldAlertsSheet {
 
         TextView title = new TextView(context);
         title.setText("Leaf Health Alerts");
-        title.setTextColor(Color.parseColor("#F3F7F5"));
+        title.setTextColor(Color.parseColor("#0F172A"));
         title.setTextSize(18f);
         title.setTypeface(title.getTypeface(), android.graphics.Typeface.BOLD);
         root.addView(title);
 
         TextView subtitle = new TextView(context);
         subtitle.setText("Recent phone scans flagged for attention");
-        subtitle.setTextColor(Color.parseColor("#8A9E94"));
+        subtitle.setTextColor(Color.parseColor("#64748B"));
         subtitle.setTextSize(12.5f);
         LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -125,7 +125,7 @@ public final class FieldAlertsSheet {
                 if (alerts.isEmpty()) {
                     TextView empty = new TextView(context);
                     empty.setText("All Clear — no active leaf pathology alerts across your recent scans.");
-                    empty.setTextColor(Color.parseColor("#8A9E94"));
+                    empty.setTextColor(Color.parseColor("#64748B"));
                     empty.setTextSize(13.5f);
                     empty.setPadding(0, UiUtils.dpToPx(context, 12), 0, UiUtils.dpToPx(context, 12));
                     listContainer.addView(empty);
@@ -143,7 +143,7 @@ public final class FieldAlertsSheet {
                 progress.setVisibility(View.GONE);
                 TextView err = new TextView(context);
                 err.setText("Unable to load alerts while offline.");
-                err.setTextColor(Color.parseColor("#F87171"));
+                err.setTextColor(Color.parseColor("#DC2626"));
                 err.setTextSize(13f);
                 listContainer.addView(err);
             }
@@ -188,7 +188,7 @@ public final class FieldAlertsSheet {
 
         TextView tvSub = new TextView(context);
         tvSub.setText(crop + " • " + sector + (TextUtils.isEmpty(when) ? "" : " • " + when));
-        tvSub.setTextColor(Color.parseColor("#B5C7BE"));
+        tvSub.setTextColor(Color.parseColor("#64748B"));
         tvSub.setTextSize(12f);
         LinearLayout.LayoutParams subParams = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,

@@ -32,7 +32,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:textColor="#F3F7F5"
+                android:textColor="#0F172A"
                 android:textSize="15.5sp"
                 android:textStyle="bold"
                 tools:text="North Orchard Sector" />
@@ -44,7 +44,7 @@
                 android:layout_marginTop="2dp"
                 android:ellipsize="end"
                 android:maxLines="1"
-                android:textColor="#8A9E94"
+                android:textColor="#64748B"
                 android:textSize="12sp"
                 tools:text="Tomato • 12.5 ha • Grid A2" />
         </LinearLayout>
@@ -73,7 +73,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:text="Healthy"
-                android:textColor="#34D399"
+                android:textColor="#059669"
                 android:textSize="10.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -91,12 +91,12 @@
             android:id="@+id/tvSectorNdvi"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/bg_gallery_metric_pill"
+            android:background="@drawable/bg_report_timing_chip"
             android:fontFamily="sans-serif-medium"
             android:fontFeatureSettings="tnum"
             android:paddingHorizontal="8dp"
             android:paddingVertical="3dp"
-            android:textColor="#D6E5DD"
+            android:textColor="#334155"
             android:textSize="11sp"
             android:textStyle="bold"
             tools:text="NDVI 0.84" />
@@ -109,7 +109,7 @@
             android:layout_weight="1"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#6F857B"
+            android:textColor="#64748B"
             android:textSize="11sp"
             tools:text="Scanned 2h ago" />
 
@@ -130,14 +130,14 @@
                 android:layout_marginEnd="5dp"
                 android:importantForAccessibility="no"
                 android:src="@drawable/ic_gallery_camera"
-                app:tint="#34D399" />
+                app:tint="#059669" />
 
             <TextView
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:text="Scan Leaf"
-                android:textColor="#34D399"
+                android:textColor="#059669"
                 android:textSize="11.5sp"
                 android:textStyle="bold" />
         </LinearLayout>
@@ -153,7 +153,7 @@
             android:focusable="true"
             android:padding="8dp"
             android:src="@drawable/ic_delete"
-            app:tint="#8A9E94" />
+            app:tint="#64748B" />
     </LinearLayout>
 
 </LinearLayout>
