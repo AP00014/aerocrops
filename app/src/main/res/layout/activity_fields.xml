@@ -216,7 +216,7 @@
         <ProgressBar
             android:layout_width="34dp"
             android:layout_height="34dp"
-            android:indeterminateTint="#34D399" />
+            android:indeterminateTint="#10B981" />
 
         <TextView
             android:layout_width="wrap_content"

@@ -193,7 +193,7 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
 
         if (isHealthy) {
             holder.tvStatusText.setText("Healthy");
-            holder.tvStatusText.setTextColor(Color.parseColor("#34D399"));
+            holder.tvStatusText.setTextColor(Color.parseColor("#059669"));
             holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_emerald);
         } else {
             holder.tvStatusText.setText(condition);

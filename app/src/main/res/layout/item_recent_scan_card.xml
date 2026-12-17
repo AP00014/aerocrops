@@ -79,7 +79,7 @@
                     android:contentDescription="Selected"
                     android:src="@drawable/ic_check_mark"
                     android:visibility="gone"
-                    app:tint="#062117" />
+                    app:tint="#FFFFFF" />
             </FrameLayout>
 
             <LinearLayout
@@ -109,7 +109,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
                     android:maxWidth="104dp"
-                    android:textColor="#34D399"
+                    android:textColor="#059669"
                     android:textSize="10.5sp"
                     android:textStyle="bold"
                     tools:text="Healthy" />
