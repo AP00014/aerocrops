@@ -42,6 +42,7 @@ import androidx.core.widget.NestedScrollView;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import com.example.aerocrops.R;
+import com.example.aerocrops.common.KeyboardInsetsHelper;
 import com.example.aerocrops.common.RemoteImageLoader;
 import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.AeroCropApiService;
@@ -100,7 +101,7 @@ public final class AiAgronomistSheetController {
             @Nullable String initialQuery,
             boolean autoStartVoice
     ) {
-        BottomSheetDialog dialog = new BottomSheetDialog(context);
+        BottomSheetDialog dialog = new BottomSheetDialog(context, R.style.ThemeOverlay_Aerocrops_BottomSheetDialog);
         View sheet = LayoutInflater.from(context).inflate(R.layout.bottom_sheet_ai_agronomist, null);
         dialog.setContentView(sheet);
 
@@ -108,10 +109,12 @@ public final class AiAgronomistSheetController {
             dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
         }
 
-        // Size sheet cleanly to 86% of screen height so chat feels spacious and natural
-        int targetHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.86f);
+        // Size sheet cleanly to 86% of screen height when keyboard is closed, shrinking gracefully when IME opens
+        final int targetHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.86f);
+        final View[] bottomSheetHolder = {null};
         dialog.setOnShowListener(di -> {
             View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
+            bottomSheetHolder[0] = bottomSheet;
             if (bottomSheet != null) {
                 bottomSheet.setBackgroundColor(Color.TRANSPARENT);
                 ViewGroup.LayoutParams lp = bottomSheet.getLayoutParams();
@@ -125,24 +128,6 @@ public final class AiAgronomistSheetController {
                 behavior.setSkipCollapsed(true);
             }
         });
-
-        // Respect navigation bar & IME insets cleanly
-        View inputDock = sheet.findViewById(R.id.layoutAiChatInputDock);
-        if (inputDock != null) {
-            final int baseBottom = inputDock.getPaddingBottom();
-            ViewCompat.setOnApplyWindowInsetsListener(sheet, (v, insets) -> {
-                Insets navAndIme = insets.getInsets(
-                        WindowInsetsCompat.Type.navigationBars() | WindowInsetsCompat.Type.ime()
-                );
-                inputDock.setPadding(
-                        inputDock.getPaddingLeft(),
-                        inputDock.getPaddingTop(),
-                        inputDock.getPaddingRight(),
-                        baseBottom + navAndIme.bottom
-                );
-                return insets;
-            });
-        }
 
         // Header & Context Views
         TextView tvStatusLine = sheet.findViewById(R.id.tvAiStatusLine);
@@ -159,6 +144,32 @@ public final class AiAgronomistSheetController {
 
         // Conversation Views
         NestedScrollView scrollMessages = sheet.findViewById(R.id.scrollChatMessages);
+
+        // Keep input dock flush above the keyboard on Android 9 through Android 15+
+        View inputDock = sheet.findViewById(R.id.layoutAiChatInputDock);
+        if (inputDock != null) {
+            KeyboardInsetsHelper.bind(sheet, inputDock, (imeVisible, visibleFrameHeight, windowResizedForIme) -> {
+                View bottomSheet = bottomSheetHolder[0];
+                if (bottomSheet != null) {
+                    ViewGroup.LayoutParams lp = bottomSheet.getLayoutParams();
+                    int desiredHeight;
+                    if (!imeVisible) {
+                        desiredHeight = targetHeight;
+                    } else if (windowResizedForIme) {
+                        desiredHeight = Math.min(targetHeight, visibleFrameHeight);
+                    } else {
+                        desiredHeight = ViewGroup.LayoutParams.MATCH_PARENT;
+                    }
+                    if (lp != null && lp.height != desiredHeight) {
+                        lp.height = desiredHeight;
+                        bottomSheet.setLayoutParams(lp);
+                    }
+                }
+                if (imeVisible && scrollMessages != null) {
+                    scrollMessages.post(() -> scrollMessages.fullScroll(View.FOCUS_DOWN));
+                }
+            });
+        }
         View layoutEmptyWelcome = sheet.findViewById(R.id.layoutEmptyWelcome);
         LinearLayout layoutStarterPrompts = sheet.findViewById(R.id.layoutStarterPrompts);
         LinearLayout layoutMessages = sheet.findViewById(R.id.layoutChatMessages);

@@ -16,6 +16,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.aerocrops.R;
+import com.example.aerocrops.common.KeyboardInsetsHelper;
 import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.models.ApiResponse;
@@ -60,13 +61,17 @@ public class DiagnosticReportActivity extends AppCompatActivity {
         scrollContent = findViewById(R.id.scrollDiagnosisSheet);
         layoutAiDock = findViewById(R.id.layoutAiDockContainer);
 
-        View mainView = findViewById(R.id.btnDiagBack);
-        if (mainView != null) {
-            ViewCompat.setOnApplyWindowInsetsListener(mainView.getRootView(), (v, insets) -> {
+        View contentRoot = findViewById(android.R.id.content);
+        if (contentRoot instanceof android.view.ViewGroup) {
+            ViewCompat.setOnApplyWindowInsetsListener(contentRoot, (v, insets) -> {
                 Insets systemBars = insets.getInsets(WindowInsetsCompat.Type.systemBars());
-                v.setPadding(systemBars.left, systemBars.top, systemBars.right, systemBars.bottom);
+                v.setPadding(systemBars.left, systemBars.top, systemBars.right, 0);
                 return insets;
             });
+            View rootSheet = ((android.view.ViewGroup) contentRoot).getChildAt(0);
+            if (rootSheet != null && layoutAiDock != null) {
+                KeyboardInsetsHelper.bind(rootSheet, layoutAiDock);
+            }
         }
 
         String scanJson = getIntent().getStringExtra(EXTRA_SCAN_JSON);

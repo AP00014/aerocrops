@@ -45,7 +45,8 @@
         <!-- Scanner / Camera Screen -->
         <activity
             android:name=".scanner.ScannerActivity"
-            android:exported="false" />
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Diagnostic Report Screen -->
         <activity

@@ -11,6 +11,8 @@ import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
+import android.view.ViewGroup;
+import android.view.WindowManager;
 import android.view.animation.DecelerateInterpolator;
 import android.view.animation.OvershootInterpolator;
 import android.widget.HorizontalScrollView;
@@ -32,6 +34,7 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 import com.example.aerocrops.R;
+import com.example.aerocrops.common.KeyboardInsetsHelper;
 import com.example.aerocrops.common.RemoteImageLoader;
 import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.models.DashboardModels;
@@ -476,15 +479,29 @@ public class ScannerActivity extends AppCompatActivity {
             resetScanningState();
             return;
         }
-        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        BottomSheetDialog dialog = new BottomSheetDialog(this, R.style.ThemeOverlay_Aerocrops_BottomSheetDialog);
         View sheet = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_diagnosis, null);
         dialog.setContentView(sheet);
         dialog.setCancelable(true);
+
+        if (dialog.getWindow() != null) {
+            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+        }
+
+        View layoutAiDock = sheet.findViewById(R.id.layoutAiDockContainer);
+        if (layoutAiDock != null) {
+            KeyboardInsetsHelper.bind(sheet, layoutAiDock);
+        }
 
         dialog.setOnShowListener(di -> {
             View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
             if (bottomSheet != null) {
                 bottomSheet.setBackgroundColor(Color.TRANSPARENT);
+                ViewGroup.LayoutParams lp = bottomSheet.getLayoutParams();
+                if (lp != null) {
+                    lp.height = ViewGroup.LayoutParams.MATCH_PARENT;
+                    bottomSheet.setLayoutParams(lp);
+                }
                 BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheet);
                 behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
                 behavior.setSkipCollapsed(true);
