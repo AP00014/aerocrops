@@ -382,7 +382,7 @@ public final class AgronomistVoicePlayer {
             return result;
         }
 
-        String[] sentences = cleanText.split("(?<=[.!?])\\s+");
+        List<String> sentences = splitSentences(cleanText);
         StringBuilder current = new StringBuilder();
         int limit = FIRST_CHUNK_MAX_CHARS;
 
@@ -403,6 +403,32 @@ public final class AgronomistVoicePlayer {
             result.add(current.toString().trim());
         }
         return result;
+    }
+
+    @NonNull
+    private static List<String> splitSentences(@NonNull String text) {
+        List<String> out = new ArrayList<>();
+        int len = text.length();
+        int start = 0;
+        for (int i = 0; i < len; i++) {
+            char c = text.charAt(i);
+            if ((c == '.' || c == '!' || c == '?')
+                    && i + 1 < len
+                    && Character.isWhitespace(text.charAt(i + 1))) {
+                out.add(text.substring(start, i + 1).trim());
+                int next = i + 1;
+                while (next < len && Character.isWhitespace(text.charAt(next))) {
+                    next++;
+                }
+                start = next;
+                i = next - 1;
+            }
+        }
+        if (start < len) {
+            String tail = text.substring(start).trim();
+            if (!tail.isEmpty()) out.add(tail);
+        }
+        return out;
     }
 
     @NonNull

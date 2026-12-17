@@ -176,12 +176,21 @@ public final class LeafFrameAnalyzer implements ImageAnalysis.Analyzer {
                     sampleCount++;
 
                     if (row - step >= y0 && row + step < y1 && col - step >= x0 && col + step < x1) {
-                        int yL = yBuf.get(yRowOffset + (col - step) * yPixelStride) & 0xFF;
-                        int yR = yBuf.get(yRowOffset + (col + step) * yPixelStride) & 0xFF;
-                        int yU = yBuf.get((row - step) * yRowStride + col * yPixelStride) & 0xFF;
-                        int yD = yBuf.get((row + step) * yRowStride + col * yPixelStride) & 0xFF;
-                        sumLap += Math.abs(4 * yVal - yL - yR - yU - yD);
-                        lapCount++;
+                        int yLIdx = yRowOffset + (col - step) * yPixelStride;
+                        int yRIdx = yRowOffset + (col + step) * yPixelStride;
+                        int yUIdx = (row - step) * yRowStride + col * yPixelStride;
+                        int yDIdx = (row + step) * yRowStride + col * yPixelStride;
+                        if (yLIdx >= 0 && yLIdx < yCap
+                                && yRIdx >= 0 && yRIdx < yCap
+                                && yUIdx >= 0 && yUIdx < yCap
+                                && yDIdx >= 0 && yDIdx < yCap) {
+                            int yL = yBuf.get(yLIdx) & 0xFF;
+                            int yR = yBuf.get(yRIdx) & 0xFF;
+                            int yU = yBuf.get(yUIdx) & 0xFF;
+                            int yD = yBuf.get(yDIdx) & 0xFF;
+                            sumLap += Math.abs(4 * yVal - yL - yR - yU - yD);
+                            lapCount++;
+                        }
                     }
 
                     int uvIdx = uvRowOffset + (col >> 1) * uvPixelStride;
@@ -280,6 +289,8 @@ public final class LeafFrameAnalyzer implements ImageAnalysis.Analyzer {
                     isLeafDetected,
                     isLockedOptimal
             ));
+        } catch (Throwable ignored) {
+            // Never crash camera pipeline on an unexpected frame buffer layout
         } finally {
             image.close();
         }

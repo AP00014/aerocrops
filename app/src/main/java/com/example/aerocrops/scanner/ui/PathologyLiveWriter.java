@@ -1,6 +1,5 @@
 package com.example.aerocrops.scanner.ui;
 
-import android.graphics.Color;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.SpannableStringBuilder;
@@ -45,13 +44,38 @@ public final class PathologyLiveWriter {
             this.revealView = revealView;
             this.target = target;
             this.fullText = fullText;
-            this.tokens = fullText.split("(?<=\\s+)");
+            this.tokens = tokenizeWords(fullText);
             this.intervalMs = intervalMs;
         }
     }
 
+    /**
+     * Splits text into word tokens preserving trailing whitespace without regex look-behinds
+     * (Android's ICU regex engine rejects variable-length look-behind patterns like (?<=\s+)).
+     */
+    @NonNull
+    public static String[] tokenizeWords(@NonNull String text) {
+        if (text.isEmpty()) {
+            return new String[0];
+        }
+        List<String> result = new ArrayList<>();
+        int len = text.length();
+        int i = 0;
+        while (i < len) {
+            int start = i;
+            while (i < len && !Character.isWhitespace(text.charAt(i))) {
+                i++;
+            }
+            while (i < len && Character.isWhitespace(text.charAt(i))) {
+                i++;
+            }
+            result.add(text.substring(start, i));
+        }
+        return result.toArray(new String[0]);
+    }
+
     private static final FastOutSlowInInterpolator EASE = new FastOutSlowInInterpolator();
-    private static final int CARET_COLOR = Color.parseColor("#34D399");
+    private static final int CARET_COLOR = 0xFF34D399;
     private static final String CARET_GLYPH = " \u258D"; // subtle thin block cursor
 
     private final Handler handler = new Handler(Looper.getMainLooper());

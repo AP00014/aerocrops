@@ -385,7 +385,7 @@ public class ScannerActivity extends AppCompatActivity {
     }
 
     private void analyzeGalleryImage(@NonNull Uri uri) {
-        if (isScanning) return;
+        if (isScanning || cameraExecutor == null || cameraExecutor.isShutdown()) return;
         beginScanPipeline("Preparing gallery leaf specimen...");
         cameraExecutor.execute(() ->
                 preprocessAndUpload(() -> ImagePreprocessor.processGalleryUri(ScannerActivity.this, uri), null));
@@ -438,9 +438,12 @@ public class ScannerActivity extends AppCompatActivity {
                     }
                 });
             });
-        } catch (Exception e) {
+        } catch (Throwable t) {
             ScanRepository.cleanupTempFile(rawToCleanup);
-            runOnUiThread(() -> failScan("Image processing error: " + e.getMessage()));
+            String msg = t instanceof OutOfMemoryError
+                    ? "Image was too large to process. Please try scanning again."
+                    : ("Image processing error: " + (t.getMessage() != null ? t.getMessage() : "unexpected error"));
+            runOnUiThread(() -> failScan(msg));
         }
     }
 
@@ -466,6 +469,10 @@ public class ScannerActivity extends AppCompatActivity {
             @NonNull DashboardModels.ScanRecord scan,
             @Nullable Bitmap previewBitmap
     ) {
+        if (isFinishing() || isDestroyed()) {
+            resetScanningState();
+            return;
+        }
         BottomSheetDialog dialog = new BottomSheetDialog(this);
         View sheet = LayoutInflater.from(this).inflate(R.layout.bottom_sheet_diagnosis, null);
         dialog.setContentView(sheet);
@@ -518,7 +525,12 @@ public class ScannerActivity extends AppCompatActivity {
             handle.release();
             if (isScanning) resetScanningState();
         });
-        dialog.show();
+        try {
+            dialog.show();
+        } catch (android.view.WindowManager.BadTokenException e) {
+            handle.release();
+            resetScanningState();
+        }
     }
 
     @Override
