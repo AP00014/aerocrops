@@ -458,6 +458,9 @@ public final class AiAgronomistSheetController {
                             activePlayIconRef[0] = controls.playIcon;
                             activePlayingTextRef[0] = reply;
                             voicePlayer.speak(reply);
+                        } else {
+                            // Pre-fetch in background so tapping "Listen" starts speaking immediately
+                            voicePlayer.prefetch(reply);
                         }
                     } else {
                         String err = ApiResponse.extractErrorMessage(response, "Could not get a response right now.");

@@ -694,25 +694,37 @@ public final class DiagnosticReportBinder {
     @NonNull
     private static String buildSpokenBreakdown(@NonNull DashboardModels.ScanRecord scan, @NonNull ResolvedReport r) {
         StringBuilder speech = new StringBuilder();
-        speech.append("Pathology report for ").append(resolveCropLabel(scan)).append(". ");
-        speech.append(r.condition).append(". ");
+        String crop = resolveCropLabel(scan);
+        String cropPhrase = "Leaf Specimen".equals(crop) ? "this leaf" : "your " + crop.toLowerCase(Locale.US) + " leaf";
+
+        // Natural, warm spoken opening (Chunk 0 — pre-fetched immediately for instant playback)
+        speech.append("Looking at ").append(cropPhrase).append(", it shows ").append(r.condition);
         if (!TextUtils.isEmpty(r.pathogen)) {
-            speech.append("Suspected cause: ").append(r.pathogen).append(". ");
+            speech.append(", likely linked to ").append(r.pathogen);
         }
+        speech.append(". ");
+
         if (!TextUtils.isEmpty(r.verdict)) {
-            speech.append(r.verdict).append(" ");
-        }
-        if (!TextUtils.isEmpty(r.visualFindings) && !r.visualFindings.equals(r.verdict)) {
+            speech.append(r.verdict);
+            if (!r.verdict.endsWith(".") && !r.verdict.endsWith("!")) speech.append(".");
+            speech.append(" ");
+        } else if (!TextUtils.isEmpty(r.visualFindings)) {
             speech.append(r.visualFindings).append(" ");
         }
+
+        // Concise, natural spoken care plan (Chunk 1+ — pipelined while opening plays)
         if (!r.actionSteps.isEmpty()) {
-            speech.append("Recommended steps. ");
-            for (int i = 0; i < r.actionSteps.size(); i++) {
+            String[] transitions = {"First, ", "Next, ", "Then, ", "Finally, "};
+            int maxSpokenSteps = Math.min(r.actionSteps.size(), 3);
+            for (int i = 0; i < maxSpokenSteps; i++) {
                 DashboardModels.ActionStep s = r.actionSteps.get(i);
-                speech.append("Step ").append(i + 1).append(", ").append(s.title).append(". ")
-                        .append(s.detail).append(" ");
+                String lead = transitions[Math.min(i, transitions.length - 1)];
+                speech.append(lead).append(s.detail);
+                if (!s.detail.endsWith(".") && !s.detail.endsWith("!")) speech.append(".");
+                speech.append(" ");
             }
         }
+
         if (!TextUtils.isEmpty(r.preventionNote)) {
             speech.append(r.preventionNote);
         }
@@ -793,6 +805,8 @@ public final class DiagnosticReportBinder {
         @Nullable
         private final PathologyLiveWriter liveWriter;
         private final AgronomistVoicePlayer voicePlayer;
+        @Nullable
+        private ObjectAnimator loadingPulse;
         private boolean released = false;
 
         HeroAudioController(
@@ -819,12 +833,14 @@ public final class DiagnosticReportBinder {
                     if (ivPlayIcon != null) {
                         ivPlayIcon.setImageResource(R.drawable.ic_listen);
                         ivPlayIcon.setColorFilter(Color.parseColor("#34D399"));
+                        startLoadingPulse();
                     }
                 }
 
                 @Override
                 public void onPlaying(@NonNull String voiceLabel) {
                     if (released) return;
+                    stopLoadingPulse();
                     if (tvStatus != null && (liveWriter == null || !liveWriter.isRunning())) {
                         tvStatus.setText("SPEAKING • " + voiceLabel.toUpperCase(Locale.US));
                     }
@@ -853,6 +869,9 @@ public final class DiagnosticReportBinder {
                 }
             });
 
+            // Silently pre-fetch opening audio while the report live-writes so tapping Play starts immediately
+            voicePlayer.prefetch(spokenScript);
+
             attachTactileSpring(btnAudio, () -> {
                 if (released) return;
                 if (voicePlayer.isBusy()) {
@@ -863,8 +882,27 @@ public final class DiagnosticReportBinder {
             });
         }
 
+        private void startLoadingPulse() {
+            stopLoadingPulse();
+            if (ivPlayIcon == null) return;
+            loadingPulse = ObjectAnimator.ofFloat(ivPlayIcon, "alpha", 1f, 0.35f);
+            loadingPulse.setDuration(420L);
+            loadingPulse.setRepeatCount(ValueAnimator.INFINITE);
+            loadingPulse.setRepeatMode(ValueAnimator.REVERSE);
+            loadingPulse.start();
+        }
+
+        private void stopLoadingPulse() {
+            if (loadingPulse != null) {
+                loadingPulse.cancel();
+                loadingPulse = null;
+            }
+            if (ivPlayIcon != null) ivPlayIcon.setAlpha(1f);
+        }
+
         private void resetUi() {
             if (released) return;
+            stopLoadingPulse();
             if (tvStatus != null && (liveWriter == null || !liveWriter.isRunning())) {
                 tvStatus.setText("PATHOLOGY REPORT");
             }
@@ -876,6 +914,7 @@ public final class DiagnosticReportBinder {
 
         void release() {
             released = true;
+            stopLoadingPulse();
             voicePlayer.release();
         }
     }

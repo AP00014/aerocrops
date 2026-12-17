@@ -45,10 +45,10 @@ public class ProfileActivity extends AppCompatActivity {
     private AeroCropApiService apiService;
     private SessionManager sessionManager;
 
-    private static final String[] VOICE_IDS = {"Sulafat", "Aoede", "Charon", "Kore", "Zephyr"};
+    private static final String[] VOICE_IDS = {"Aoede", "Sulafat", "Charon", "Kore", "Zephyr"};
     private static final String[] VOICE_LABELS = {
-            "Sulafat — Warm & Natural (Default)",
-            "Aoede — Relaxed & Conversational",
+            "Aoede — Natural & Conversational (Default)",
+            "Sulafat — Warm & Gentle",
             "Charon — Calm & Informative (Male)",
             "Kore — Clear & Professional",
             "Zephyr — Bright & Upbeat"

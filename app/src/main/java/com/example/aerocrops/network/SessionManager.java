@@ -131,7 +131,7 @@ public class SessionManager {
     }
 
     public String getPreferredAiVoice() {
-        return prefs.getString(KEY_AI_VOICE, "Sulafat");
+        return prefs.getString(KEY_AI_VOICE, "Aoede");
     }
 
     public void setPreferredAiVoice(@Nullable String voiceName) {
