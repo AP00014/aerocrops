@@ -34,17 +34,35 @@ import com.example.aerocrops.scanner.ui.AgronomistVoicePlayer;
 import com.example.aerocrops.scanner.ui.PathologyLiveWriter;
 
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 
 /**
  * Editorial controller for bottom_sheet_diagnosis.xml.
- * Renders the full structured clinical pathology report with live word-by-word writing,
+ * Renders real structured clinical pathology data with zero placeholders:
+ * exact AI-identified plant/leaf species + scientific name, live word-by-word writing,
  * Swiss-grid telemetry, hero Gemini 2.5 Neural TTS audio playback, and collapsible care steps.
  */
 public final class DiagnosticReportBinder {
 
     private static final FastOutSlowInInterpolator FAST_OUT_SLOW_IN = new FastOutSlowInInterpolator();
+    private static final Set<String> PLACEHOLDER_LABELS = new HashSet<>(Arrays.asList(
+            "unknown",
+            "unknown crop",
+            "unknown plant",
+            "general crop",
+            "general field",
+            "leaf specimen",
+            "field leaf sample",
+            "unassigned",
+            "plant",
+            "leaf",
+            "null",
+            "n/a"
+    ));
 
     private DiagnosticReportBinder() {}
 
@@ -108,6 +126,7 @@ public final class DiagnosticReportBinder {
         // Hero Views
         ImageView ivDiagPhoto = rootView.findViewById(R.id.ivDiagPhoto);
         TextView tvCropTag = rootView.findViewById(R.id.tvCropSpeciesTag);
+        TextView tvScientificTag = rootView.findViewById(R.id.tvScientificSpeciesTag);
         TextView tvTimeTag = rootView.findViewById(R.id.tvTimeTag);
         View btnBack = rootView.findViewById(R.id.btnDiagBack);
         View btnShare = rootView.findViewById(R.id.btnDiagShare);
@@ -157,23 +176,56 @@ public final class DiagnosticReportBinder {
         }
 
         if (scan != null) {
+            String plantName = resolvePlantName(scan);
+            String scientificSubtitle = resolveScientificSubtitle(scan);
+            String realSector = cleanRealLabel(scan.sectorName);
+            boolean plantNotDetected = scan.diagnosis != null && Boolean.FALSE.equals(scan.diagnosis.isPlantDetected);
+
             if (tvCropTag != null) {
-                String crop = resolveCropLabel(scan);
-                String sector = !TextUtils.isEmpty(scan.sectorName) ? scan.sectorName.trim() : null;
-                tvCropTag.setText(!TextUtils.isEmpty(sector) && !sector.equalsIgnoreCase(crop)
-                        ? crop + " • " + sector
-                        : crop);
+                if (!TextUtils.isEmpty(plantName)) {
+                    tvCropTag.setText(plantName);
+                    tvCropTag.setVisibility(View.VISIBLE);
+                } else if (plantNotDetected) {
+                    tvCropTag.setText("No Plant Detected");
+                    tvCropTag.setVisibility(View.VISIBLE);
+                } else {
+                    tvCropTag.setVisibility(View.GONE);
+                }
+            }
+            if (tvScientificTag != null) {
+                if (!TextUtils.isEmpty(scientificSubtitle)) {
+                    tvScientificTag.setText(scientificSubtitle);
+                    tvScientificTag.setVisibility(View.VISIBLE);
+                } else {
+                    tvScientificTag.setVisibility(View.GONE);
+                }
             }
             if (tvTimeTag != null) {
                 String rel = TimeFormatUtils.formatRelativeTime(scan.createdAt);
-                tvTimeTag.setText(TextUtils.isEmpty(rel) ? "Just now" : rel);
+                String timePart = !TextUtils.isEmpty(rel) ? rel : "";
+                boolean showSector = !TextUtils.isEmpty(realSector)
+                        && (plantName == null || !realSector.equalsIgnoreCase(plantName));
+                String metaLine = showSector
+                        ? (!timePart.isEmpty() ? realSector + " • " + timePart : realSector)
+                        : timePart;
+                if (!TextUtils.isEmpty(metaLine)) {
+                    tvTimeTag.setText(metaLine);
+                    tvTimeTag.setVisibility(View.VISIBLE);
+                } else {
+                    tvTimeTag.setVisibility(View.GONE);
+                }
             }
         }
 
         // 2. Bind Headline & 3-Column Swiss Telemetry Grid
         ResolvedReport resolved = resolveReport(scan);
         if (tvCondition != null) {
-            tvCondition.setText(resolved.condition);
+            if (!TextUtils.isEmpty(resolved.condition)) {
+                tvCondition.setText(resolved.condition);
+                tvCondition.setVisibility(View.VISIBLE);
+            } else {
+                tvCondition.setVisibility(View.GONE);
+            }
         }
         if (tvPathogen != null) {
             if (!TextUtils.isEmpty(resolved.pathogen)) {
@@ -282,8 +334,12 @@ public final class DiagnosticReportBinder {
         // Section E: Prevention & Follow-Up Footer
         if (!TextUtils.isEmpty(resolved.preventionNote)) {
             if (tvRecheckBadge != null) {
-                int days = resolved.recheckDays > 0 ? resolved.recheckDays : 3;
-                tvRecheckBadge.setText("Re-scan in " + days + (days == 1 ? " day" : " days"));
+                if (resolved.recheckDays > 0) {
+                    tvRecheckBadge.setText("Re-scan in " + resolved.recheckDays + (resolved.recheckDays == 1 ? " day" : " days"));
+                    tvRecheckBadge.setVisibility(View.VISIBLE);
+                } else {
+                    tvRecheckBadge.setVisibility(View.GONE);
+                }
             }
             liveWriter.addSection(layoutPreventionSection, tvPreventionBody, resolved.preventionNote, 20L);
         } else if (layoutPreventionSection != null) {
@@ -406,30 +462,27 @@ public final class DiagnosticReportBinder {
     private static ResolvedReport resolveReport(@Nullable DashboardModels.ScanRecord scan) {
         if (scan == null || scan.diagnosis == null) {
             return new ResolvedReport(
-                    "Leaf Scan Recorded",
+                    "",
                     null,
                     "",
-                    scan != null && !TextUtils.isEmpty(scan.notes) ? scan.notes.trim() : "Scan saved to AeroCrop Cloud.",
+                    scan != null && !TextUtils.isEmpty(scan.notes) ? scan.notes.trim() : "",
                     "",
                     new ArrayList<>(),
                     "",
-                    7
+                    0
             );
         }
 
         DashboardModels.ScanDiagnosis d = scan.diagnosis;
-        String condition = !TextUtils.isEmpty(d.condition) ? d.condition.trim() : "Pathology Analysis Complete";
-        String pathogen = (!TextUtils.isEmpty(d.pathogen) && !"null".equalsIgnoreCase(d.pathogen.trim()))
-                ? d.pathogen.trim()
-                : null;
-        String severity = !TextUtils.isEmpty(d.severity) ? d.severity.trim().toLowerCase(Locale.US) : "healthy";
+        String condition = !TextUtils.isEmpty(d.condition) ? d.condition.trim() : "";
+        String pathogen = cleanRealLabel(d.pathogen);
 
         DashboardModels.PathologyReport r = d.report;
         String summary = !TextUtils.isEmpty(d.summary) ? d.summary.trim() : "";
 
         String verdict = (r != null && !TextUtils.isEmpty(r.verdict))
                 ? r.verdict.trim()
-                : buildFallbackVerdict(severity, condition);
+                : "";
         String findings = (r != null && !TextUtils.isEmpty(r.visualFindings))
                 ? r.visualFindings.trim()
                 : summary;
@@ -439,50 +492,25 @@ public final class DiagnosticReportBinder {
         String prevention = (r != null && !TextUtils.isEmpty(r.preventionNote))
                 ? r.preventionNote.trim()
                 : "";
-        int recheckDays = (r != null && r.recheckDays > 0)
-                ? r.recheckDays
-                : ("critical".equals(severity) || "high".equals(severity) ? 2 : "moderate".equals(severity) ? 3 : 7);
+        int recheckDays = (r != null && r.recheckDays > 0) ? r.recheckDays : 0;
 
         List<DashboardModels.ActionStep> steps = new ArrayList<>();
         if (r != null && r.actionSteps != null && !r.actionSteps.isEmpty()) {
             for (DashboardModels.ActionStep s : r.actionSteps) {
                 if (s != null && !TextUtils.isEmpty(s.detail)) {
-                    String title = !TextUtils.isEmpty(s.title) ? s.title.trim() : "Field Action";
-                    String timing = !TextUtils.isEmpty(s.timing) ? s.timing.trim() : "Recommended";
+                    String title = !TextUtils.isEmpty(s.title) ? s.title.trim() : "";
+                    String timing = !TextUtils.isEmpty(s.timing) ? s.timing.trim() : "";
                     steps.add(new DashboardModels.ActionStep(title, timing, s.detail.trim()));
                 }
             }
         } else if (d.recommendations != null && !d.recommendations.isEmpty()) {
-            String[] defaultTitles = {"Immediate Check", "Targeted Treatment", "Follow-Up Care", "Preventive Step"};
-            String[] defaultTimings = {"Today", "Within 24–48h", "In 3–5 days", "Ongoing"};
-            for (int i = 0; i < d.recommendations.size(); i++) {
-                String rec = d.recommendations.get(i);
+            for (String rec : d.recommendations) {
                 if (TextUtils.isEmpty(rec)) continue;
-                steps.add(new DashboardModels.ActionStep(
-                        defaultTitles[Math.min(i, defaultTitles.length - 1)],
-                        defaultTimings[Math.min(i, defaultTimings.length - 1)],
-                        rec.trim()
-                ));
+                steps.add(new DashboardModels.ActionStep("", "", rec.trim()));
             }
         }
 
         return new ResolvedReport(condition, pathogen, verdict, findings, cause, steps, prevention, recheckDays);
-    }
-
-    @NonNull
-    private static String buildFallbackVerdict(@NonNull String severity, @NonNull String condition) {
-        switch (severity) {
-            case "critical":
-                return "Urgent foliar stress detected — isolate affected foliage and intervene right away.";
-            case "high":
-                return "Active foliage damage detected — prioritize containment and targeted morning treatment.";
-            case "moderate":
-                return "Localized stress signs are visible — early treatment helps prevent wider canopy spread.";
-            case "low":
-                return "Mild early signs noted — monitor closely and address minor stress triggers.";
-            default:
-                return "Foliage appears vibrant and balanced with no active disease signs.";
-        }
     }
 
     private static void bindTelemetryGrid(
@@ -520,17 +548,27 @@ public final class DiagnosticReportBinder {
         }
         if (tvConfidence != null) {
             int pct = (int) Math.round(d.confidence * 100.0);
-            tvConfidence.setText(pct > 0 ? pct + "% confidence" : "Verified");
+            if (pct > 0) {
+                tvConfidence.setText(pct + "% confidence");
+                tvConfidence.setVisibility(View.VISIBLE);
+            } else {
+                tvConfidence.setVisibility(View.GONE);
+            }
         }
         if (tvNdvi != null) {
-            tvNdvi.setText(d.ndviEstimate > 0 ? String.format(Locale.US, "%.2f", d.ndviEstimate) : "--");
+            tvNdvi.setText(d.ndviEstimate > 0 ? String.format(Locale.US, "%.2f", d.ndviEstimate) : "—");
         }
         if (tvAffected != null) {
-            double affected = resolveAffectedArea(d);
-            tvAffected.setText(Math.round(affected) + "%");
-            tvAffected.setTextColor(affected >= 15.0
-                    ? Color.parseColor("#F59E0B")
-                    : Color.parseColor("#F3F7F5"));
+            Double affected = resolveAffectedArea(d);
+            if (affected != null) {
+                tvAffected.setText(Math.round(affected) + "%");
+                tvAffected.setTextColor(affected >= 15.0
+                        ? Color.parseColor("#F59E0B")
+                        : Color.parseColor("#F3F7F5"));
+            } else {
+                tvAffected.setText("—");
+                tvAffected.setTextColor(Color.parseColor("#F3F7F5"));
+            }
         }
     }
 
@@ -579,41 +617,47 @@ public final class DiagnosticReportBinder {
                 1f
         ));
 
-        // Title + quiet Timing Chip row
-        LinearLayout titleRow = new LinearLayout(context);
-        titleRow.setOrientation(LinearLayout.HORIZONTAL);
-        titleRow.setGravity(Gravity.CENTER_VERTICAL);
+        // Title + quiet Timing Chip row (only rendered when step has real title or timing)
+        boolean hasTitle = !TextUtils.isEmpty(title);
+        boolean hasTiming = !TextUtils.isEmpty(timing);
+        if (hasTitle || hasTiming) {
+            LinearLayout titleRow = new LinearLayout(context);
+            titleRow.setOrientation(LinearLayout.HORIZONTAL);
+            titleRow.setGravity(Gravity.CENTER_VERTICAL);
 
-        TextView tvTitle = new TextView(context);
-        tvTitle.setText(title);
-        tvTitle.setTextColor(Color.parseColor("#F3F7F5"));
-        tvTitle.setTextSize(14.5f);
-        tvTitle.setTypeface(tvTitle.getTypeface(), android.graphics.Typeface.BOLD);
-        tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-        titleRow.addView(tvTitle);
+            if (hasTitle) {
+                TextView tvTitle = new TextView(context);
+                tvTitle.setText(title);
+                tvTitle.setTextColor(Color.parseColor("#F3F7F5"));
+                tvTitle.setTextSize(14.5f);
+                tvTitle.setTypeface(tvTitle.getTypeface(), android.graphics.Typeface.BOLD);
+                tvTitle.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
+                titleRow.addView(tvTitle);
+            }
 
-        if (!TextUtils.isEmpty(timing)) {
-            TextView tvTiming = new TextView(context);
-            tvTiming.setText(timing);
-            tvTiming.setTextColor(Color.parseColor("#8A9E94"));
-            tvTiming.setTextSize(11f);
-            tvTiming.setBackgroundResource(R.drawable.bg_report_timing_chip);
-            tvTiming.setPadding(
-                    UiUtils.dpToPx(context, 9),
-                    UiUtils.dpToPx(context, 3),
-                    UiUtils.dpToPx(context, 9),
-                    UiUtils.dpToPx(context, 3)
-            );
-            LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            tLp.leftMargin = UiUtils.dpToPx(context, 8);
-            tvTiming.setLayoutParams(tLp);
-            titleRow.addView(tvTiming);
+            if (hasTiming) {
+                TextView tvTiming = new TextView(context);
+                tvTiming.setText(timing);
+                tvTiming.setTextColor(Color.parseColor("#8A9E94"));
+                tvTiming.setTextSize(11f);
+                tvTiming.setBackgroundResource(R.drawable.bg_report_timing_chip);
+                tvTiming.setPadding(
+                        UiUtils.dpToPx(context, 9),
+                        UiUtils.dpToPx(context, 3),
+                        UiUtils.dpToPx(context, 9),
+                        UiUtils.dpToPx(context, 3)
+                );
+                LinearLayout.LayoutParams tLp = new LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        LinearLayout.LayoutParams.WRAP_CONTENT
+                );
+                if (hasTitle) tLp.leftMargin = UiUtils.dpToPx(context, 8);
+                tvTiming.setLayoutParams(tLp);
+                titleRow.addView(tvTiming);
+            }
+
+            textCol.addView(titleRow);
         }
-
-        textCol.addView(titleRow);
 
         // Live-written detail paragraph
         TextView tvDetail = new TextView(context);
@@ -624,7 +668,9 @@ public final class DiagnosticReportBinder {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        dLp.topMargin = UiUtils.dpToPx(context, 5);
+        if (hasTitle || hasTiming) {
+            dLp.topMargin = UiUtils.dpToPx(context, 5);
+        }
         tvDetail.setLayoutParams(dLp);
         textCol.addView(tvDetail);
 
@@ -655,11 +701,20 @@ public final class DiagnosticReportBinder {
         ResolvedReport r = resolveReport(scan);
         StringBuilder sb = new StringBuilder();
         sb.append("AeroCrop Leaf Pathology Report\n");
-        sb.append("Crop: ").append(resolveCropLabel(scan)).append("\n");
-        if (!TextUtils.isEmpty(scan.sectorName)) {
-            sb.append("Sector: ").append(scan.sectorName).append("\n");
+        String plant = resolvePlantName(scan);
+        String sci = resolveScientificSubtitle(scan);
+        String sector = cleanRealLabel(scan.sectorName);
+        if (!TextUtils.isEmpty(plant)) {
+            sb.append("Plant: ").append(plant);
+            if (!TextUtils.isEmpty(sci)) sb.append(" (").append(sci).append(")");
+            sb.append("\n");
         }
-        sb.append("Condition: ").append(r.condition).append("\n");
+        if (!TextUtils.isEmpty(sector)) {
+            sb.append("Sector: ").append(sector).append("\n");
+        }
+        if (!TextUtils.isEmpty(r.condition)) {
+            sb.append("Condition: ").append(r.condition).append("\n");
+        }
         if (!TextUtils.isEmpty(r.pathogen)) {
             sb.append("Pathogen: ").append(r.pathogen).append("\n");
         }
@@ -679,14 +734,21 @@ public final class DiagnosticReportBinder {
             sb.append("\nRecommended Care:\n");
             for (int i = 0; i < r.actionSteps.size(); i++) {
                 DashboardModels.ActionStep s = r.actionSteps.get(i);
-                sb.append(i + 1).append(". ").append(s.title)
-                        .append(" (").append(s.timing).append("): ")
-                        .append(s.detail).append("\n");
+                sb.append(i + 1).append(". ");
+                if (!TextUtils.isEmpty(s.title)) {
+                    sb.append(s.title);
+                    if (!TextUtils.isEmpty(s.timing)) sb.append(" (").append(s.timing).append(")");
+                    sb.append(": ");
+                }
+                sb.append(s.detail).append("\n");
             }
         }
         if (!TextUtils.isEmpty(r.preventionNote)) {
-            sb.append("\nPrevention (Re-scan in ").append(r.recheckDays).append(" days):\n")
-                    .append(r.preventionNote);
+            sb.append("\nPrevention");
+            if (r.recheckDays > 0) {
+                sb.append(" (Re-scan in ").append(r.recheckDays).append(r.recheckDays == 1 ? " day)" : " days)");
+            }
+            sb.append(":\n").append(r.preventionNote);
         }
         return sb.toString().trim();
     }
@@ -694,15 +756,21 @@ public final class DiagnosticReportBinder {
     @NonNull
     private static String buildSpokenBreakdown(@NonNull DashboardModels.ScanRecord scan, @NonNull ResolvedReport r) {
         StringBuilder speech = new StringBuilder();
-        String crop = resolveCropLabel(scan);
-        String cropPhrase = "Leaf Specimen".equals(crop) ? "this leaf" : "your " + crop.toLowerCase(Locale.US) + " leaf";
+        String plant = resolvePlantName(scan);
 
-        // Natural, warm spoken opening (Chunk 0 — pre-fetched immediately for instant playback)
-        speech.append("Looking at ").append(cropPhrase).append(", it shows ").append(r.condition);
-        if (!TextUtils.isEmpty(r.pathogen)) {
-            speech.append(", likely linked to ").append(r.pathogen);
+        // Natural, warm spoken opening using exact identified plant name
+        if (!TextUtils.isEmpty(plant)) {
+            speech.append("Looking at your ").append(plant).append(" leaf");
+            if (!TextUtils.isEmpty(r.condition)) {
+                speech.append(", it shows ").append(r.condition);
+            }
+        } else if (!TextUtils.isEmpty(r.condition)) {
+            speech.append(r.condition);
         }
-        speech.append(". ");
+        if (!TextUtils.isEmpty(r.pathogen)) {
+            speech.append(", linked to ").append(r.pathogen);
+        }
+        if (speech.length() > 0) speech.append(". ");
 
         if (!TextUtils.isEmpty(r.verdict)) {
             speech.append(r.verdict);
@@ -731,30 +799,45 @@ public final class DiagnosticReportBinder {
         return speech.toString().trim();
     }
 
-    @NonNull
-    private static String resolveCropLabel(@NonNull DashboardModels.ScanRecord scan) {
-        if (scan.diagnosis != null
-                && !TextUtils.isEmpty(scan.diagnosis.detectedCrop)
-                && !"Unknown".equalsIgnoreCase(scan.diagnosis.detectedCrop)
-                && !"Unknown Crop".equalsIgnoreCase(scan.diagnosis.detectedCrop)) {
-            return scan.diagnosis.detectedCrop.trim();
+    @Nullable
+    private static String cleanRealLabel(@Nullable String value) {
+        if (TextUtils.isEmpty(value)) return null;
+        String trimmed = value.trim();
+        if (trimmed.isEmpty() || PLACEHOLDER_LABELS.contains(trimmed.toLowerCase(Locale.US))) {
+            return null;
         }
-        if (!TextUtils.isEmpty(scan.cropType)
-                && !"Unknown".equalsIgnoreCase(scan.cropType)
-                && !"Unknown Crop".equalsIgnoreCase(scan.cropType)) {
-            return scan.cropType.trim();
-        }
-        return "Leaf Specimen";
+        return trimmed;
     }
 
-    private static double resolveAffectedArea(@NonNull DashboardModels.ScanDiagnosis d) {
-        if (d.affectedAreaPercent != null && d.affectedAreaPercent > 0) {
+    @Nullable
+    private static String resolvePlantName(@NonNull DashboardModels.ScanRecord scan) {
+        if (scan.diagnosis != null) {
+            String detected = cleanRealLabel(scan.diagnosis.detectedCrop);
+            if (detected != null) return detected;
+        }
+        return cleanRealLabel(scan.cropType);
+    }
+
+    @Nullable
+    private static String resolveScientificSubtitle(@NonNull DashboardModels.ScanRecord scan) {
+        if (scan.diagnosis == null) return null;
+        String sci = cleanRealLabel(scan.diagnosis.scientificName);
+        String family = cleanRealLabel(scan.diagnosis.plantFamily);
+        if (sci != null && family != null) {
+            return sci + " · " + family;
+        }
+        return sci != null ? sci : family;
+    }
+
+    @Nullable
+    private static Double resolveAffectedArea(@NonNull DashboardModels.ScanDiagnosis d) {
+        if (d.affectedAreaPercent != null) {
             return d.affectedAreaPercent;
         }
         if (d.visualMetrics != null) {
             return d.visualMetrics.lesionPercent + d.visualMetrics.chlorosisPercent;
         }
-        return 0.0;
+        return null;
     }
 
     @SuppressLint("ClickableViewAccessibility")

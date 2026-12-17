@@ -90,8 +90,8 @@ public class ScannerActivity extends AppCompatActivity {
     private String selectedFarmId;
     @Nullable
     private String selectedSectorId;
-    private String selectedCropType = "Unknown Crop";
-    private String selectedSectorName = "Field Leaf Sample";
+    private String selectedCropType = "";
+    private String selectedSectorName = "";
     private boolean isScanning = false;
 
     @Nullable
@@ -237,7 +237,10 @@ public class ScannerActivity extends AppCompatActivity {
                             (crop, sector) -> {
                                 selectedCropType = crop;
                                 selectedSectorName = sector;
-                                Toast.makeText(this, "Target: " + sector, Toast.LENGTH_SHORT).show();
+                                String label = !TextUtils.isEmpty(sector)
+                                        ? sector
+                                        : (!TextUtils.isEmpty(crop) ? crop : "Auto Detect");
+                                Toast.makeText(this, "Target: " + label, Toast.LENGTH_SHORT).show();
                             }
                     );
                 }

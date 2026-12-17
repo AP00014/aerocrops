@@ -144,9 +144,28 @@
                             android:shadowDy="1"
                             android:shadowRadius="4"
                             android:textColor="#F3F7F5"
-                            android:textSize="14sp"
+                            android:textSize="15.5sp"
                             android:textStyle="bold"
-                            tools:text="Tomato • North Field" />
+                            tools:text="Mango" />
+
+                        <TextView
+                            android:id="@+id/tvScientificSpeciesTag"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="1dp"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif"
+                            android:maxLines="1"
+                            android:shadowColor="#80000000"
+                            android:shadowDx="0"
+                            android:shadowDy="1"
+                            android:shadowRadius="3"
+                            android:textColor="#D0DDD6"
+                            android:textSize="12sp"
+                            android:textStyle="italic"
+                            android:visibility="gone"
+                            tools:text="Mangifera indica · Anacardiaceae"
+                            tools:visibility="visible" />
 
                         <TextView
                             android:id="@+id/tvTimeTag"
@@ -216,9 +235,9 @@
                         android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.06"
-                        android:text="WRITING PATHOLOGY REPORT"
                         android:textColor="#7D9186"
-                        android:textSize="10.5sp" />
+                        android:textSize="10.5sp"
+                        tools:text="PATHOLOGY REPORT" />
 
                     <TextView
                         android:id="@+id/tvSkipWriting"
@@ -263,6 +282,7 @@
                     tools:text="Alternaria solani"
                     tools:visibility="visible" />
 
+                <!-- 3. Swiss-Grid 3-Column Clinical Telemetry Strip -->
                 <TextView
                     android:id="@+id/tvDiagVerdict"
                     android:layout_width="match_parent"
@@ -273,7 +293,6 @@
                     android:textSize="14.5sp"
                     tools:text="Early-stage fungal leaf spot localized to lower foliage — treatable before upper canopy spread." />
 
-                <!-- 3. Swiss-Grid 3-Column Clinical Telemetry Strip -->
                 <LinearLayout
                     android:id="@+id/layoutTelemetryGrid"
                     android:layout_width="match_parent"

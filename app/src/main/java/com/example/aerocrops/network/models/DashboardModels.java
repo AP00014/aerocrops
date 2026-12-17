@@ -212,6 +212,12 @@ public final class DashboardModels {
         @SerializedName("detectedCrop")
         public String detectedCrop;
 
+        @SerializedName("scientificName")
+        public String scientificName;
+
+        @SerializedName("plantFamily")
+        public String plantFamily;
+
         @SerializedName("condition")
         public String condition;
 

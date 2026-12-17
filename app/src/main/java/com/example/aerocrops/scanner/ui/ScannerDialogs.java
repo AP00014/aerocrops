@@ -72,12 +72,9 @@ public final class ScannerDialogs {
                 .setView(wrapper)
                 .setPositiveButton("Apply", (dialog, which) -> {
                     String crop = CROP_OPTIONS[chosenIndex[0]];
-                    String resolvedCrop = "Auto Detect".equals(crop) ? "Unknown Crop" : crop;
+                    String resolvedCrop = "Auto Detect".equals(crop) ? "" : crop;
                     String sector = sectorInput.getText().toString().trim();
-                    listener.onSelected(
-                            resolvedCrop,
-                            TextUtils.isEmpty(sector) ? currentSectorName : sector
-                    );
+                    listener.onSelected(resolvedCrop, sector);
                 })
                 .setNegativeButton("Cancel", null)
                 .show();
