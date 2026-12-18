@@ -120,10 +120,10 @@
                 android:letterSpacing="-0.02"
                 android:maxLines="1"
                 android:textColor="#0F172A"
-                android:textSize="28sp"
+                android:textSize="22sp"
                 android:textStyle="bold"
-                app:autoSizeMaxTextSize="28sp"
-                app:autoSizeMinTextSize="19sp"
+                app:autoSizeMaxTextSize="22sp"
+                app:autoSizeMinTextSize="16sp"
                 app:autoSizeStepGranularity="1sp"
                 app:autoSizeTextType="uniform"
                 tools:text="Good morning, Pilot" />
