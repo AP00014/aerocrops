@@ -67,6 +67,17 @@ public class ScannerActivity extends AppCompatActivity {
     public static final String EXTRA_SECTOR_ID = "extra_sector_id";
     public static final String EXTRA_SECTOR_NAME = "extra_sector_name";
     public static final String EXTRA_CROP_TYPE = "extra_crop_type";
+    public static final String EXTRA_TARGET_CROP_LOCKED = "extra_target_crop_locked";
+
+    public static void launchForTargetCrop(
+            @NonNull android.content.Context context,
+            @NonNull String cropName
+    ) {
+        Intent intent = new Intent(context, ScannerActivity.class);
+        intent.putExtra(EXTRA_CROP_TYPE, cropName);
+        intent.putExtra(EXTRA_TARGET_CROP_LOCKED, true);
+        context.startActivity(intent);
+    }
 
     public static void launchForSector(
             @NonNull android.content.Context context,
@@ -96,6 +107,7 @@ public class ScannerActivity extends AppCompatActivity {
     @Nullable
     private String selectedSectorId;
     private String selectedCropType = "";
+    private boolean targetCropLocked = false;
     private String selectedSectorName = "";
     private boolean isScanning = false;
 
@@ -164,13 +176,22 @@ public class ScannerActivity extends AppCompatActivity {
         String sectorId = intent.getStringExtra(EXTRA_SECTOR_ID);
         String sectorName = intent.getStringExtra(EXTRA_SECTOR_NAME);
         String cropType = intent.getStringExtra(EXTRA_CROP_TYPE);
+        boolean locked = intent.getBooleanExtra(EXTRA_TARGET_CROP_LOCKED, false);
+
         if (!TextUtils.isEmpty(farmId)) selectedFarmId = farmId;
         if (!TextUtils.isEmpty(sectorId)) selectedSectorId = sectorId;
         if (!TextUtils.isEmpty(sectorName)) selectedSectorName = sectorName;
         if (!TextUtils.isEmpty(cropType) && !"General Crop".equalsIgnoreCase(cropType)) {
-            selectedCropType = cropType;
+            selectedCropType = cropType.trim();
+            targetCropLocked = locked;
+        } else {
+            targetCropLocked = false;
         }
-        if (!TextUtils.isEmpty(sectorName)) {
+        hudController.setTargetCropFocus(selectedCropType, targetCropLocked);
+
+        if (targetCropLocked && !TextUtils.isEmpty(selectedCropType)) {
+            Toast.makeText(this, "Focused on " + selectedCropType, Toast.LENGTH_SHORT).show();
+        } else if (!TextUtils.isEmpty(sectorName)) {
             Toast.makeText(this, "Scanning for " + sectorName, Toast.LENGTH_SHORT).show();
         }
     }
@@ -231,6 +252,28 @@ public class ScannerActivity extends AppCompatActivity {
         View btnClose = findViewById(R.id.btnClose);
         if (btnClose != null) btnClose.setOnClickListener(v -> finish());
 
+        // Locked Target Crop Pill: tap to switch crop, tap × to unlock to Auto-Detect
+        View targetCropPill = findViewById(R.id.layoutTargetCropPill);
+        if (targetCropPill != null) {
+            targetCropPill.setOnClickListener(v -> {
+                if (isScanning) return;
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                com.example.aerocrops.crops.CropsCatalogActivity.launch(ScannerActivity.this);
+                finish();
+            });
+        }
+        View btnClearTarget = findViewById(R.id.btnClearTargetCrop);
+        if (btnClearTarget != null) {
+            btnClearTarget.setOnClickListener(v -> {
+                if (isScanning) return;
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                targetCropLocked = false;
+                selectedCropType = "";
+                hudController.setTargetCropFocus(null, false);
+                Toast.makeText(this, "Switched to Auto-Detect", Toast.LENGTH_SHORT).show();
+            });
+        }
+
         // Smart Guidance HUD pill interactive tap (enables torch in low light, or lets user tag crop/sector)
         View hudPill = findViewById(R.id.hudStatusPill);
         if (hudPill != null) {
@@ -250,9 +293,11 @@ public class ScannerActivity extends AppCompatActivity {
                             (crop, sector) -> {
                                 selectedCropType = crop;
                                 selectedSectorName = sector;
-                                String label = !TextUtils.isEmpty(sector)
-                                        ? sector
-                                        : (!TextUtils.isEmpty(crop) ? crop : "Auto Detect");
+                                targetCropLocked = !TextUtils.isEmpty(crop);
+                                hudController.setTargetCropFocus(selectedCropType, targetCropLocked);
+                                String label = !TextUtils.isEmpty(crop)
+                                        ? crop
+                                        : (!TextUtils.isEmpty(sector) ? sector : "Auto Detect");
                                 Toast.makeText(this, "Target: " + label, Toast.LENGTH_SHORT).show();
                             }
                     );
@@ -383,7 +428,9 @@ public class ScannerActivity extends AppCompatActivity {
             return;
         }
 
-        beginScanPipeline("Capturing optical specimen...");
+        beginScanPipeline(targetCropLocked && !TextUtils.isEmpty(selectedCropType)
+                ? "Capturing " + selectedCropType + " specimen..."
+                : "Capturing optical specimen...");
         File rawFile = new File(getCacheDir(), "aerocrop_raw_" + System.currentTimeMillis() + ".jpg");
 
         cameraController.capturePhoto(rawFile, new CameraController.CaptureCallback() {
@@ -402,7 +449,9 @@ public class ScannerActivity extends AppCompatActivity {
 
     private void analyzeGalleryImage(@NonNull Uri uri) {
         if (isScanning || cameraExecutor == null || cameraExecutor.isShutdown()) return;
-        beginScanPipeline("Preparing gallery leaf specimen...");
+        beginScanPipeline(targetCropLocked && !TextUtils.isEmpty(selectedCropType)
+                ? "Inspecting " + selectedCropType + " photo..."
+                : "Preparing gallery leaf specimen...");
         cameraExecutor.execute(() ->
                 preprocessAndUpload(() -> ImagePreprocessor.processGalleryUri(ScannerActivity.this, uri), null));
     }
@@ -434,6 +483,7 @@ public class ScannerActivity extends AppCompatActivity {
                         selectedSectorId,
                         selectedSectorName,
                         selectedCropType,
+                        targetCropLocked && !TextUtils.isEmpty(selectedCropType),
                         selectedZoomLabel,
                         ""
                 );
@@ -441,6 +491,12 @@ public class ScannerActivity extends AppCompatActivity {
                     @Override
                     public void onSuccess(@NonNull DashboardModels.ScanRecord scan) {
                         if (isFinishing() || isDestroyed()) return;
+                        boolean isMismatch = "mismatch".equalsIgnoreCase(scan.status)
+                                || (scan.diagnosis != null && Boolean.FALSE.equals(scan.diagnosis.targetCropMatch));
+                        if (isMismatch) {
+                            showTargetCropMismatchDialog(scan);
+                            return;
+                        }
                         View badge = findViewById(R.id.ivRecentScanBadge);
                         if (badge != null) badge.setVisibility(View.VISIBLE);
                         hudController.completeProgress();
@@ -479,6 +535,54 @@ public class ScannerActivity extends AppCompatActivity {
         isScanning = false;
         cameraController.setAnalysisPaused(false);
         hudController.resetScanningUI(false);
+    }
+
+    private void showTargetCropMismatchDialog(@NonNull DashboardModels.ScanRecord scan) {
+        resetScanningState();
+        if (isFinishing() || isDestroyed()) return;
+
+        String expected = !TextUtils.isEmpty(selectedCropType)
+                ? selectedCropType
+                : (scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.expectedCrop)
+                        ? scan.diagnosis.expectedCrop
+                        : "Selected Crop");
+        String observed = (scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.observedSubject))
+                ? scan.diagnosis.observedSubject
+                : null;
+        boolean sawOtherPlant = scan.diagnosis != null
+                && Boolean.TRUE.equals(scan.diagnosis.isPlantDetected)
+                && !TextUtils.isEmpty(observed)
+                && !expected.equalsIgnoreCase(observed);
+        String reason = (scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.mismatchReason))
+                ? scan.diagnosis.mismatchReason
+                : (sawOtherPlant
+                        ? "This looks like " + observed + ", not " + expected + ". Point the camera at a " + expected + " leaf."
+                        : "No " + expected + " plant was detected. Point directly at a " + expected + " leaf and try again.");
+
+        AlertDialog.Builder builder = new AlertDialog.Builder(this)
+                .setTitle("Not " + expected)
+                .setMessage(reason)
+                .setPositiveButton("Retake for " + expected, (d, w) -> d.dismiss())
+                .setNegativeButton("Auto-Detect", (d, w) -> {
+                    targetCropLocked = false;
+                    selectedCropType = "";
+                    hudController.setTargetCropFocus(null, false);
+                    Toast.makeText(this, "Switched to Auto-Detect", Toast.LENGTH_SHORT).show();
+                });
+
+        if (sawOtherPlant) {
+            builder.setNeutralButton("Focus on " + observed, (d, w) -> {
+                selectedCropType = observed;
+                targetCropLocked = true;
+                hudController.setTargetCropFocus(observed, true);
+                Toast.makeText(this, "Focused on " + observed, Toast.LENGTH_SHORT).show();
+            });
+        }
+
+        try {
+            builder.show();
+        } catch (WindowManager.BadTokenException ignored) {
+        }
     }
 
     private void showDiagnosisBottomSheet(

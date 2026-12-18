@@ -82,6 +82,7 @@ public interface AeroCropApiService {
             @Part("sectorId") RequestBody sectorId,
             @Part("sectorName") RequestBody sectorName,
             @Part("cropType") RequestBody cropType,
+            @Part("strictTargetCrop") RequestBody strictTargetCrop,
             @Part("zoomLevel") RequestBody zoomLevel,
             @Part("notes") RequestBody notes
     );

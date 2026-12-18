@@ -198,6 +198,64 @@
             android:textStyle="bold" />
     </LinearLayout>
 
+    <!-- Locked Target Crop Focus Pill (Visible when user selected a specific crop) -->
+    <LinearLayout
+        android:id="@+id/layoutTargetCropPill"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_hud_pill"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="11dp"
+        android:paddingEnd="8dp"
+        android:paddingVertical="5dp"
+        android:visibility="gone"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toBottomOf="@+id/hudStatusPill"
+        tools:visibility="visible">
+
+        <ImageView
+            android:layout_width="13dp"
+            android:layout_height="13dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_hud_leaf"
+            app:tint="#34D399" />
+
+        <TextView
+            android:id="@+id/tvTargetCropLabel"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="6dp"
+            android:fontFamily="sans-serif-medium"
+            android:letterSpacing="0.05"
+            android:textColor="#34D399"
+            android:textSize="10.5sp"
+            android:textStyle="bold"
+            tools:text="FOCUS: MAIZE" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="10dp"
+            android:layout_marginHorizontal="8dp"
+            android:background="#33FFFFFF" />
+
+        <ImageView
+            android:id="@+id/btnClearTargetCrop"
+            android:layout_width="18dp"
+            android:layout_height="18dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="Unlock target crop"
+            android:focusable="true"
+            android:padding="3dp"
+            android:src="@drawable/ic_close"
+            app:tint="#CBD5E1" />
+    </LinearLayout>
+
     <!-- Scan Line Overlay (Hidden by default) -->
     <View
         android:id="@+id/scanLine"

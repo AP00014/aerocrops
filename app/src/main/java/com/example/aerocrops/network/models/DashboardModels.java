@@ -209,6 +209,21 @@ public final class DashboardModels {
         @SerializedName("isPlantDetected")
         public Boolean isPlantDetected;
 
+        @SerializedName("targetCropLocked")
+        public Boolean targetCropLocked;
+
+        @SerializedName("expectedCrop")
+        public String expectedCrop;
+
+        @SerializedName("targetCropMatch")
+        public Boolean targetCropMatch;
+
+        @SerializedName("observedSubject")
+        public String observedSubject;
+
+        @SerializedName("mismatchReason")
+        public String mismatchReason;
+
         @SerializedName("specimenCategory")
         public String specimenCategory;
 

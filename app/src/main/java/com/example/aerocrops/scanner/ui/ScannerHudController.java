@@ -48,6 +48,12 @@ public final class ScannerHudController {
     private final TextView tvHudStatus;
     private final TextView tvHudReadiness;
 
+    // Locked Target Crop Pill
+    private final View layoutTargetCropPill;
+    private final TextView tvTargetCropLabel;
+    @Nullable
+    private String lockedTargetCropName;
+
     // 3-Channel Live Optical Telemetry Bar
     private final View hudTelemetryBar;
     private final ImageView ivMetricFocus;
@@ -94,6 +100,9 @@ public final class ScannerHudController {
         tvHudStatus = activity.findViewById(R.id.tvHudStatus);
         tvHudReadiness = activity.findViewById(R.id.tvHudReadiness);
 
+        layoutTargetCropPill = activity.findViewById(R.id.layoutTargetCropPill);
+        tvTargetCropLabel = activity.findViewById(R.id.tvTargetCropLabel);
+
         hudTelemetryBar = activity.findViewById(R.id.hudTelemetryBar);
         ivMetricFocus = activity.findViewById(R.id.ivMetricFocus);
         tvMetricFocus = activity.findViewById(R.id.tvMetricFocus);
@@ -122,6 +131,25 @@ public final class ScannerHudController {
     @Nullable
     public LeafFrameAnalyzer.GuidanceState getLastGuidanceState() {
         return lastGuidanceState;
+    }
+
+    public void setTargetCropFocus(@Nullable String cropName, boolean locked) {
+        lockedTargetCropName = (locked && cropName != null && !cropName.trim().isEmpty())
+                ? cropName.trim()
+                : null;
+        if (layoutTargetCropPill != null) {
+            if (lockedTargetCropName != null) {
+                if (tvTargetCropLabel != null) {
+                    tvTargetCropLabel.setText("FOCUS: " + lockedTargetCropName.toUpperCase(Locale.US));
+                }
+                if (!scanningActive) {
+                    layoutTargetCropPill.setAlpha(1f);
+                    layoutTargetCropPill.setVisibility(View.VISIBLE);
+                }
+            } else {
+                layoutTargetCropPill.setVisibility(View.GONE);
+            }
+        }
     }
 
     public void startIdleAnimations() {
@@ -186,7 +214,7 @@ public final class ScannerHudController {
             ivHudIcon.setColorFilter(accentColor);
         }
         if (tvHudStatus != null) {
-            tvHudStatus.setText(m.statusLabel);
+            tvHudStatus.setText(resolveStatusLabel(m));
         }
         if (tvHudReadiness != null) {
             tvHudReadiness.setText(String.format(Locale.US, "%d%%", m.readinessScore));
@@ -312,6 +340,23 @@ public final class ScannerHudController {
                 .start();
     }
 
+    private String resolveStatusLabel(@NonNull LeafFrameAnalyzer.FrameMetrics m) {
+        if (lockedTargetCropName == null) return m.statusLabel;
+        String upperCrop = lockedTargetCropName.toUpperCase(Locale.US);
+        switch (m.guidanceState) {
+            case OPTIMAL_LOCK:
+                return upperCrop + " LOCKED · TAP TO SCAN";
+            case ALIGN_LEAF:
+                return "POINT AT " + upperCrop + " LEAF";
+            case MOVE_CLOSER:
+                return "MOVE CLOSER TO " + upperCrop;
+            case HOLD_STEADY:
+                return "HOLD STEADY ON " + upperCrop;
+            default:
+                return m.statusLabel;
+        }
+    }
+
     public void showFrozenPreview(@Nullable Bitmap bitmap) {
         if (bitmap == null) return;
         if (ivFrozenPreview != null) {
@@ -335,6 +380,9 @@ public final class ScannerHudController {
 
         if (topControls != null) topControls.animate().alpha(0f).setDuration(220).start();
         if (hudStatusPill != null) hudStatusPill.animate().alpha(0f).setDuration(220).start();
+        if (layoutTargetCropPill != null && layoutTargetCropPill.getVisibility() == View.VISIBLE) {
+            layoutTargetCropPill.animate().alpha(0f).setDuration(220).start();
+        }
         if (hudTelemetryBar != null) hudTelemetryBar.animate().alpha(0f).setDuration(220).start();
         if (tvHudMetrics != null) tvHudMetrics.animate().alpha(0f).setDuration(220).start();
 
@@ -344,6 +392,7 @@ public final class ScannerHudController {
                 typeSelectorScroll.setVisibility(View.GONE);
                 if (topControls != null) topControls.setVisibility(View.GONE);
                 if (hudStatusPill != null) hudStatusPill.setVisibility(View.GONE);
+                if (layoutTargetCropPill != null) layoutTargetCropPill.setVisibility(View.GONE);
                 if (hudTelemetryBar != null) hudTelemetryBar.setVisibility(View.GONE);
                 if (layoutAnalyzing != null) {
                     layoutAnalyzing.setVisibility(View.VISIBLE);
@@ -372,7 +421,9 @@ public final class ScannerHudController {
                 tvAnalyzingPercent.setText(val + "%");
                 progressFill.setScaleX(val / 100f);
                 if (val == 65) {
-                    updateAnalyzingStage("Running pathology vision model...");
+                    updateAnalyzingStage(lockedTargetCropName != null
+                            ? "Running " + lockedTargetCropName + " pathology AI..."
+                            : "Running pathology vision model...");
                 }
             });
             progressAnim.start();
@@ -437,6 +488,10 @@ public final class ScannerHudController {
         if (hudStatusPill != null) {
             hudStatusPill.setVisibility(View.VISIBLE);
             hudStatusPill.setAlpha(1f);
+        }
+        if (layoutTargetCropPill != null && lockedTargetCropName != null) {
+            layoutTargetCropPill.setVisibility(View.VISIBLE);
+            layoutTargetCropPill.setAlpha(1f);
         }
         if (hudTelemetryBar != null) {
             hudTelemetryBar.setVisibility(View.VISIBLE);

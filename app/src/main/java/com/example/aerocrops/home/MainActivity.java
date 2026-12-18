@@ -168,7 +168,10 @@ public class MainActivity extends AppCompatActivity {
 
         View navFields = findViewById(R.id.nav_fields);
         if (navFields != null) {
-            navFields.setOnClickListener(v -> FieldsActivity.launch(MainActivity.this));
+            navFields.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                RecentScansActivity.launch(MainActivity.this);
+            });
         }
 
         View navCommunity = findViewById(R.id.nav_community);
@@ -226,10 +229,7 @@ public class MainActivity extends AppCompatActivity {
         TextView tvCropsToggleLabel = findViewById(R.id.tv_crops_toggle_label);
         TextView tvCropSubtitle = findViewById(R.id.tv_ai_model_subtitle);
 
-        View chipRice = findViewById(R.id.crop_chip_rice);
         View chipMaize = findViewById(R.id.crop_chip_maize);
-        View chipTomato = findViewById(R.id.crop_chip_tomato);
-        View chipPepper = findViewById(R.id.crop_chip_pepper);
         View chipOnion = findViewById(R.id.crop_chip_onion);
         View chipCassava = findViewById(R.id.crop_chip_cassava);
 
@@ -348,10 +348,7 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        bindCropCardAction(chipRice, "Rice", tvCropSubtitle);
         bindCropCardAction(chipMaize, "Maize", tvCropSubtitle);
-        bindCropCardAction(chipTomato, "Tomato", tvCropSubtitle);
-        bindCropCardAction(chipPepper, "Pepper", tvCropSubtitle);
         bindCropCardAction(chipOnion, "Onion", tvCropSubtitle);
         bindCropCardAction(chipCassava, "Cassava", tvCropSubtitle);
 
@@ -371,7 +368,7 @@ public class MainActivity extends AppCompatActivity {
             if (tvCropSubtitle != null) {
                 tvCropSubtitle.setText("Selected: " + cropName);
             }
-            ScannerActivity.launchForSector(MainActivity.this, null, null, null, cropName);
+            ScannerActivity.launchForTargetCrop(MainActivity.this, cropName);
         });
     }
 

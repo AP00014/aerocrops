@@ -34,6 +34,7 @@ public final class ScanRepository {
         public final String sectorId;
         public final String sectorName;
         public final String cropType;
+        public final boolean strictTargetCrop;
         public final String zoomLevel;
         public final String notes;
 
@@ -45,7 +46,7 @@ public final class ScanRepository {
                 @NonNull String zoomLevel,
                 @NonNull String notes
         ) {
-            this(scanType, scanMode, null, null, sectorName, cropType, zoomLevel, notes);
+            this(scanType, scanMode, null, null, sectorName, cropType, false, zoomLevel, notes);
         }
 
         public ScanMetadata(
@@ -58,12 +59,27 @@ public final class ScanRepository {
                 @NonNull String zoomLevel,
                 @NonNull String notes
         ) {
+            this(scanType, scanMode, farmId, sectorId, sectorName, cropType, false, zoomLevel, notes);
+        }
+
+        public ScanMetadata(
+                @NonNull String scanType,
+                @NonNull String scanMode,
+                @Nullable String farmId,
+                @Nullable String sectorId,
+                @NonNull String sectorName,
+                @NonNull String cropType,
+                boolean strictTargetCrop,
+                @NonNull String zoomLevel,
+                @NonNull String notes
+        ) {
             this.scanType = scanType;
             this.scanMode = scanMode;
             this.farmId = farmId;
             this.sectorId = sectorId;
             this.sectorName = sectorName;
             this.cropType = cropType;
+            this.strictTargetCrop = strictTargetCrop;
             this.zoomLevel = zoomLevel;
             this.notes = notes;
         }
@@ -102,6 +118,7 @@ public final class ScanRepository {
                         sectorIdPart,
                         textPart(metadata.sectorName),
                         textPart(metadata.cropType),
+                        textPart(metadata.strictTargetCrop ? "true" : "false"),
                         textPart(metadata.zoomLevel),
                         textPart(metadata.notes)
                 )
