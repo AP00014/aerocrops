@@ -1081,6 +1081,8 @@ public final class AiAgronomistSheetController {
             ctx.severity = scan.diagnosis.severity;
             ctx.ndviEstimate = scan.diagnosis.ndviEstimate > 0 ? scan.diagnosis.ndviEstimate : null;
             ctx.summary = scan.diagnosis.summary;
+            ctx.weatherImpact = scan.diagnosis.weatherImpact;
+            ctx.weatherContext = scan.diagnosis.weatherContext;
             ctx.recommendations = scan.diagnosis.recommendations;
         } else {
             ctx.cropType = scan.cropType;

@@ -37,6 +37,10 @@ public final class ScanRepository {
         public final boolean strictTargetCrop;
         public final String zoomLevel;
         public final String notes;
+        @Nullable
+        public final Double latitude;
+        @Nullable
+        public final Double longitude;
 
         public ScanMetadata(
                 @NonNull String scanType,
@@ -46,7 +50,7 @@ public final class ScanRepository {
                 @NonNull String zoomLevel,
                 @NonNull String notes
         ) {
-            this(scanType, scanMode, null, null, sectorName, cropType, false, zoomLevel, notes);
+            this(scanType, scanMode, null, null, sectorName, cropType, false, zoomLevel, notes, null, null);
         }
 
         public ScanMetadata(
@@ -59,7 +63,7 @@ public final class ScanRepository {
                 @NonNull String zoomLevel,
                 @NonNull String notes
         ) {
-            this(scanType, scanMode, farmId, sectorId, sectorName, cropType, false, zoomLevel, notes);
+            this(scanType, scanMode, farmId, sectorId, sectorName, cropType, false, zoomLevel, notes, null, null);
         }
 
         public ScanMetadata(
@@ -73,6 +77,22 @@ public final class ScanRepository {
                 @NonNull String zoomLevel,
                 @NonNull String notes
         ) {
+            this(scanType, scanMode, farmId, sectorId, sectorName, cropType, strictTargetCrop, zoomLevel, notes, null, null);
+        }
+
+        public ScanMetadata(
+                @NonNull String scanType,
+                @NonNull String scanMode,
+                @Nullable String farmId,
+                @Nullable String sectorId,
+                @NonNull String sectorName,
+                @NonNull String cropType,
+                boolean strictTargetCrop,
+                @NonNull String zoomLevel,
+                @NonNull String notes,
+                @Nullable Double latitude,
+                @Nullable Double longitude
+        ) {
             this.scanType = scanType;
             this.scanMode = scanMode;
             this.farmId = farmId;
@@ -82,6 +102,8 @@ public final class ScanRepository {
             this.strictTargetCrop = strictTargetCrop;
             this.zoomLevel = zoomLevel;
             this.notes = notes;
+            this.latitude = latitude;
+            this.longitude = longitude;
         }
     }
 
@@ -109,6 +131,12 @@ public final class ScanRepository {
         String farmId = !TextUtils.isEmpty(metadata.farmId) ? metadata.farmId : sessionManager.getPrimaryFarmId();
         RequestBody farmIdPart = !TextUtils.isEmpty(farmId) ? textPart(farmId) : null;
         RequestBody sectorIdPart = !TextUtils.isEmpty(metadata.sectorId) ? textPart(metadata.sectorId) : null;
+        RequestBody latPart = metadata.latitude != null
+                ? textPart(String.format(java.util.Locale.US, "%.6f", metadata.latitude))
+                : null;
+        RequestBody lngPart = metadata.longitude != null
+                ? textPart(String.format(java.util.Locale.US, "%.6f", metadata.longitude))
+                : null;
 
         apiService.uploadScan(
                         imagePart,
@@ -120,7 +148,9 @@ public final class ScanRepository {
                         textPart(metadata.cropType),
                         textPart(metadata.strictTargetCrop ? "true" : "false"),
                         textPart(metadata.zoomLevel),
-                        textPart(metadata.notes)
+                        textPart(metadata.notes),
+                        latPart,
+                        lngPart
                 )
                 .enqueue(new Callback<ApiResponse<DashboardModels.ScanRecord>>() {
                     @Override

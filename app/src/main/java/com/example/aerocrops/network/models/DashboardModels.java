@@ -260,6 +260,12 @@ public final class DashboardModels {
         @SerializedName("summary")
         public String summary;
 
+        @SerializedName("weatherImpact")
+        public String weatherImpact;
+
+        @SerializedName("weatherContext")
+        public WeatherContextSnapshot weatherContext;
+
         @SerializedName("recommendations")
         public List<String> recommendations;
 
@@ -456,8 +462,85 @@ public final class DashboardModels {
         @SerializedName("summary")
         public String summary;
 
+        @SerializedName("weatherImpact")
+        public String weatherImpact;
+
+        @SerializedName("weatherContext")
+        public WeatherContextSnapshot weatherContext;
+
         @SerializedName("recommendations")
         public List<String> recommendations;
+    }
+
+    public static class WeatherContextSnapshot {
+        @SerializedName("locationName")
+        public String locationName;
+
+        @SerializedName("region")
+        public String region;
+
+        @SerializedName("country")
+        public String country;
+
+        @SerializedName("localtime")
+        public String localtime;
+
+        @SerializedName("tempC")
+        public Double tempC;
+
+        @SerializedName("maxTempC")
+        public Double maxTempC;
+
+        @SerializedName("minTempC")
+        public Double minTempC;
+
+        @SerializedName("humidity")
+        public Double humidity;
+
+        @SerializedName("dewpointC")
+        public Double dewpointC;
+
+        @SerializedName("windKph")
+        public Double windKph;
+
+        @SerializedName("rainTodayMm")
+        public Double rainTodayMm;
+
+        @SerializedName("waterBalanceMm")
+        public Double waterBalanceMm;
+
+        @SerializedName("deltaT")
+        public Double deltaT;
+
+        @SerializedName("leafWet")
+        public Boolean leafWet;
+
+        @SerializedName("leafWetHours")
+        public Double leafWetHours;
+
+        @SerializedName("diseaseRisk")
+        public String diseaseRisk;
+
+        @SerializedName("smithPeriod")
+        public Integer smithPeriod;
+
+        @SerializedName("heatStressHours")
+        public Double heatStressHours;
+
+        @SerializedName("frostHours")
+        public Double frostHours;
+
+        @SerializedName("sprayStatus")
+        public String sprayStatus;
+
+        @SerializedName("sprayReason")
+        public String sprayReason;
+
+        @SerializedName("sprayGoodHours")
+        public Double sprayGoodHours;
+
+        @SerializedName("stressFlags")
+        public List<String> stressFlags;
     }
 
     public static class AgronomistHistoryItem {

@@ -84,7 +84,9 @@ public interface AeroCropApiService {
             @Part("cropType") RequestBody cropType,
             @Part("strictTargetCrop") RequestBody strictTargetCrop,
             @Part("zoomLevel") RequestBody zoomLevel,
-            @Part("notes") RequestBody notes
+            @Part("notes") RequestBody notes,
+            @Part("latitude") RequestBody latitude,
+            @Part("longitude") RequestBody longitude
     );
 
     @GET("scans")

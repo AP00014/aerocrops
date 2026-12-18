@@ -47,6 +47,7 @@ import com.example.aerocrops.scanner.data.ScanRepository;
 import com.example.aerocrops.scanner.ui.AiAgronomistSheetController;
 import com.example.aerocrops.scanner.ui.ScannerDialogs;
 import com.example.aerocrops.scanner.ui.ScannerHudController;
+import com.example.aerocrops.weather.DeviceLocationProvider;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -110,14 +111,26 @@ public class ScannerActivity extends AppCompatActivity {
     private boolean targetCropLocked = false;
     private String selectedSectorName = "";
     private boolean isScanning = false;
+    @Nullable
+    private Double currentShotLat;
+    @Nullable
+    private Double currentShotLng;
 
     @Nullable
     private Bitmap lastPreviewBitmap;
+
+    private final ActivityResultLauncher<String[]> requestLocationLauncher =
+            registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
+                if (DeviceLocationProvider.hasLocationPermission(this)) {
+                    warmUpShotLocation();
+                }
+            });
 
     private final ActivityResultLauncher<String> requestPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestPermission(), isGranted -> {
                 if (isGranted) {
                     cameraController.start(1.0f);
+                    ensureShotLocationReady();
                 } else {
                     new AlertDialog.Builder(this)
                             .setTitle("Camera Permission Needed")
@@ -165,9 +178,40 @@ public class ScannerActivity extends AppCompatActivity {
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA)
                 == PackageManager.PERMISSION_GRANTED) {
             cameraController.start(1.0f);
+            ensureShotLocationReady();
         } else {
             requestPermissionLauncher.launch(Manifest.permission.CAMERA);
         }
+    }
+
+    private void ensureShotLocationReady() {
+        if (DeviceLocationProvider.hasLocationPermission(this)) {
+            warmUpShotLocation();
+        } else {
+            // Also resolve cached/IP fallback right away and politely request GPS for exact field microclimate
+            DeviceLocationProvider.Coordinates fallback = DeviceLocationProvider.getLastBestCoordinates(this);
+            if (fallback != null) {
+                currentShotLat = fallback.latitude;
+                currentShotLng = fallback.longitude;
+            }
+            requestLocationLauncher.launch(new String[]{
+                    Manifest.permission.ACCESS_FINE_LOCATION,
+                    Manifest.permission.ACCESS_COARSE_LOCATION
+            });
+        }
+    }
+
+    private void warmUpShotLocation() {
+        DeviceLocationProvider.Coordinates immediate = DeviceLocationProvider.getLastBestCoordinates(this);
+        if (immediate != null) {
+            currentShotLat = immediate.latitude;
+            currentShotLng = immediate.longitude;
+        }
+        DeviceLocationProvider.requestFreshCoordinates(this, 3500L, coords -> {
+            if (isFinishing() || isDestroyed() || coords == null) return;
+            currentShotLat = coords.latitude;
+            currentShotLng = coords.longitude;
+        });
     }
 
     private void applyLaunchSectorExtras(@Nullable Intent intent) {
@@ -436,7 +480,15 @@ public class ScannerActivity extends AppCompatActivity {
         cameraController.capturePhoto(rawFile, new CameraController.CaptureCallback() {
             @Override
             public void onCaptured(@NonNull File capturedFile) {
-                preprocessAndUpload(() -> ImagePreprocessor.processCapturedFile(ScannerActivity.this, capturedFile), capturedFile);
+                DeviceLocationProvider.Coordinates live = DeviceLocationProvider.getLastBestCoordinates(ScannerActivity.this);
+                Double lat = live != null ? live.latitude : currentShotLat;
+                Double lng = live != null ? live.longitude : currentShotLng;
+                preprocessAndUpload(
+                        () -> ImagePreprocessor.processCapturedFile(ScannerActivity.this, capturedFile),
+                        capturedFile,
+                        lat,
+                        lng
+                );
             }
 
             @Override
@@ -452,15 +504,27 @@ public class ScannerActivity extends AppCompatActivity {
         beginScanPipeline(targetCropLocked && !TextUtils.isEmpty(selectedCropType)
                 ? "Inspecting " + selectedCropType + " photo..."
                 : "Preparing gallery leaf specimen...");
-        cameraExecutor.execute(() ->
-                preprocessAndUpload(() -> ImagePreprocessor.processGalleryUri(ScannerActivity.this, uri), null));
+        cameraExecutor.execute(() -> {
+            DeviceLocationProvider.Coordinates exifCoords = DeviceLocationProvider.extractExifCoordinates(ScannerActivity.this, uri);
+            DeviceLocationProvider.Coordinates resolved = exifCoords != null
+                    ? exifCoords
+                    : DeviceLocationProvider.getLastBestCoordinates(ScannerActivity.this);
+            Double lat = resolved != null ? resolved.latitude : currentShotLat;
+            Double lng = resolved != null ? resolved.longitude : currentShotLng;
+            preprocessAndUpload(() -> ImagePreprocessor.processGalleryUri(ScannerActivity.this, uri), null, lat, lng);
+        });
     }
 
     private interface ImageTask {
         ImagePreprocessor.ProcessedImage run() throws Exception;
     }
 
-    private void preprocessAndUpload(@NonNull ImageTask task, @Nullable File rawToCleanup) {
+    private void preprocessAndUpload(
+            @NonNull ImageTask task,
+            @Nullable File rawToCleanup,
+            @Nullable Double shotLat,
+            @Nullable Double shotLng
+    ) {
         try {
             runOnUiThread(() -> hudController.updateAnalyzingStage("Optimizing image for pathology AI..."));
             ImagePreprocessor.ProcessedImage processed = task.run();
@@ -485,7 +549,9 @@ public class ScannerActivity extends AppCompatActivity {
                         selectedCropType,
                         targetCropLocked && !TextUtils.isEmpty(selectedCropType),
                         selectedZoomLabel,
-                        ""
+                        "",
+                        shotLat,
+                        shotLng
                 );
                 scanRepository.uploadScan(processed.uploadFile, meta, new ScanRepository.ResultCallback<DashboardModels.ScanRecord>() {
                     @Override

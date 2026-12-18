@@ -39,6 +39,10 @@ import com.example.aerocrops.scanner.ScannerActivity;
 import com.example.aerocrops.tools.FarmingCalculatorActivity;
 import com.example.aerocrops.tools.FertilizerCalculatorActivity;
 import com.example.aerocrops.tools.PesticideCalculatorActivity;
+import com.example.aerocrops.weather.DeviceLocationProvider;
+import com.example.aerocrops.weather.WeatherActivity;
+import com.example.aerocrops.weather.WeatherApiModels;
+import com.example.aerocrops.weather.WeatherRepository;
 import com.google.android.material.card.MaterialCardView;
 
 import retrofit2.Call;
@@ -49,6 +53,7 @@ public class MainActivity extends AppCompatActivity {
 
     private AeroCropApiService apiService;
     private SessionManager sessionManager;
+    private WeatherRepository weatherRepository;
     private DashboardBinder dashboardBinder;
     private DashboardModeController modeController;
     private DashboardModels.ScanRecord latestLeafScan;
@@ -59,6 +64,7 @@ public class MainActivity extends AppCompatActivity {
 
         sessionManager = ApiClient.getSessionManager(this);
         apiService = ApiClient.getService(this);
+        weatherRepository = WeatherRepository.getInstance(this);
 
         if (!sessionManager.isLoggedIn()) {
             redirectToLogin();
@@ -78,6 +84,7 @@ public class MainActivity extends AppCompatActivity {
         modeController = new DashboardModeController(this);
 
         dashboardBinder.bindCachedProfile(sessionManager);
+        bindCachedWeatherPill();
         setupDashboardInteractions();
         modeController.attach();
 
@@ -102,6 +109,18 @@ public class MainActivity extends AppCompatActivity {
         if (sessionManager != null && sessionManager.isLoggedIn()) {
             if (dashboardBinder != null) {
                 dashboardBinder.refreshNameFromCache(sessionManager);
+            }
+            bindCachedWeatherPill();
+            if (DeviceLocationProvider.hasLocationPermission(this)) {
+                DeviceLocationProvider.requestFreshCoordinates(this, 2500L, coords -> {
+                    if (isFinishing() || isDestroyed()) return;
+                    if (coords != null) {
+                        weatherRepository.updateDeviceCoordinates(coords.latitude, coords.longitude);
+                    }
+                    fetchLiveWeather();
+                });
+            } else {
+                fetchLiveWeather();
             }
             fetchDashboardData();
         }
@@ -181,6 +200,14 @@ public class MainActivity extends AppCompatActivity {
                     "AeroCrop Community coming soon — connect & share crop insights with growers!",
                     Toast.LENGTH_SHORT
             ).show());
+        }
+
+        View cardWeather = findViewById(R.id.card_weather);
+        if (cardWeather != null) {
+            cardWeather.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                WeatherActivity.launch(MainActivity.this);
+            });
         }
 
         View notifications = findViewById(R.id.card_notifications);
@@ -369,6 +396,35 @@ public class MainActivity extends AppCompatActivity {
                 tvCropSubtitle.setText("Selected: " + cropName);
             }
             ScannerActivity.launchForTargetCrop(MainActivity.this, cropName);
+        });
+    }
+
+    private void bindCachedWeatherPill() {
+        if (weatherRepository == null || dashboardBinder == null) return;
+        WeatherApiModels.AgricultureResponse cached = weatherRepository.getCachedForecast();
+        if (cached != null) {
+            dashboardBinder.bindAgricultureWeatherPill(cached);
+        }
+    }
+
+    private void fetchLiveWeather() {
+        if (weatherRepository == null) return;
+        weatherRepository.fetchForecast(false, new WeatherRepository.WeatherCallback() {
+            @Override
+            public void onSuccess(@NonNull WeatherApiModels.AgricultureResponse data) {
+                if (isFinishing() || isDestroyed()) return;
+                if (dashboardBinder != null) {
+                    dashboardBinder.bindAgricultureWeatherPill(data);
+                }
+            }
+
+            @Override
+            public void onError(@NonNull String message) {
+                if (isFinishing() || isDestroyed()) return;
+                if (weatherRepository.getCachedForecast() == null && dashboardBinder != null) {
+                    dashboardBinder.bindWeatherPillFallback();
+                }
+            }
         });
     }
 

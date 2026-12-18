@@ -495,6 +495,11 @@ public final class DiagnosticReportBinder {
         String cause = (r != null && !TextUtils.isEmpty(r.causeExplanation))
                 ? r.causeExplanation.trim()
                 : "";
+        if (!TextUtils.isEmpty(d.weatherImpact)) {
+            String weatherHeader = buildWeatherHeader(d.weatherContext);
+            String weatherNote = weatherHeader + d.weatherImpact.trim();
+            cause = TextUtils.isEmpty(cause) ? weatherNote : (cause + "\n\n" + weatherNote);
+        }
         String prevention = (r != null && !TextUtils.isEmpty(r.preventionNote))
                 ? r.preventionNote.trim()
                 : "";
@@ -517,6 +522,21 @@ public final class DiagnosticReportBinder {
         }
 
         return new ResolvedReport(condition, pathogen, verdict, findings, cause, steps, prevention, recheckDays);
+    }
+
+    @NonNull
+    private static String buildWeatherHeader(@Nullable DashboardModels.WeatherContextSnapshot w) {
+        if (w == null) return "Local Weather Factor: ";
+        StringBuilder h = new StringBuilder("Local Weather");
+        List<String> meta = new ArrayList<>();
+        if (!TextUtils.isEmpty(w.locationName)) meta.add(w.locationName.trim());
+        if (w.tempC != null) meta.add(String.format(Locale.US, "%.0f°C", w.tempC));
+        if (w.humidity != null) meta.add(String.format(Locale.US, "%.0f%% RH", w.humidity));
+        if (!meta.isEmpty()) {
+            h.append(" (").append(TextUtils.join(" · ", meta)).append(")");
+        }
+        h.append(": ");
+        return h.toString();
     }
 
     private static void bindTelemetryGrid(
