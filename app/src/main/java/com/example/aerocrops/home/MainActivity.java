@@ -201,8 +201,15 @@ public class MainActivity extends AppCompatActivity {
         TextView tvToggleLabel = findViewById(R.id.tv_farm_tools_toggle_label);
         ViewGroup transitionRoot = findViewById(R.id.layout_leaf_status);
 
+        View rowFertilizer = findViewById(R.id.row_tool_fertilizer);
+        View rowPesticide = findViewById(R.id.row_tool_pesticide);
+        View rowFarming = findViewById(R.id.row_tool_farming);
+
         if (cardFarmTools != null && dropdownCard != null) {
             FastOutSlowInInterpolator ease = new FastOutSlowInInterpolator();
+            View[] toolCards = new View[]{rowFertilizer, rowPesticide, rowFarming};
+            float slideOffsetPx = UiUtils.dpToPx(this, 8);
+
             cardFarmTools.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 boolean expanding = dropdownCard.getVisibility() != View.VISIBLE;
@@ -218,6 +225,23 @@ public class MainActivity extends AppCompatActivity {
                 cardFarmTools.setStrokeColor(Color.parseColor(expanding ? "#10B981" : "#E2E8F0"));
                 cardFarmTools.setStrokeWidth(UiUtils.dpToPx(this, expanding ? 2 : 1));
 
+                if (expanding) {
+                    for (int i = 0; i < toolCards.length; i++) {
+                        View card = toolCards[i];
+                        if (card == null) continue;
+                        card.animate().cancel();
+                        card.setAlpha(0f);
+                        card.setTranslationY(slideOffsetPx);
+                        card.animate()
+                                .alpha(1f)
+                                .translationY(0f)
+                                .setStartDelay(i * 45L)
+                                .setDuration(220L)
+                                .setInterpolator(ease)
+                                .start();
+                    }
+                }
+
                 if (tvToggleLabel != null) {
                     tvToggleLabel.setText(expanding ? "Hide Tools" : "Open Tools");
                 }
@@ -231,7 +255,6 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        View rowFertilizer = findViewById(R.id.row_tool_fertilizer);
         if (rowFertilizer != null) {
             rowFertilizer.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -239,7 +262,6 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        View rowPesticide = findViewById(R.id.row_tool_pesticide);
         if (rowPesticide != null) {
             rowPesticide.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -247,7 +269,6 @@ public class MainActivity extends AppCompatActivity {
             });
         }
 
-        View rowFarming = findViewById(R.id.row_tool_farming);
         if (rowFarming != null) {
             rowFarming.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);

@@ -461,8 +461,8 @@
 
                                     <ImageView
                                         android:id="@+id/iv_farm_tools_chevron"
-                                        android:layout_width="17dp"
-                                        android:layout_height="17dp"
+                                        android:layout_width="16dp"
+                                        android:layout_height="16dp"
                                         android:contentDescription="Expand farm tools"
                                         android:src="@drawable/ic_chevron_rotate"
                                         app:tint="#059669" />
@@ -488,6 +488,7 @@
                             <LinearLayout
                                 android:layout_width="match_parent"
                                 android:layout_height="match_parent"
+                                android:animateLayoutChanges="true"
                                 android:orientation="vertical"
                                 android:padding="15dp">
 
@@ -511,7 +512,8 @@
                                             android:layout_height="18dp"
                                             android:layout_gravity="center"
                                             android:importantForAccessibility="no"
-                                            android:src="@drawable/ic_ai_diagnosis_badge" />
+                                            android:src="@drawable/ic_hud_leaf"
+                                            app:tint="#10B981" />
                                     </com.google.android.material.card.MaterialCardView>
 
                                     <View
@@ -526,7 +528,7 @@
                                         android:background="@drawable/bg_pill_emerald_risk"
                                         android:paddingHorizontal="8dp"
                                         android:paddingVertical="3dp"
-                                        android:text="Live"
+                                        android:text="6 Crops"
                                         android:textColor="#059669"
                                         android:textSize="9.5sp"
                                         android:textStyle="bold" />
@@ -540,7 +542,7 @@
                                     android:ellipsize="end"
                                     android:fontFamily="sans-serif-medium"
                                     android:maxLines="1"
-                                    android:text="Gemini Vision"
+                                    android:text="Select Crop"
                                     android:textColor="#0F172A"
                                     android:textSize="15.5sp"
                                     android:textStyle="bold" />
@@ -552,11 +554,12 @@
                                     android:layout_marginTop="2dp"
                                     android:ellipsize="end"
                                     android:maxLines="1"
-                                    android:text="Vision + Spectral CV"
+                                    android:text="Rice, Maize, Tomato..."
                                     android:textColor="#64748B"
                                     android:textSize="11.5sp" />
 
                                 <LinearLayout
+                                    android:id="@+id/layout_crops_footer_toggle"
                                     android:layout_width="match_parent"
                                     android:layout_height="wrap_content"
                                     android:layout_marginTop="12dp"
@@ -564,305 +567,583 @@
                                     android:orientation="horizontal">
 
                                     <TextView
+                                        android:id="@+id/tv_crops_toggle_label"
                                         android:layout_width="0dp"
                                         android:layout_height="wrap_content"
                                         android:layout_weight="1"
                                         android:fontFamily="sans-serif-medium"
-                                        android:text="Scan Now"
+                                        android:text="Browse"
                                         android:textColor="#059669"
                                         android:textSize="11.5sp"
                                         android:textStyle="bold" />
 
                                     <ImageView
-                                        android:layout_width="15dp"
-                                        android:layout_height="15dp"
+                                        android:id="@+id/iv_crops_chevron"
+                                        android:layout_width="16dp"
+                                        android:layout_height="16dp"
                                         android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_chevron_right"
+                                        android:src="@drawable/ic_chevron_rotate"
                                         app:tint="#059669" />
+                                </LinearLayout>
+
+                                <!-- Collapsible Crops Dropdown Grid Container -->
+                                <LinearLayout
+                                    android:id="@+id/layout_crops_dropdown"
+                                    android:layout_width="match_parent"
+                                    android:layout_height="wrap_content"
+                                    android:layout_marginTop="12dp"
+                                    android:orientation="vertical"
+                                    android:visibility="gone"
+                                    tools:visibility="visible">
+
+                                    <View
+                                        android:layout_width="match_parent"
+                                        android:layout_height="1dp"
+                                        android:layout_marginBottom="10dp"
+                                        android:background="#E2E8F0" />
+
+                                    <!-- Row 1: Rice, Maize, Tomato -->
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center"
+                                        android:orientation="horizontal">
+
+                                        <!-- Rice -->
+                                        <LinearLayout
+                                            android:id="@+id/crop_chip_rice"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:background="?attr/selectableItemBackgroundBorderless"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="2dp">
+
+                                            <FrameLayout
+                                                android:layout_width="38dp"
+                                                android:layout_height="38dp"
+                                                android:background="@drawable/bg_action_btn_circle">
+
+                                                <TextView
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_gravity="center"
+                                                    android:text="🌾"
+                                                    android:textSize="18sp" />
+                                            </FrameLayout>
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="3dp"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="Rice"
+                                                android:textColor="#0F172A"
+                                                android:textSize="10sp" />
+                                        </LinearLayout>
+
+                                        <!-- Maize -->
+                                        <LinearLayout
+                                            android:id="@+id/crop_chip_maize"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:background="?attr/selectableItemBackgroundBorderless"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="2dp">
+
+                                            <FrameLayout
+                                                android:layout_width="38dp"
+                                                android:layout_height="38dp"
+                                                android:background="@drawable/bg_action_btn_circle">
+
+                                                <TextView
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_gravity="center"
+                                                    android:text="🌽"
+                                                    android:textSize="18sp" />
+                                            </FrameLayout>
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="3dp"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="Maize"
+                                                android:textColor="#0F172A"
+                                                android:textSize="10sp" />
+                                        </LinearLayout>
+
+                                        <!-- Tomato -->
+                                        <LinearLayout
+                                            android:id="@+id/crop_chip_tomato"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:background="?attr/selectableItemBackgroundBorderless"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="2dp">
+
+                                            <FrameLayout
+                                                android:layout_width="38dp"
+                                                android:layout_height="38dp"
+                                                android:background="@drawable/bg_action_btn_circle">
+
+                                                <TextView
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_gravity="center"
+                                                    android:text="🍅"
+                                                    android:textSize="18sp" />
+                                            </FrameLayout>
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="3dp"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="Tomato"
+                                                android:textColor="#0F172A"
+                                                android:textSize="10sp" />
+                                        </LinearLayout>
+                                    </LinearLayout>
+
+                                    <!-- Row 2: Pepper, Onion, Cassava -->
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="8dp"
+                                        android:gravity="center"
+                                        android:orientation="horizontal">
+
+                                        <!-- Pepper -->
+                                        <LinearLayout
+                                            android:id="@+id/crop_chip_pepper"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:background="?attr/selectableItemBackgroundBorderless"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="2dp">
+
+                                            <FrameLayout
+                                                android:layout_width="38dp"
+                                                android:layout_height="38dp"
+                                                android:background="@drawable/bg_action_btn_circle">
+
+                                                <TextView
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_gravity="center"
+                                                    android:text="🫑"
+                                                    android:textSize="18sp" />
+                                            </FrameLayout>
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="3dp"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="Pepper"
+                                                android:textColor="#0F172A"
+                                                android:textSize="10sp" />
+                                        </LinearLayout>
+
+                                        <!-- Onion -->
+                                        <LinearLayout
+                                            android:id="@+id/crop_chip_onion"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:background="?attr/selectableItemBackgroundBorderless"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="2dp">
+
+                                            <FrameLayout
+                                                android:layout_width="38dp"
+                                                android:layout_height="38dp"
+                                                android:background="@drawable/bg_action_btn_circle">
+
+                                                <TextView
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_gravity="center"
+                                                    android:text="🧅"
+                                                    android:textSize="18sp" />
+                                            </FrameLayout>
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="3dp"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="Onion"
+                                                android:textColor="#0F172A"
+                                                android:textSize="10sp" />
+                                        </LinearLayout>
+
+                                        <!-- Cassava -->
+                                        <LinearLayout
+                                            android:id="@+id/crop_chip_cassava"
+                                            android:layout_width="0dp"
+                                            android:layout_height="wrap_content"
+                                            android:layout_weight="1"
+                                            android:background="?attr/selectableItemBackgroundBorderless"
+                                            android:clickable="true"
+                                            android:focusable="true"
+                                            android:gravity="center"
+                                            android:orientation="vertical"
+                                            android:padding="2dp">
+
+                                            <FrameLayout
+                                                android:layout_width="38dp"
+                                                android:layout_height="38dp"
+                                                android:background="@drawable/bg_action_btn_circle">
+
+                                                <TextView
+                                                    android:layout_width="wrap_content"
+                                                    android:layout_height="wrap_content"
+                                                    android:layout_gravity="center"
+                                                    android:text="🌿"
+                                                    android:textSize="18sp" />
+                                            </FrameLayout>
+
+                                            <TextView
+                                                android:layout_width="wrap_content"
+                                                android:layout_height="wrap_content"
+                                                android:layout_marginTop="3dp"
+                                                android:fontFamily="sans-serif-medium"
+                                                android:text="Cassava"
+                                                android:textColor="#0F172A"
+                                                android:textSize="10sp" />
+                                        </LinearLayout>
+                                    </LinearLayout>
+
                                 </LinearLayout>
                             </LinearLayout>
                         </com.google.android.material.card.MaterialCardView>
                     </LinearLayout>
 
-                    <!-- Smoothly Transitioned Farm Tools Dropdown Tray -->
-                    <com.google.android.material.card.MaterialCardView
+                    <!-- Smoothly Transitioned Farm Tools Horizontal 3-Card Flex Tray -->
+                    <LinearLayout
                         android:id="@+id/card_farm_tools_dropdown"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
+                        android:orientation="vertical"
                         android:visibility="gone"
-                        app:cardBackgroundColor="#FFFFFF"
-                        app:cardCornerRadius="20dp"
-                        app:cardElevation="0dp"
-                        app:strokeColor="#E2E8F0"
-                        app:strokeWidth="1dp"
                         tools:visibility="visible">
 
+                        <!-- Quiet Section Header -->
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:orientation="vertical"
-                            android:paddingBottom="6dp">
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingHorizontal="2dp"
+                            android:paddingBottom="8dp">
 
-                            <!-- Quiet Dropdown Header -->
-                            <LinearLayout
-                                android:layout_width="match_parent"
+                            <TextView
+                                android:layout_width="0dp"
                                 android:layout_height="wrap_content"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="16dp"
-                                android:paddingTop="12dp"
-                                android:paddingBottom="6dp">
+                                android:layout_weight="1"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.08"
+                                android:text="FARM CALCULATORS"
+                                android:textColor="#64748B"
+                                android:textSize="10sp"
+                                android:textStyle="bold" />
 
-                                <TextView
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_weight="1"
-                                    android:fontFamily="sans-serif-medium"
-                                    android:letterSpacing="0.08"
-                                    android:text="FARM CALCULATORS"
-                                    android:textColor="#64748B"
-                                    android:textSize="10sp"
-                                    android:textStyle="bold" />
-
-                                <TextView
-                                    android:layout_width="wrap_content"
-                                    android:layout_height="wrap_content"
-                                    android:fontFamily="sans-serif"
-                                    android:text="ha · acres · m²"
-                                    android:textColor="#94A3B8"
-                                    android:textSize="10.5sp" />
-                            </LinearLayout>
-
-                            <!-- 1. Fertilizer Calculator -->
-                            <LinearLayout
-                                android:id="@+id/row_tool_fertilizer"
-                                android:layout_width="match_parent"
+                            <TextView
+                                android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:background="?attr/selectableItemBackground"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="14dp"
-                                android:paddingVertical="12dp">
-
-                                <com.google.android.material.card.MaterialCardView
-                                    android:layout_width="42dp"
-                                    android:layout_height="42dp"
-                                    app:cardBackgroundColor="#ECFDF5"
-                                    app:cardCornerRadius="12dp"
-                                    app:cardElevation="0dp"
-                                    app:strokeColor="#D1FAE5"
-                                    app:strokeWidth="1dp">
-
-                                    <ImageView
-                                        android:layout_width="20dp"
-                                        android:layout_height="20dp"
-                                        android:layout_gravity="center"
-                                        android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_tool_fertilizer" />
-                                </com.google.android.material.card.MaterialCardView>
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="12dp"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif-medium"
-                                        android:text="Fertilizer Calculator"
-                                        android:textColor="#0F172A"
-                                        android:textSize="14sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="1.5dp"
-                                        android:text="NPK dosage, kg per plot &amp; 50 kg bags"
-                                        android:textColor="#64748B"
-                                        android:textSize="11.5sp" />
-                                </LinearLayout>
-
-                                <FrameLayout
-                                    android:layout_width="28dp"
-                                    android:layout_height="28dp"
-                                    android:background="@drawable/bg_pill_emerald_risk">
-
-                                    <ImageView
-                                        android:layout_width="14dp"
-                                        android:layout_height="14dp"
-                                        android:layout_gravity="center"
-                                        android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_chevron_right"
-                                        app:tint="#059669" />
-                                </FrameLayout>
-                            </LinearLayout>
-
-                            <View
-                                android:layout_width="match_parent"
-                                android:layout_height="1dp"
-                                android:layout_marginStart="68dp"
-                                android:layout_marginEnd="14dp"
-                                android:background="#F1F5F9" />
-
-                            <!-- 2. Pesticide Calculator -->
-                            <LinearLayout
-                                android:id="@+id/row_tool_pesticide"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="?attr/selectableItemBackground"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="14dp"
-                                android:paddingVertical="12dp">
-
-                                <com.google.android.material.card.MaterialCardView
-                                    android:layout_width="42dp"
-                                    android:layout_height="42dp"
-                                    app:cardBackgroundColor="#FEF3C7"
-                                    app:cardCornerRadius="12dp"
-                                    app:cardElevation="0dp"
-                                    app:strokeColor="#FDE68A"
-                                    app:strokeWidth="1dp">
-
-                                    <ImageView
-                                        android:layout_width="20dp"
-                                        android:layout_height="20dp"
-                                        android:layout_gravity="center"
-                                        android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_tool_pesticide" />
-                                </com.google.android.material.card.MaterialCardView>
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="12dp"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif-medium"
-                                        android:text="Pesticide Calculator"
-                                        android:textColor="#0F172A"
-                                        android:textSize="14sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="1.5dp"
-                                        android:text="Tank mix ratio, water volume &amp; chemical dose"
-                                        android:textColor="#64748B"
-                                        android:textSize="11.5sp" />
-                                </LinearLayout>
-
-                                <FrameLayout
-                                    android:layout_width="28dp"
-                                    android:layout_height="28dp"
-                                    android:background="@drawable/bg_pill_amber_risk">
-
-                                    <ImageView
-                                        android:layout_width="14dp"
-                                        android:layout_height="14dp"
-                                        android:layout_gravity="center"
-                                        android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_chevron_right"
-                                        app:tint="#D97706" />
-                                </FrameLayout>
-                            </LinearLayout>
-
-                            <View
-                                android:layout_width="match_parent"
-                                android:layout_height="1dp"
-                                android:layout_marginStart="68dp"
-                                android:layout_marginEnd="14dp"
-                                android:background="#F1F5F9" />
-
-                            <!-- 3. Farming Calculator -->
-                            <LinearLayout
-                                android:id="@+id/row_tool_farming"
-                                android:layout_width="match_parent"
-                                android:layout_height="wrap_content"
-                                android:background="?attr/selectableItemBackground"
-                                android:clickable="true"
-                                android:focusable="true"
-                                android:gravity="center_vertical"
-                                android:orientation="horizontal"
-                                android:paddingHorizontal="14dp"
-                                android:paddingVertical="12dp">
-
-                                <com.google.android.material.card.MaterialCardView
-                                    android:layout_width="42dp"
-                                    android:layout_height="42dp"
-                                    app:cardBackgroundColor="#EFF6FF"
-                                    app:cardCornerRadius="12dp"
-                                    app:cardElevation="0dp"
-                                    app:strokeColor="#BFDBFE"
-                                    app:strokeWidth="1dp">
-
-                                    <ImageView
-                                        android:layout_width="20dp"
-                                        android:layout_height="20dp"
-                                        android:layout_gravity="center"
-                                        android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_tool_farming" />
-                                </com.google.android.material.card.MaterialCardView>
-
-                                <LinearLayout
-                                    android:layout_width="0dp"
-                                    android:layout_height="wrap_content"
-                                    android:layout_marginStart="12dp"
-                                    android:layout_weight="1"
-                                    android:orientation="vertical">
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:fontFamily="sans-serif-medium"
-                                        android:text="Farming Calculator"
-                                        android:textColor="#0F172A"
-                                        android:textSize="14sp"
-                                        android:textStyle="bold" />
-
-                                    <TextView
-                                        android:layout_width="wrap_content"
-                                        android:layout_height="wrap_content"
-                                        android:layout_marginTop="1.5dp"
-                                        android:text="Plant spacing, seed count &amp; area converter"
-                                        android:textColor="#64748B"
-                                        android:textSize="11.5sp" />
-                                </LinearLayout>
-
-                                <com.google.android.material.card.MaterialCardView
-                                    android:layout_width="28dp"
-                                    android:layout_height="28dp"
-                                    app:cardBackgroundColor="#EFF6FF"
-                                    app:cardCornerRadius="14dp"
-                                    app:cardElevation="0dp"
-                                    app:strokeColor="#BFDBFE"
-                                    app:strokeWidth="1dp">
-
-                                    <ImageView
-                                        android:layout_width="14dp"
-                                        android:layout_height="14dp"
-                                        android:layout_gravity="center"
-                                        android:importantForAccessibility="no"
-                                        android:src="@drawable/ic_chevron_right"
-                                        app:tint="#2563EB" />
-                                </com.google.android.material.card.MaterialCardView>
-                            </LinearLayout>
+                                android:fontFamily="sans-serif"
+                                android:text="ha · acres · m²"
+                                android:textColor="#94A3B8"
+                                android:textSize="10.5sp" />
                         </LinearLayout>
-                    </com.google.android.material.card.MaterialCardView>
+
+                        <!-- Horizontal 3-Card Flex Row -->
+                        <LinearLayout
+                            android:layout_width="match_parent"
+                            android:layout_height="wrap_content"
+                            android:baselineAligned="false"
+                            android:orientation="horizontal">
+
+                            <!-- 1. Fertilizer Calculator Card -->
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/row_tool_fertilizer"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="#FFFFFF"
+                                app:cardCornerRadius="18dp"
+                                app:cardElevation="0dp"
+                                app:rippleColor="#1410B981"
+                                app:strokeColor="#E2E8F0"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="11dp"
+                                    android:paddingVertical="12dp">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal">
+
+                                        <com.google.android.material.card.MaterialCardView
+                                            android:layout_width="36dp"
+                                            android:layout_height="36dp"
+                                            app:cardBackgroundColor="#ECFDF5"
+                                            app:cardCornerRadius="11dp"
+                                            app:cardElevation="0dp"
+                                            app:strokeColor="#D1FAE5"
+                                            app:strokeWidth="1dp">
+
+                                            <ImageView
+                                                android:layout_width="18dp"
+                                                android:layout_height="18dp"
+                                                android:layout_gravity="center"
+                                                android:importantForAccessibility="no"
+                                                android:src="@drawable/ic_tool_fertilizer" />
+                                        </com.google.android.material.card.MaterialCardView>
+
+                                        <View
+                                            android:layout_width="0dp"
+                                            android:layout_height="1dp"
+                                            android:layout_weight="1" />
+
+                                        <ImageView
+                                            android:layout_width="14dp"
+                                            android:layout_height="14dp"
+                                            android:importantForAccessibility="no"
+                                            android:src="@drawable/ic_chevron_right"
+                                            app:tint="#10B981" />
+                                    </LinearLayout>
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:lineSpacingExtra="1dp"
+                                        android:maxLines="2"
+                                        android:text="Fertilizer\nCalculator"
+                                        android:textColor="#0F172A"
+                                        android:textSize="12.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="NPK &amp; bags"
+                                        android:textColor="#64748B"
+                                        android:textSize="10.5sp" />
+                                </LinearLayout>
+                            </com.google.android.material.card.MaterialCardView>
+
+                            <View
+                                android:layout_width="8dp"
+                                android:layout_height="1dp" />
+
+                            <!-- 2. Pesticide Calculator Card -->
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/row_tool_pesticide"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="#FFFFFF"
+                                app:cardCornerRadius="18dp"
+                                app:cardElevation="0dp"
+                                app:rippleColor="#14D97706"
+                                app:strokeColor="#E2E8F0"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="11dp"
+                                    android:paddingVertical="12dp">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal">
+
+                                        <com.google.android.material.card.MaterialCardView
+                                            android:layout_width="36dp"
+                                            android:layout_height="36dp"
+                                            app:cardBackgroundColor="#FEF3C7"
+                                            app:cardCornerRadius="11dp"
+                                            app:cardElevation="0dp"
+                                            app:strokeColor="#FDE68A"
+                                            app:strokeWidth="1dp">
+
+                                            <ImageView
+                                                android:layout_width="18dp"
+                                                android:layout_height="18dp"
+                                                android:layout_gravity="center"
+                                                android:importantForAccessibility="no"
+                                                android:src="@drawable/ic_tool_pesticide" />
+                                        </com.google.android.material.card.MaterialCardView>
+
+                                        <View
+                                            android:layout_width="0dp"
+                                            android:layout_height="1dp"
+                                            android:layout_weight="1" />
+
+                                        <ImageView
+                                            android:layout_width="14dp"
+                                            android:layout_height="14dp"
+                                            android:importantForAccessibility="no"
+                                            android:src="@drawable/ic_chevron_right"
+                                            app:tint="#D97706" />
+                                    </LinearLayout>
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:lineSpacingExtra="1dp"
+                                        android:maxLines="2"
+                                        android:text="Pesticide\nCalculator"
+                                        android:textColor="#0F172A"
+                                        android:textSize="12.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="Tank &amp; dose"
+                                        android:textColor="#64748B"
+                                        android:textSize="10.5sp" />
+                                </LinearLayout>
+                            </com.google.android.material.card.MaterialCardView>
+
+                            <View
+                                android:layout_width="8dp"
+                                android:layout_height="1dp" />
+
+                            <!-- 3. Farming Calculator Card -->
+                            <com.google.android.material.card.MaterialCardView
+                                android:id="@+id/row_tool_farming"
+                                android:layout_width="0dp"
+                                android:layout_height="match_parent"
+                                android:layout_weight="1"
+                                android:clickable="true"
+                                android:focusable="true"
+                                app:cardBackgroundColor="#FFFFFF"
+                                app:cardCornerRadius="18dp"
+                                app:cardElevation="0dp"
+                                app:rippleColor="#142563EB"
+                                app:strokeColor="#E2E8F0"
+                                app:strokeWidth="1dp">
+
+                                <LinearLayout
+                                    android:layout_width="match_parent"
+                                    android:layout_height="match_parent"
+                                    android:orientation="vertical"
+                                    android:paddingHorizontal="11dp"
+                                    android:paddingVertical="12dp">
+
+                                    <LinearLayout
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:gravity="center_vertical"
+                                        android:orientation="horizontal">
+
+                                        <com.google.android.material.card.MaterialCardView
+                                            android:layout_width="36dp"
+                                            android:layout_height="36dp"
+                                            app:cardBackgroundColor="#EFF6FF"
+                                            app:cardCornerRadius="11dp"
+                                            app:cardElevation="0dp"
+                                            app:strokeColor="#BFDBFE"
+                                            app:strokeWidth="1dp">
+
+                                            <ImageView
+                                                android:layout_width="18dp"
+                                                android:layout_height="18dp"
+                                                android:layout_gravity="center"
+                                                android:importantForAccessibility="no"
+                                                android:src="@drawable/ic_tool_farming" />
+                                        </com.google.android.material.card.MaterialCardView>
+
+                                        <View
+                                            android:layout_width="0dp"
+                                            android:layout_height="1dp"
+                                            android:layout_weight="1" />
+
+                                        <ImageView
+                                            android:layout_width="14dp"
+                                            android:layout_height="14dp"
+                                            android:importantForAccessibility="no"
+                                            android:src="@drawable/ic_chevron_right"
+                                            app:tint="#2563EB" />
+                                    </LinearLayout>
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="10dp"
+                                        android:ellipsize="end"
+                                        android:fontFamily="sans-serif-medium"
+                                        android:lineSpacingExtra="1dp"
+                                        android:maxLines="2"
+                                        android:text="Farming\nCalculator"
+                                        android:textColor="#0F172A"
+                                        android:textSize="12.5sp"
+                                        android:textStyle="bold" />
+
+                                    <TextView
+                                        android:layout_width="match_parent"
+                                        android:layout_height="wrap_content"
+                                        android:layout_marginTop="4dp"
+                                        android:ellipsize="end"
+                                        android:maxLines="1"
+                                        android:text="Seeds &amp; plot"
+                                        android:textColor="#64748B"
+                                        android:textSize="10.5sp" />
+                                </LinearLayout>
+                            </com.google.android.material.card.MaterialCardView>
+                        </LinearLayout>
+                    </LinearLayout>
                 </LinearLayout>
 
                 <!-- Flight Readiness Status (Drone Survey Mode - Initially GONE) -->
