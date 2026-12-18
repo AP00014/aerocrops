@@ -42,6 +42,12 @@
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 
+        <!-- Full Crops Catalog Screen -->
+        <activity
+            android:name=".crops.CropsCatalogActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
         <!-- Scanner / Camera Screen -->
         <activity
             android:name=".scanner.ScannerActivity"
@@ -69,6 +75,22 @@
         <!-- Grower Profile Screen -->
         <activity
             android:name=".profile.ProfileActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <!-- Precision Farm Tools Calculator Pages -->
+        <activity
+            android:name=".tools.FertilizerCalculatorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".tools.PesticideCalculatorActivity"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
+
+        <activity
+            android:name=".tools.FarmingCalculatorActivity"
             android:exported="false"
             android:windowSoftInputMode="adjustResize" />
 

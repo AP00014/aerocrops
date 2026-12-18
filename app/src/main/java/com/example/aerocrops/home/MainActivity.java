@@ -25,6 +25,7 @@ import androidx.transition.TransitionManager;
 import com.example.aerocrops.R;
 import com.example.aerocrops.auth.loginPage;
 import com.example.aerocrops.common.UiUtils;
+import com.example.aerocrops.crops.CropsCatalogActivity;
 import com.example.aerocrops.fields.FieldsActivity;
 import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
@@ -35,6 +36,9 @@ import com.example.aerocrops.profile.ProfileActivity;
 import com.example.aerocrops.scanner.DiagnosticReportActivity;
 import com.example.aerocrops.scanner.RecentScansActivity;
 import com.example.aerocrops.scanner.ScannerActivity;
+import com.example.aerocrops.tools.FarmingCalculatorActivity;
+import com.example.aerocrops.tools.FertilizerCalculatorActivity;
+import com.example.aerocrops.tools.PesticideCalculatorActivity;
 import com.google.android.material.card.MaterialCardView;
 
 import retrofit2.Call;
@@ -315,21 +319,21 @@ public class MainActivity extends AppCompatActivity {
         if (rowFertilizer != null) {
             rowFertilizer.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.FERTILIZER);
+                FertilizerCalculatorActivity.launch(MainActivity.this);
             });
         }
 
         if (rowPesticide != null) {
             rowPesticide.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.PESTICIDE);
+                PesticideCalculatorActivity.launch(MainActivity.this);
             });
         }
 
         if (rowFarming != null) {
             rowFarming.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.FARMING);
+                FarmingCalculatorActivity.launch(MainActivity.this);
             });
         }
 
@@ -339,6 +343,14 @@ public class MainActivity extends AppCompatActivity {
         bindCropCardAction(chipPepper, "Pepper", tvCropSubtitle);
         bindCropCardAction(chipOnion, "Onion", tvCropSubtitle);
         bindCropCardAction(chipCassava, "Cassava", tvCropSubtitle);
+
+        View btnSeeMoreCrops = findViewById(R.id.btn_see_more_crops);
+        if (btnSeeMoreCrops != null) {
+            btnSeeMoreCrops.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                CropsCatalogActivity.launch(MainActivity.this);
+            });
+        }
     }
 
     private void bindCropCardAction(View cropCard, String cropName, TextView tvCropSubtitle) {
