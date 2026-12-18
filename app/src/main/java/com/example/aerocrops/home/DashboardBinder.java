@@ -7,6 +7,8 @@ import android.widget.ImageView;
 import android.widget.TextView;
 
 import androidx.annotation.NonNull;
+import androidx.annotation.Nullable;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 
 import com.example.aerocrops.R;
 import com.example.aerocrops.common.RemoteImageLoader;
@@ -48,8 +50,8 @@ public final class DashboardBinder {
         tvUserInitials = null;
         tvWelcomeName = null;
         tvPilotName = activity.findViewById(R.id.tv_pilot_name);
-        tvLeafEngineStatus = activity.findViewById(R.id.tv_leaf_engine_status);
-        tvAiReadyBadge = activity.findViewById(R.id.tv_ai_ready_badge);
+        tvLeafEngineStatus = null;
+        tvAiReadyBadge = null;
         tvLeafPathogensCount = activity.findViewById(R.id.tv_leaf_pathogens_count);
         tvAiModelSubtitle = activity.findViewById(R.id.tv_ai_model_subtitle);
         ivLeafScanThumb = activity.findViewById(R.id.iv_leaf_scan_thumb);
@@ -63,15 +65,30 @@ public final class DashboardBinder {
         tvDroneScanStatus = activity.findViewById(R.id.tv_drone_scan_status);
     }
 
-    private boolean greetingTransitionDone = false;
+    private static final long GREETING_HOLD_MS = 3000L;
+    private static final FastOutSlowInInterpolator HEADLINE_EASE = new FastOutSlowInInterpolator();
+
+    private boolean greetingStarted = false;
+    private boolean greetingSettled = false;
+    @Nullable
+    private String activeRealName = null;
+    @Nullable
+    private Runnable pendingSwapRunnable = null;
 
     public void bindCachedProfile(@NonNull SessionManager sessionManager) {
-        String name = sessionManager.getFullName();
-        if (!TextUtils.isEmpty(name)) {
-            renderGreetingTransition(name);
-        } else {
-            renderGreetingTransition("AeroCrop Pilot");
+        String cachedName = sanitizeName(sessionManager.getFullName());
+        startGreeting(cachedName);
+    }
+
+    public void refreshNameFromCache(@NonNull SessionManager sessionManager) {
+        String cachedName = sanitizeName(sessionManager.getFullName());
+        if (cachedName != null) {
+            applyUpdatedName(cachedName);
         }
+    }
+
+    public void detach() {
+        cancelPendingHeadlineAnimation();
     }
 
     public void bindDashboard(
@@ -88,38 +105,127 @@ public final class DashboardBinder {
     private void bindUser(AuthModels.UserProfile user, SessionManager sessionManager) {
         if (user == null) return;
         sessionManager.saveProfile(user);
-        if (!TextUtils.isEmpty(user.fullName)) {
-            renderGreetingTransition(user.fullName);
+        String freshName = sanitizeName(user.fullName);
+        if (freshName != null) {
+            applyUpdatedName(freshName);
         }
     }
 
-    private void renderGreetingTransition(String fullName) {
-        if (tvPilotName == null || greetingTransitionDone) return;
-        greetingTransitionDone = true;
+    private void startGreeting(@Nullable String realName) {
+        if (tvPilotName == null) return;
+        if (greetingStarted) {
+            if (realName != null) applyUpdatedName(realName);
+            return;
+        }
+        greetingStarted = true;
+        activeRealName = realName;
 
-        String firstName = extractFirstName(fullName);
-        String greeting = buildGreetingPrefix() + (!TextUtils.isEmpty(firstName) ? ", " + firstName : "");
-        String permanentText = !TextUtils.isEmpty(fullName) ? fullName : "AeroCrop Pilot";
-
+        String greeting = buildGreetingLine(realName);
         tvPilotName.setText(greeting);
-        tvPilotName.setAlpha(1.0f);
+        tvPilotName.setAlpha(1f);
+        tvPilotName.setTranslationY(0f);
 
-        tvPilotName.postDelayed(() -> {
-            if (tvPilotName == null) return;
-            tvPilotName.animate()
-                    .alpha(0f)
-                    .setDuration(350)
-                    .withEndAction(() -> {
-                        if (tvPilotName != null) {
-                            tvPilotName.setText(permanentText);
-                            tvPilotName.animate()
-                                    .alpha(1f)
-                                    .setDuration(350)
-                                    .start();
-                        }
-                    })
-                    .start();
-        }, 3500);
+        if (realName != null) {
+            scheduleSettleToPermanentName(realName, GREETING_HOLD_MS);
+        }
+    }
+
+    private void applyUpdatedName(@NonNull String realName) {
+        if (tvPilotName == null) return;
+        if (!greetingStarted) {
+            startGreeting(realName);
+            return;
+        }
+
+        boolean nameChanged = !realName.equals(activeRealName);
+        if (!nameChanged) return;
+
+        boolean hadNoRealName = (activeRealName == null);
+        activeRealName = realName;
+
+        if (!greetingSettled) {
+            // Still inside the opening greeting window: upgrade greeting cleanly and schedule settle.
+            if (hadNoRealName) {
+                animateHeadlineSwap(buildGreetingLine(realName), () ->
+                        scheduleSettleToPermanentName(realName, GREETING_HOLD_MS));
+            } else {
+                scheduleSettleToPermanentName(realName, GREETING_HOLD_MS);
+            }
+        } else {
+            // Already settled on permanent name (e.g. edited name in Profile): swap smoothly.
+            animateHeadlineSwap(realName, null);
+        }
+    }
+
+    private void scheduleSettleToPermanentName(@NonNull String permanentName, long delayMs) {
+        if (tvPilotName == null) return;
+        cancelPendingHeadlineAnimation();
+        pendingSwapRunnable = () -> {
+            pendingSwapRunnable = null;
+            if (tvPilotName == null || !tvPilotName.isAttachedToWindow()) return;
+            greetingSettled = true;
+            String target = !TextUtils.isEmpty(activeRealName) ? activeRealName : permanentName;
+            if (!target.contentEquals(tvPilotName.getText())) {
+                animateHeadlineSwap(target, null);
+            }
+        };
+        tvPilotName.postDelayed(pendingSwapRunnable, delayMs);
+    }
+
+    private void animateHeadlineSwap(@NonNull String nextText, @Nullable Runnable onSettled) {
+        if (tvPilotName == null) return;
+        if (nextText.contentEquals(tvPilotName.getText())) {
+            if (onSettled != null) onSettled.run();
+            return;
+        }
+        float slidePx = UiUtils.dpToPx(tvPilotName.getContext(), 6);
+        tvPilotName.animate().cancel();
+        tvPilotName.animate()
+                .alpha(0f)
+                .translationY(-slidePx)
+                .setDuration(220L)
+                .setInterpolator(HEADLINE_EASE)
+                .withEndAction(() -> {
+                    if (tvPilotName == null || !tvPilotName.isAttachedToWindow()) return;
+                    tvPilotName.setText(nextText);
+                    tvPilotName.setTranslationY(slidePx);
+                    tvPilotName.animate()
+                            .alpha(1f)
+                            .translationY(0f)
+                            .setDuration(260L)
+                            .setInterpolator(HEADLINE_EASE)
+                            .withEndAction(() -> {
+                                if (onSettled != null) onSettled.run();
+                            })
+                            .start();
+                })
+                .start();
+    }
+
+    private void cancelPendingHeadlineAnimation() {
+        if (tvPilotName != null) {
+            if (pendingSwapRunnable != null) {
+                tvPilotName.removeCallbacks(pendingSwapRunnable);
+            }
+            tvPilotName.animate().cancel();
+        }
+        pendingSwapRunnable = null;
+    }
+
+    @Nullable
+    private static String sanitizeName(@Nullable String raw) {
+        if (TextUtils.isEmpty(raw)) return null;
+        String cleaned = raw.trim().replaceAll("\\s+", " ");
+        if (cleaned.isEmpty() || "AeroCrop Pilot".equalsIgnoreCase(cleaned)) {
+            return null;
+        }
+        return cleaned;
+    }
+
+    private static String buildGreetingLine(@Nullable String fullName) {
+        String prefix = buildGreetingPrefix();
+        String firstName = extractFirstName(fullName);
+        return !TextUtils.isEmpty(firstName) ? prefix + ", " + firstName : prefix;
     }
 
     private static String buildGreetingPrefix() {
@@ -136,7 +242,7 @@ public final class DashboardBinder {
         }
     }
 
-    private static String extractFirstName(String fullName) {
+    private static String extractFirstName(@Nullable String fullName) {
         if (TextUtils.isEmpty(fullName)) return "";
         String trimmed = fullName.trim();
         int spaceIndex = trimmed.indexOf(' ');

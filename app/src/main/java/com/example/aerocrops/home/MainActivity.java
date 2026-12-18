@@ -100,8 +100,19 @@ public class MainActivity extends AppCompatActivity {
     protected void onResume() {
         super.onResume();
         if (sessionManager != null && sessionManager.isLoggedIn()) {
+            if (dashboardBinder != null) {
+                dashboardBinder.refreshNameFromCache(sessionManager);
+            }
             fetchDashboardData();
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (dashboardBinder != null) {
+            dashboardBinder.detach();
+        }
+        super.onDestroy();
     }
 
     private void fetchDashboardData() {
