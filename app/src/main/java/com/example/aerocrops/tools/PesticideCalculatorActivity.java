@@ -9,7 +9,6 @@ import android.view.View;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.annotation.NonNull;
@@ -28,9 +27,8 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Full-screen Precision Pesticide Calculator with SI sprayer nozzle calibration,
- * EC/SC liquid & WP/WG dry formulation support, active-ingredient back-calculation,
- * concentration (ppm / %), and full-tank vs. partial-last-tank safety split.
+ * Clean, self-explanatory Pesticide Tank-Mix Calculator with SI nozzle calibration
+ * and automatic partial last-tank dose scaling.
  */
 public class PesticideCalculatorActivity extends AppCompatActivity {
 
@@ -55,16 +53,16 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
     }
 
     private static final SprayerPreset[] SPRAYER_PRESETS = new SprayerPreset[]{
-            new SprayerPreset("Knapsack 16 L", 16, 200),
-            new SprayerPreset("Motorized 20 L", 20, 250),
-            new SprayerPreset("Boom 200 L", 200, 300),
-            new SprayerPreset("Mist / ULV 10 L", 10, 80)
+            new SprayerPreset("16 L Knapsack", 16, 200),
+            new SprayerPreset("20 L Motor", 20, 250),
+            new SprayerPreset("200 L Boom", 200, 300),
+            new SprayerPreset("10 L Mist", 10, 80)
     };
 
     private AreaUnit selectedUnit = AreaUnit.HECTARES;
     private FormulationType selectedFormulation = FormulationType.LIQUID_EC_SC;
     private DosageMode selectedMode = DosageMode.ML_PER_LITER;
-    private int selectedPresetIdx = 0;
+    private int selectedPresetIdx = -1;
 
     private EditText etArea, etDose, etAiConc, etWaterHa, etTankL;
     private EditText etCalFlow, etCalSpeed, etCalSwath;
@@ -73,16 +71,14 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
     private TextView chipFormLiquid, chipFormDry;
     private TextView chipDoseRatio, chipDosePerHa, chipDoseAi;
 
-    private View layoutAiConc, layoutCalibrationPanel;
+    private View layoutAiConc, layoutCalibrationPanel, layoutMetrics;
     private TextView tvDoseLabel, tvAiConcLabel, tvCalPreview;
 
-    private TextView tvHeroSub, tvHeroPerTank, tvHeroTanks;
-    private TextView tvStatTotalChem, tvStatTotalWater, tvStatAreaPerTank;
-    private TextView tvFullTanksLabel, tvFullTankDose, tvPartialTankLabel, tvPartialTankDose;
-    private TextView tvConcSummary, tvFormulaProof;
+    private TextView tvHeroPerTank, tvHeroTanks;
+    private TextView tvStatTotalChem, tvStatTotalWater, tvStatLastTank, tvStatLastLabel;
 
     private final List<TextView> presetChips = new ArrayList<>();
-    private String lastPrescriptionText = "";
+    private String lastSummary = "";
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -94,9 +90,8 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
         bindViews();
         buildSprayerPresets();
         wireControls();
-        refreshToggleStyles();
-        updateDosageInputLabels();
-        updateCalibrationPreview();
+        refreshToggles();
+        updateDosageLabels();
         recalculate();
     }
 
@@ -124,25 +119,19 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
 
         layoutAiConc = findViewById(R.id.layoutPestAiConc);
         layoutCalibrationPanel = findViewById(R.id.layoutCalibrationPanel);
+        layoutMetrics = findViewById(R.id.layoutPestMetrics);
+
         tvDoseLabel = findViewById(R.id.tvPestDoseLabel);
         tvAiConcLabel = findViewById(R.id.tvPestAiConcLabel);
         tvCalPreview = findViewById(R.id.tvCalPreview);
 
-        tvHeroSub = findViewById(R.id.tvPestHeroSub);
         tvHeroPerTank = findViewById(R.id.tvPestHeroPerTank);
         tvHeroTanks = findViewById(R.id.tvPestHeroTanks);
 
         tvStatTotalChem = findViewById(R.id.tvPestStatTotalChem);
         tvStatTotalWater = findViewById(R.id.tvPestStatTotalWater);
-        tvStatAreaPerTank = findViewById(R.id.tvPestStatAreaPerTank);
-
-        tvFullTanksLabel = findViewById(R.id.tvPestFullTanksLabel);
-        tvFullTankDose = findViewById(R.id.tvPestFullTankDose);
-        tvPartialTankLabel = findViewById(R.id.tvPestPartialTankLabel);
-        tvPartialTankDose = findViewById(R.id.tvPestPartialTankDose);
-
-        tvConcSummary = findViewById(R.id.tvPestConcSummary);
-        tvFormulaProof = findViewById(R.id.tvPestFormulaProof);
+        tvStatLastTank = findViewById(R.id.tvPestStatLastTank);
+        tvStatLastLabel = findViewById(R.id.tvPestStatLastLabel);
     }
 
     private void buildSprayerPresets() {
@@ -196,59 +185,43 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
     private void wireControls() {
         findViewById(R.id.btnPestBack).setOnClickListener(v -> finish());
         findViewById(R.id.btnPestCopy).setOnClickListener(v -> {
+            if (lastSummary.isEmpty()) return;
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            FarmToolUiHelper.copyPrescription(this, "AeroCrop Tank-Mix Prescription", lastPrescriptionText);
+            FarmToolUiHelper.copyPrescription(this, "Pesticide Tank Mix", lastSummary);
         });
         findViewById(R.id.btnPestShare).setOnClickListener(v -> {
+            if (lastSummary.isEmpty()) return;
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-            FarmToolUiHelper.sharePrescription(this, "AeroCrop Tank-Mix Prescription", lastPrescriptionText);
+            FarmToolUiHelper.sharePrescription(this, "Pesticide Tank Mix", lastSummary);
         });
 
-        chipUnitHa.setOnClickListener(v -> {
-            selectedUnit = AreaUnit.HECTARES;
-            refreshToggleStyles();
-            recalculate();
-        });
-        chipUnitAc.setOnClickListener(v -> {
-            selectedUnit = AreaUnit.ACRES;
-            refreshToggleStyles();
-            recalculate();
-        });
-        chipUnitSqm.setOnClickListener(v -> {
-            selectedUnit = AreaUnit.SQ_METERS;
-            refreshToggleStyles();
-            recalculate();
-        });
+        chipUnitHa.setOnClickListener(v -> { selectedUnit = AreaUnit.HECTARES; refreshToggles(); recalculate(); });
+        chipUnitAc.setOnClickListener(v -> { selectedUnit = AreaUnit.ACRES; refreshToggles(); recalculate(); });
+        chipUnitSqm.setOnClickListener(v -> { selectedUnit = AreaUnit.SQ_METERS; refreshToggles(); recalculate(); });
 
         chipFormLiquid.setOnClickListener(v -> {
             selectedFormulation = FormulationType.LIQUID_EC_SC;
-            if (selectedMode == DosageMode.ACTIVE_INGREDIENT) {
-                etAiConc.setText("480");
-            }
-            refreshToggleStyles();
-            updateDosageInputLabels();
+            refreshToggles();
+            updateDosageLabels();
             recalculate();
         });
         chipFormDry.setOnClickListener(v -> {
             selectedFormulation = FormulationType.DRY_WP_WG;
-            if (selectedMode == DosageMode.ACTIVE_INGREDIENT) {
-                etAiConc.setText("75");
-            }
-            refreshToggleStyles();
-            updateDosageInputLabels();
+            refreshToggles();
+            updateDosageLabels();
             recalculate();
         });
 
-        chipDoseRatio.setOnClickListener(v -> switchMode(DosageMode.ML_PER_LITER, "2.0"));
-        chipDosePerHa.setOnClickListener(v -> switchMode(DosageMode.PRODUCT_PER_HA, "1.5"));
-        chipDoseAi.setOnClickListener(v -> switchMode(DosageMode.ACTIVE_INGREDIENT, "720"));
+        chipDoseRatio.setOnClickListener(v -> { selectedMode = DosageMode.ML_PER_LITER; refreshToggles(); updateDosageLabels(); recalculate(); });
+        chipDosePerHa.setOnClickListener(v -> { selectedMode = DosageMode.PRODUCT_PER_HA; refreshToggles(); updateDosageLabels(); recalculate(); });
+        chipDoseAi.setOnClickListener(v -> { selectedMode = DosageMode.ACTIVE_INGREDIENT; refreshToggles(); updateDosageLabels(); recalculate(); });
 
         TextView btnToggleCal = findViewById(R.id.btnToggleCalibration);
         btnToggleCal.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             boolean show = layoutCalibrationPanel.getVisibility() != View.VISIBLE;
             layoutCalibrationPanel.setVisibility(show ? View.VISIBLE : View.GONE);
-            btnToggleCal.setText(show ? "Hide Calibrator" : "Calibrate Nozzle");
+            btnToggleCal.setText(show ? "Hide calibrator" : "Calibrate nozzle ›");
         });
 
         findViewById(R.id.btnApplyCalibration).setOnClickListener(v -> {
@@ -260,7 +233,6 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
             );
             if (calLHa > 0) {
                 etWaterHa.setText(FarmToolUiHelper.fmt1(calLHa));
-                Toast.makeText(this, "Applied " + FarmToolUiHelper.fmt1(calLHa) + " L/ha carrier volume", Toast.LENGTH_SHORT).show();
                 recalculate();
             }
         });
@@ -269,18 +241,7 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
         FarmToolUiHelper.attachTextWatcher(this::updateCalibrationPreview, etCalFlow, etCalSpeed, etCalSwath);
     }
 
-    private void switchMode(DosageMode mode, String sensibleDefault) {
-        selectedMode = mode;
-        etDose.setText(sensibleDefault);
-        if (mode == DosageMode.ACTIVE_INGREDIENT) {
-            etAiConc.setText(selectedFormulation == FormulationType.LIQUID_EC_SC ? "480" : "75");
-        }
-        refreshToggleStyles();
-        updateDosageInputLabels();
-        recalculate();
-    }
-
-    private void refreshToggleStyles() {
+    private void refreshToggles() {
         FarmToolUiHelper.styleTabChip(this, chipUnitHa, selectedUnit == AreaUnit.HECTARES, AMBER);
         FarmToolUiHelper.styleTabChip(this, chipUnitAc, selectedUnit == AreaUnit.ACRES, AMBER);
         FarmToolUiHelper.styleTabChip(this, chipUnitSqm, selectedUnit == AreaUnit.SQ_METERS, AMBER);
@@ -293,32 +254,31 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
         FarmToolUiHelper.styleTabChip(this, chipDoseAi, selectedMode == DosageMode.ACTIVE_INGREDIENT, AMBER);
     }
 
-    private void updateDosageInputLabels() {
+    private void updateDosageLabels() {
         String sUnit = selectedFormulation.smallUnit;
         String bUnit = selectedFormulation.bulkUnit;
         chipDoseRatio.setText(sUnit + " / L");
 
         if (selectedMode == DosageMode.ML_PER_LITER) {
-            tvDoseLabel.setText("Label Ratio (" + sUnit + " / L water)");
+            tvDoseLabel.setText("Dose (" + sUnit + "/L)");
             layoutAiConc.setVisibility(View.GONE);
         } else if (selectedMode == DosageMode.PRODUCT_PER_HA) {
-            tvDoseLabel.setText("Commercial Rate (" + bUnit + " / ha)");
+            tvDoseLabel.setText("Rate (" + bUnit + "/ha)");
             layoutAiConc.setVisibility(View.GONE);
         } else {
-            tvDoseLabel.setText("Active Ingredient (g a.i. / ha)");
-            tvAiConcLabel.setText("Label Strength (" + selectedFormulation.concentrationUnit + ")");
+            tvDoseLabel.setText("Active Ing. (g/ha)");
+            tvAiConcLabel.setText("Strength (" + selectedFormulation.concentrationUnit + ")");
             layoutAiConc.setVisibility(View.VISIBLE);
         }
     }
 
     private void updateCalibrationPreview() {
-        double q = FarmToolUiHelper.readDouble(etCalFlow);
-        double v = FarmToolUiHelper.readDouble(etCalSpeed);
-        double w = FarmToolUiHelper.readDouble(etCalSwath);
-        double lHa = FarmToolsMath.calibrateSprayVolumeLPerHa(q, v, w);
-        tvCalPreview.setText(lHa > 0
-                ? String.format(Locale.US, "Calibrated: %.1f L/ha", lHa)
-                : "Enter Q, speed & swath > 0");
+        double lHa = FarmToolsMath.calibrateSprayVolumeLPerHa(
+                FarmToolUiHelper.readDouble(etCalFlow),
+                FarmToolUiHelper.readDouble(etCalSpeed),
+                FarmToolUiHelper.readDouble(etCalSwath)
+        );
+        tvCalPreview.setText(lHa > 0 ? String.format(Locale.US, "%.1f L/ha", lHa) : "—");
     }
 
     private void recalculate() {
@@ -333,110 +293,46 @@ public class PesticideCalculatorActivity extends AppCompatActivity {
                 dose, aiConc, waterHa, tankL
         );
 
+        if (plan.totalProductSmallUnits <= 0.0) {
+            tvHeroPerTank.setText("—");
+            tvHeroTanks.setText("0 tanks");
+            layoutMetrics.setVisibility(View.GONE);
+            lastSummary = "";
+            return;
+        }
+
         String sUnit = selectedFormulation.smallUnit;
         String bUnit = selectedFormulation.bulkUnit;
 
-        tvHeroSub.setText(String.format(
-                Locale.US, "%s L tank · %s L/ha · %.2f ha",
-                FarmToolUiHelper.fmtSmart(plan.tankCapacityLiters),
-                FarmToolUiHelper.fmtSmart(plan.carrierVolumeLPerHa),
-                plan.areaHa
-        ));
+        layoutMetrics.setVisibility(View.VISIBLE);
         tvHeroPerTank.setText(FarmToolUiHelper.fmtLiquidSmart(plan.productPerFullTankSmall, sUnit, bUnit));
-        tvHeroTanks.setText(plan.totalTankLoads + (plan.totalTankLoads == 1 ? " load" : " loads"));
+        tvHeroTanks.setText(plan.totalTankLoads + (plan.totalTankLoads == 1 ? " tank" : " tanks"));
 
         tvStatTotalChem.setText(FarmToolUiHelper.fmtLiquidSmart(plan.totalProductSmallUnits, sUnit, bUnit));
         tvStatTotalWater.setText(FarmToolUiHelper.fmtSmart(plan.totalWaterLiters) + " L");
-        tvStatAreaPerTank.setText(FarmToolUiHelper.fmt2(plan.hectaresPerTank) + " ha");
-
-        // Full vs Partial tank split
-        tvFullTanksLabel.setText(String.format(
-                Locale.US, "%d Full %s (%s L)",
-                plan.fullTankCount,
-                plan.fullTankCount == 1 ? "Tank" : "Tanks",
-                FarmToolUiHelper.fmtSmart(plan.tankCapacityLiters)
-        ));
-        tvFullTankDose.setText(plan.fullTankCount > 0
-                ? FarmToolUiHelper.fmtLiquidSmart(plan.productPerFullTankSmall, sUnit, bUnit) + " each"
-                : "None (partial only)");
 
         if (plan.partialTankWaterLiters > 0.0) {
-            tvPartialTankLabel.setText(String.format(
-                    Locale.US, "Last Tank (%.1f L water)", plan.partialTankWaterLiters
-            ));
-            tvPartialTankDose.setText(
-                    FarmToolUiHelper.fmtLiquidSmart(plan.productForPartialTankSmall, sUnit, bUnit) + " exact"
-            );
+            tvStatLastTank.setText(FarmToolUiHelper.fmtLiquidSmart(plan.productForPartialTankSmall, sUnit, bUnit));
+            tvStatLastLabel.setText(String.format(Locale.US, "Last (%.1f L)", plan.partialTankWaterLiters));
         } else {
-            tvPartialTankLabel.setText("Last Tank Split");
-            tvPartialTankDose.setText("Exact full loads");
+            tvStatLastTank.setText("Full");
+            tvStatLastLabel.setText("Last Tank");
         }
 
-        String packLabel = selectedFormulation == FormulationType.LIQUID_EC_SC ? "1 L bottle" : "1 kg pack";
-        tvConcSummary.setText(String.format(
+        lastSummary = String.format(
                 Locale.US,
-                "Concentration: %.2f %s/L · %.3f%% · %s ppm · Buy %d × %s%s",
-                plan.mixRateSmallPerLiter, sUnit,
-                plan.concentrationPercent,
-                FarmToolUiHelper.fmtInt(Math.round(plan.concentrationPpm)),
-                plan.commercialPacksNeeded, packLabel,
-                plan.commercialPacksNeeded == 1 ? "" : "s"
-        ));
-
-        // Formula proof
-        String modeLine;
-        if (selectedMode == DosageMode.ACTIVE_INGREDIENT) {
-            modeLine = String.format(
-                    Locale.US,
-                    "Product/ha = a.i. ÷ Conc = %.2f %s/ha",
-                    plan.productRatePerHaBulk, bUnit
-            );
-        } else if (selectedMode == DosageMode.PRODUCT_PER_HA) {
-            modeLine = String.format(
-                    Locale.US,
-                    "Product/Tank = (Tank ÷ L/ha) × Rate = %.2f × %.2f",
-                    plan.hectaresPerTank, plan.productRatePerHaBulk
-            );
-        } else {
-            modeLine = String.format(
-                    Locale.US,
-                    "Product/Tank = %.1f L × %.2f %s/L",
-                    plan.tankCapacityLiters, plan.mixRateSmallPerLiter, sUnit
-            );
-        }
-        tvFormulaProof.setText(String.format(
-                Locale.US,
-                "Total Water = %.2f ha × %.1f L/ha = %.1f L\n"
-                        + "%s\n"
-                        + "Loads = %.1f ÷ %.1f = %.2f (%d full + %.1f L last tank)",
-                plan.areaHa, plan.carrierVolumeLPerHa, plan.totalWaterLiters,
-                modeLine,
-                plan.totalWaterLiters, plan.tankCapacityLiters, plan.exactTanks,
-                plan.fullTankCount, plan.partialTankWaterLiters
-        ));
-
-        // Exportable prescription
-        lastPrescriptionText = String.format(
-                Locale.US,
-                "AeroCrop Pesticide Tank-Mix Plan\n"
-                        + "Area: %.2f ha | Formulation: %s\n"
-                        + "Carrier Volume: %.1f L/ha | Tank Size: %.1f L\n\n"
-                        + "• Total Water: %.1f L (%d loads)\n"
-                        + "• Total Product: %s (%d × %s)\n"
-                        + "• Full Tanks (%d × %.1f L): %s per tank\n"
-                        + "• Partial Last Tank (%.1f L): %s exact\n"
-                        + "• Mix Concentration: %.2f %s/L (%s ppm)",
-                plan.areaHa, selectedFormulation.label,
-                plan.carrierVolumeLPerHa, plan.tankCapacityLiters,
-                plan.totalWaterLiters, plan.totalTankLoads,
-                FarmToolUiHelper.fmtLiquidSmart(plan.totalProductSmallUnits, sUnit, bUnit),
-                plan.commercialPacksNeeded, packLabel,
-                plan.fullTankCount, plan.tankCapacityLiters,
+                "Pesticide Mix (%.2f ha)\nPer Tank (%s L): %s\nTotal Dose: %s | Water: %s L (%d tanks)%s",
+                plan.areaHa,
+                FarmToolUiHelper.fmtSmart(plan.tankCapacityLiters),
                 FarmToolUiHelper.fmtLiquidSmart(plan.productPerFullTankSmall, sUnit, bUnit),
-                plan.partialTankWaterLiters,
-                FarmToolUiHelper.fmtLiquidSmart(plan.productForPartialTankSmall, sUnit, bUnit),
-                plan.mixRateSmallPerLiter, sUnit,
-                FarmToolUiHelper.fmtInt(Math.round(plan.concentrationPpm))
+                FarmToolUiHelper.fmtLiquidSmart(plan.totalProductSmallUnits, sUnit, bUnit),
+                FarmToolUiHelper.fmtSmart(plan.totalWaterLiters),
+                plan.totalTankLoads,
+                plan.partialTankWaterLiters > 0.0
+                        ? String.format(Locale.US, "\nLast Tank (%.1f L): %s",
+                        plan.partialTankWaterLiters,
+                        FarmToolUiHelper.fmtLiquidSmart(plan.productForPartialTankSmall, sUnit, bUnit))
+                        : ""
         );
     }
 }

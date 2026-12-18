@@ -8,11 +8,11 @@
     android:background="#F8FAFC"
     tools:context=".tools.PesticideCalculatorActivity">
 
-    <!-- Top Navigation Bar -->
+    <!-- Top Bar -->
     <androidx.constraintlayout.widget.ConstraintLayout
         android:id="@+id/layoutTopBar"
         android:layout_width="match_parent"
-        android:layout_height="62dp"
+        android:layout_height="60dp"
         android:layout_alignParentTop="true"
         android:paddingHorizontal="18dp">
 
@@ -31,34 +31,18 @@
             app:layout_constraintTop_toTopOf="parent"
             app:tint="#0F172A" />
 
-        <LinearLayout
+        <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:gravity="center"
-            android:orientation="vertical"
+            android:fontFamily="sans-serif-medium"
+            android:text="Pesticide"
+            android:textColor="#0F172A"
+            android:textSize="17sp"
+            android:textStyle="bold"
             app:layout_constraintBottom_toBottomOf="parent"
             app:layout_constraintEnd_toEndOf="parent"
             app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="-0.01"
-                android:text="Pesticide Calculator"
-                android:textColor="#0F172A"
-                android:textSize="17sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:text="Tank Mix · Active Ingredient · Calibration"
-                android:textColor="#64748B"
-                android:textSize="11sp" />
-        </LinearLayout>
+            app:layout_constraintTop_toTopOf="parent" />
 
         <ImageView
             android:id="@+id/btnPestShare"
@@ -66,7 +50,7 @@
             android:layout_height="40dp"
             android:background="@drawable/bg_action_btn_circle"
             android:clickable="true"
-            android:contentDescription="Share Tank Mix"
+            android:contentDescription="Share"
             android:focusable="true"
             android:padding="10dp"
             android:src="@drawable/ic_share"
@@ -92,19 +76,9 @@
             android:orientation="vertical">
 
             <!-- Sprayer Presets -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:letterSpacing="0.08"
-                android:text="SPRAYER PRESETS"
-                android:textColor="#64748B"
-                android:textSize="10sp"
-                android:textStyle="bold" />
-
             <HorizontalScrollView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="8dp"
                 android:overScrollMode="never"
                 android:scrollbars="none">
 
@@ -115,7 +89,7 @@
                     android:orientation="horizontal" />
             </HorizontalScrollView>
 
-            <!-- Hero Tank Mix Result Card -->
+            <!-- Result Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -139,8 +113,8 @@
                         android:orientation="horizontal">
 
                         <com.google.android.material.card.MaterialCardView
-                            android:layout_width="34dp"
-                            android:layout_height="34dp"
+                            android:layout_width="32dp"
+                            android:layout_height="32dp"
                             app:cardBackgroundColor="#FEF3C7"
                             app:cardCornerRadius="10dp"
                             app:cardElevation="0dp"
@@ -148,37 +122,22 @@
                             app:strokeWidth="1dp">
 
                             <ImageView
-                                android:layout_width="18dp"
-                                android:layout_height="18dp"
+                                android:layout_width="17dp"
+                                android:layout_height="17dp"
                                 android:layout_gravity="center"
                                 android:importantForAccessibility="no"
                                 android:src="@drawable/ic_tool_pesticide" />
                         </com.google.android.material.card.MaterialCardView>
 
-                        <LinearLayout
+                        <TextView
                             android:layout_width="0dp"
                             android:layout_height="wrap_content"
                             android:layout_marginStart="10dp"
                             android:layout_weight="1"
-                            android:orientation="vertical">
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:letterSpacing="0.06"
-                                android:text="DOSE PER FULL TANK"
-                                android:textColor="#D97706"
-                                android:textSize="10sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvPestHeroSub"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="16 L tank · 200 L/ha carrier"
-                                android:textColor="#64748B"
-                                android:textSize="11sp" />
-                        </LinearLayout>
+                            android:text="Per Full Tank"
+                            android:textColor="#64748B"
+                            android:textSize="12sp"
+                            android:textStyle="bold" />
 
                         <LinearLayout
                             android:id="@+id/btnPestCopy"
@@ -190,7 +149,7 @@
                             android:gravity="center_vertical"
                             android:orientation="horizontal"
                             android:paddingHorizontal="10dp"
-                            android:paddingVertical="6dp">
+                            android:paddingVertical="5dp">
 
                             <ImageView
                                 android:layout_width="13dp"
@@ -202,7 +161,7 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:layout_marginStart="5dp"
+                                android:layout_marginStart="4dp"
                                 android:text="Copy"
                                 android:textColor="#D97706"
                                 android:textSize="11sp"
@@ -213,7 +172,7 @@
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="10dp"
                         android:gravity="bottom"
                         android:orientation="horizontal">
 
@@ -224,9 +183,9 @@
                             android:layout_weight="1"
                             android:fontFamily="sans-serif-medium"
                             android:fontFeatureSettings="tnum"
-                            android:text="32 mL"
+                            android:text="—"
                             android:textColor="#0F172A"
-                            android:textSize="28sp"
+                            android:textSize="30sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -236,21 +195,23 @@
                             android:background="@drawable/bg_pill_amber_risk"
                             android:fontFeatureSettings="tnum"
                             android:paddingHorizontal="10dp"
-                            android:paddingVertical="5dp"
-                            android:text="13 loads"
+                            android:paddingVertical="4dp"
+                            android:text="0 tanks"
                             android:textColor="#B45309"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
                     </LinearLayout>
 
-                    <!-- 3-Column Metrics -->
+                    <!-- 3-Metric Strip -->
                     <LinearLayout
+                        android:id="@+id/layoutPestMetrics"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:layout_marginTop="12dp"
                         android:background="@drawable/bg_glass_input"
                         android:orientation="horizontal"
-                        android:paddingVertical="10dp">
+                        android:paddingVertical="10dp"
+                        android:visibility="gone">
 
                         <LinearLayout
                             android:layout_width="0dp"
@@ -264,7 +225,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFeatureSettings="tnum"
-                                android:text="400 mL"
+                                android:text="—"
                                 android:textColor="#0F172A"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -273,14 +234,14 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Total Product"
+                                android:text="Total Dose"
                                 android:textColor="#64748B"
-                                android:textSize="10sp" />
+                                android:textSize="10.5sp" />
                         </LinearLayout>
 
                         <View
                             android:layout_width="1dp"
-                            android:layout_height="28dp"
+                            android:layout_height="26dp"
                             android:layout_gravity="center_vertical"
                             android:background="#E2E8F0" />
 
@@ -296,7 +257,7 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFeatureSettings="tnum"
-                                android:text="200 L"
+                                android:text="—"
                                 android:textColor="#0F172A"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
@@ -305,14 +266,14 @@
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Total Water"
+                                android:text="Water"
                                 android:textColor="#64748B"
-                                android:textSize="10sp" />
+                                android:textSize="10.5sp" />
                         </LinearLayout>
 
                         <View
                             android:layout_width="1dp"
-                            android:layout_height="28dp"
+                            android:layout_height="26dp"
                             android:layout_gravity="center_vertical"
                             android:background="#E2E8F0" />
 
@@ -324,124 +285,29 @@
                             android:orientation="vertical">
 
                             <TextView
-                                android:id="@+id/tvPestStatAreaPerTank"
+                                android:id="@+id/tvPestStatLastTank"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:fontFeatureSettings="tnum"
-                                android:text="0.08 ha"
-                                android:textColor="#0F172A"
+                                android:text="—"
+                                android:textColor="#B45309"
                                 android:textSize="13sp"
                                 android:textStyle="bold" />
 
                             <TextView
+                                android:id="@+id/tvPestStatLastLabel"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
                                 android:layout_marginTop="2dp"
-                                android:text="Area / Tank"
+                                android:text="Last Tank"
                                 android:textColor="#64748B"
-                                android:textSize="10sp" />
+                                android:textSize="10.5sp" />
                         </LinearLayout>
                     </LinearLayout>
-
-                    <!-- Full Tank vs Partial Last Tank Safety Split -->
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="14dp"
-                        android:letterSpacing="0.06"
-                        android:text="FULL TANK vs. PARTIAL LAST TANK SPLIT"
-                        android:textColor="#64748B"
-                        android:textSize="10sp"
-                        android:textStyle="bold" />
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:baselineAligned="false"
-                        android:orientation="horizontal">
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_glass_input"
-                            android:orientation="vertical"
-                            android:padding="11dp">
-
-                            <TextView
-                                android:id="@+id/tvPestFullTanksLabel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="12 Full Tanks (16 L)"
-                                android:textColor="#64748B"
-                                android:textSize="10.5sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvPestFullTankDose"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:fontFeatureSettings="tnum"
-                                android:text="32 mL each"
-                                android:textColor="#0F172A"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-
-                        <View
-                            android:layout_width="8dp"
-                            android:layout_height="1dp" />
-
-                        <LinearLayout
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:background="@drawable/bg_pill_amber_risk"
-                            android:orientation="vertical"
-                            android:padding="11dp">
-
-                            <TextView
-                                android:id="@+id/tvPestPartialTankLabel"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="Last Tank (8.0 L)"
-                                android:textColor="#B45309"
-                                android:textSize="10.5sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:id="@+id/tvPestPartialTankDose"
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:layout_marginTop="3dp"
-                                android:fontFeatureSettings="tnum"
-                                android:text="16 mL exact"
-                                android:textColor="#92400E"
-                                android:textSize="14sp"
-                                android:textStyle="bold" />
-                        </LinearLayout>
-                    </LinearLayout>
-
-                    <View
-                        android:layout_width="match_parent"
-                        android:layout_height="1dp"
-                        android:layout_marginVertical="12dp"
-                        android:background="#F1F5F9" />
-
-                    <TextView
-                        android:id="@+id/tvPestConcSummary"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:fontFeatureSettings="tnum"
-                        android:text="Mix concentration: 2.00 mL/L · 0.20% · 2,000 ppm · Buy 1 × 1 L bottle"
-                        android:textColor="#475569"
-                        android:textSize="11.5sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
 
-            <!-- Area & Formulation Card -->
+            <!-- Inputs Card -->
             <com.google.android.material.card.MaterialCardView
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
@@ -458,34 +324,19 @@
                     android:orientation="vertical"
                     android:padding="16dp">
 
-                    <LinearLayout
-                        android:layout_width="match_parent"
+                    <!-- Area -->
+                    <TextView
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="14dp"
-                            android:layout_height="14dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_fields"
-                            app:tint="#D97706" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:letterSpacing="0.06"
-                            android:text="TARGET AREA &amp; FORMULATION"
-                            android:textColor="#64748B"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                        android:text="Area"
+                        android:textColor="#475569"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="6dp"
                         android:gravity="center_vertical"
                         android:orientation="horizontal">
 
@@ -496,12 +347,12 @@
                             android:layout_weight="1"
                             android:background="@drawable/bg_glass_input"
                             android:fontFeatureSettings="tnum"
-                            android:hint="1.0"
+                            android:hint="0"
                             android:inputType="numberDecimal"
                             android:maxLines="1"
                             android:paddingHorizontal="14dp"
-                            android:text="1.0"
                             android:textColor="#0F172A"
+                            android:textColorHint="#94A3B8"
                             android:textSize="15sp"
                             android:textStyle="bold" />
 
@@ -549,19 +400,11 @@
                         </LinearLayout>
                     </LinearLayout>
 
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
-                        android:text="Formulation Type"
-                        android:textColor="#475569"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold" />
-
+                    <!-- Type + Mode -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="40dp"
-                        android:layout_marginTop="6dp"
+                        android:layout_marginTop="14dp"
                         android:background="@drawable/bg_glass_input"
                         android:orientation="horizontal"
                         android:padding="4dp">
@@ -574,8 +417,8 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:text="Liquid (EC / SC / SL)"
-                            android:textSize="11.5sp"
+                            android:text="Liquid"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
 
                         <TextView
@@ -586,38 +429,10 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:text="Dry Powder (WP / WG)"
-                            android:textSize="11.5sp"
+                            android:text="Powder"
+                            android:textSize="12sp"
                             android:textStyle="bold" />
                     </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Dosage Mode & Active Ingredient Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#FFFFFF"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeColor="#E2E8F0"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:letterSpacing="0.06"
-                        android:text="LABEL DOSAGE METHOD"
-                        android:textColor="#64748B"
-                        android:textSize="10.5sp"
-                        android:textStyle="bold" />
 
                     <LinearLayout
                         android:layout_width="match_parent"
@@ -647,7 +462,7 @@
                             android:clickable="true"
                             android:focusable="true"
                             android:gravity="center"
-                            android:text="Product / ha"
+                            android:text="Per ha"
                             android:textSize="11.5sp"
                             android:textStyle="bold" />
 
@@ -664,6 +479,7 @@
                             android:textStyle="bold" />
                     </LinearLayout>
 
+                    <!-- Dosage & Strength -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
@@ -681,23 +497,24 @@
                                 android:id="@+id/tvPestDoseLabel"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Label Ratio (mL / L water)"
+                                android:text="Dose (mL/L)"
                                 android:textColor="#475569"
-                                android:textSize="11sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <EditText
                                 android:id="@+id/etPestDose"
                                 android:layout_width="match_parent"
                                 android:layout_height="44dp"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="5dp"
                                 android:background="@drawable/bg_glass_input"
                                 android:fontFeatureSettings="tnum"
+                                android:hint="0"
                                 android:inputType="numberDecimal"
                                 android:maxLines="1"
                                 android:paddingHorizontal="12dp"
-                                android:text="2.0"
                                 android:textColor="#0F172A"
+                                android:textColorHint="#94A3B8"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -715,82 +532,34 @@
                                 android:id="@+id/tvPestAiConcLabel"
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Strength (g a.i./L)"
+                                android:text="Strength (g/L)"
                                 android:textColor="#475569"
-                                android:textSize="11sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <EditText
                                 android:id="@+id/etPestAiConc"
                                 android:layout_width="match_parent"
                                 android:layout_height="44dp"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="5dp"
                                 android:background="@drawable/bg_glass_input"
                                 android:fontFeatureSettings="tnum"
+                                android:hint="0"
                                 android:inputType="numberDecimal"
                                 android:maxLines="1"
                                 android:paddingHorizontal="12dp"
-                                android:text="480"
                                 android:textColor="#0F172A"
+                                android:textColorHint="#94A3B8"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- Tank Volume & SI Sprayer Calibration Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#FFFFFF"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeColor="#E2E8F0"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
+                    <!-- Water & Tank -->
                     <LinearLayout
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <TextView
-                            android:layout_width="0dp"
-                            android:layout_height="wrap_content"
-                            android:layout_weight="1"
-                            android:letterSpacing="0.06"
-                            android:text="SPRAYER VOLUME &amp; CALIBRATION"
-                            android:textColor="#64748B"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/btnToggleCalibration"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:background="@drawable/bg_pill_amber_risk"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:paddingHorizontal="9dp"
-                            android:paddingVertical="4dp"
-                            android:text="Calibrate Nozzle"
-                            android:textColor="#B45309"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="10dp"
+                        android:layout_marginTop="12dp"
                         android:baselineAligned="false"
                         android:orientation="horizontal">
 
@@ -803,23 +572,24 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Carrier Volume (L / ha)"
+                                android:text="Water (L/ha)"
                                 android:textColor="#475569"
-                                android:textSize="11sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <EditText
                                 android:id="@+id/etPestWaterHa"
                                 android:layout_width="match_parent"
                                 android:layout_height="44dp"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="5dp"
                                 android:background="@drawable/bg_glass_input"
                                 android:fontFeatureSettings="tnum"
+                                android:hint="200"
                                 android:inputType="numberDecimal"
                                 android:maxLines="1"
                                 android:paddingHorizontal="12dp"
-                                android:text="200"
                                 android:textColor="#0F172A"
+                                android:textColorHint="#94A3B8"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
@@ -837,51 +607,56 @@
                             <TextView
                                 android:layout_width="wrap_content"
                                 android:layout_height="wrap_content"
-                                android:text="Tank Capacity (L)"
+                                android:text="Tank (L)"
                                 android:textColor="#475569"
-                                android:textSize="11sp"
+                                android:textSize="11.5sp"
                                 android:textStyle="bold" />
 
                             <EditText
                                 android:id="@+id/etPestTankL"
                                 android:layout_width="match_parent"
                                 android:layout_height="44dp"
-                                android:layout_marginTop="4dp"
+                                android:layout_marginTop="5dp"
                                 android:background="@drawable/bg_glass_input"
                                 android:fontFeatureSettings="tnum"
+                                android:hint="16"
                                 android:inputType="numberDecimal"
                                 android:maxLines="1"
                                 android:paddingHorizontal="12dp"
-                                android:text="16"
                                 android:textColor="#0F172A"
+                                android:textColorHint="#94A3B8"
                                 android:textSize="14.5sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
 
-                    <!-- Collapsible SI Nozzle Calibration Panel -->
+                    <!-- Optional Nozzle Calibrator Toggle -->
+                    <TextView
+                        android:id="@+id/btnToggleCalibration"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="12dp"
+                        android:clickable="true"
+                        android:focusable="true"
+                        android:paddingVertical="4dp"
+                        android:text="Calibrate nozzle ›"
+                        android:textColor="#D97706"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
+
                     <LinearLayout
                         android:id="@+id/layoutCalibrationPanel"
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="12dp"
+                        android:layout_marginTop="6dp"
                         android:background="@drawable/bg_glass_input"
                         android:orientation="vertical"
                         android:padding="12dp"
                         android:visibility="gone">
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="SI Calibration: L/ha = (600 × Q) ÷ (v × w)"
-                            android:textColor="#B45309"
-                            android:textSize="11sp"
-                            android:textStyle="bold" />
-
                         <LinearLayout
                             android:layout_width="match_parent"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="8dp"
                             android:baselineAligned="false"
                             android:orientation="horizontal">
 
@@ -894,9 +669,9 @@
                                 <TextView
                                     android:layout_width="wrap_content"
                                     android:layout_height="wrap_content"
-                                    android:text="Flow (L/min)"
+                                    android:text="Flow (L/m)"
                                     android:textColor="#64748B"
-                                    android:textSize="10sp" />
+                                    android:textSize="10.5sp" />
 
                                 <EditText
                                     android:id="@+id/etCalFlow"
@@ -905,10 +680,11 @@
                                     android:layout_marginTop="3dp"
                                     android:background="#FFFFFF"
                                     android:fontFeatureSettings="tnum"
+                                    android:hint="1.2"
                                     android:inputType="numberDecimal"
                                     android:paddingHorizontal="10dp"
-                                    android:text="1.2"
                                     android:textColor="#0F172A"
+                                    android:textColorHint="#94A3B8"
                                     android:textSize="13.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -928,7 +704,7 @@
                                     android:layout_height="wrap_content"
                                     android:text="Speed (km/h)"
                                     android:textColor="#64748B"
-                                    android:textSize="10sp" />
+                                    android:textSize="10.5sp" />
 
                                 <EditText
                                     android:id="@+id/etCalSpeed"
@@ -937,10 +713,11 @@
                                     android:layout_marginTop="3dp"
                                     android:background="#FFFFFF"
                                     android:fontFeatureSettings="tnum"
+                                    android:hint="4.0"
                                     android:inputType="numberDecimal"
                                     android:paddingHorizontal="10dp"
-                                    android:text="4.0"
                                     android:textColor="#0F172A"
+                                    android:textColorHint="#94A3B8"
                                     android:textSize="13.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -960,7 +737,7 @@
                                     android:layout_height="wrap_content"
                                     android:text="Swath (m)"
                                     android:textColor="#64748B"
-                                    android:textSize="10sp" />
+                                    android:textSize="10.5sp" />
 
                                 <EditText
                                     android:id="@+id/etCalSwath"
@@ -969,10 +746,11 @@
                                     android:layout_marginTop="3dp"
                                     android:background="#FFFFFF"
                                     android:fontFeatureSettings="tnum"
+                                    android:hint="0.9"
                                     android:inputType="numberDecimal"
                                     android:paddingHorizontal="10dp"
-                                    android:text="0.9"
                                     android:textColor="#0F172A"
+                                    android:textColorHint="#94A3B8"
                                     android:textSize="13.5sp"
                                     android:textStyle="bold" />
                             </LinearLayout>
@@ -991,7 +769,7 @@
                                 android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:fontFeatureSettings="tnum"
-                                android:text="Calibrated: 200.0 L/ha"
+                                android:text="—"
                                 android:textColor="#0F172A"
                                 android:textSize="12.5sp"
                                 android:textStyle="bold" />
@@ -1004,74 +782,13 @@
                                 android:clickable="true"
                                 android:focusable="true"
                                 android:paddingHorizontal="12dp"
-                                android:paddingVertical="6dp"
-                                android:text="Apply L/ha"
+                                android:paddingVertical="5dp"
+                                android:text="Apply"
                                 android:textColor="#B45309"
                                 android:textSize="11.5sp"
                                 android:textStyle="bold" />
                         </LinearLayout>
                     </LinearLayout>
-                </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
-
-            <!-- Formula Proof & Safety Protocol Card -->
-            <com.google.android.material.card.MaterialCardView
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                app:cardBackgroundColor="#FFFFFF"
-                app:cardCornerRadius="20dp"
-                app:cardElevation="0dp"
-                app:strokeColor="#E2E8F0"
-                app:strokeWidth="1dp">
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:padding="16dp">
-
-                    <LinearLayout
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:gravity="center_vertical"
-                        android:orientation="horizontal">
-
-                        <ImageView
-                            android:layout_width="15dp"
-                            android:layout_height="15dp"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_tip_info" />
-
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginStart="6dp"
-                            android:letterSpacing="0.06"
-                            android:text="FORMULA PROOF &amp; FIELD SAFETY"
-                            android:textColor="#64748B"
-                            android:textSize="10.5sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvPestFormulaProof"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:fontFamily="monospace"
-                        android:lineSpacingExtra="3dp"
-                        android:textColor="#334155"
-                        android:textSize="11sp" />
-
-                    <TextView
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:lineSpacingExtra="2dp"
-                        android:text="Safety Protocol: Half-fill tank with clean water before adding chemical, agitate thoroughly, then top up. Always scale down the final partial tank to prevent phytotoxicity. Spray early morning or late afternoon when wind is below 10 km/h and observe label PHI."
-                        android:textColor="#475569"
-                        android:textSize="12sp" />
                 </LinearLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
