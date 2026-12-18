@@ -1,0 +1,43 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Central rice stalk -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M6,20C8.5,14.5 13,9.5 18.5,5.5"
+        android:strokeWidth="1.8"
+        android:strokeColor="#CA8A04"
+        android:strokeLineCap="round" />
+    <!-- Grain pair 1 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M9.5,14.5C7.2,13.8 6.3,11.8 7.5,10.2C9.1,10.8 10.1,12.5 9.5,14.5Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#CA8A04"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M11.2,13.6C13.5,14.2 14.8,16 13.8,17.7C12,17.1 10.8,15.5 11.2,13.6Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#CA8A04"
+        android:strokeLineJoin="round" />
+    <!-- Grain pair 2 -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M13.2,10.2C11.1,9.5 10.3,7.6 11.5,6.1C13,6.7 13.9,8.3 13.2,10.2Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#CA8A04"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M14.8,9.6C17,10.1 18.3,11.7 17.4,13.4C15.7,12.9 14.5,11.4 14.8,9.6Z"
+        android:strokeWidth="1.6"
+        android:strokeColor="#CA8A04"
+        android:strokeLineJoin="round" />
+    <!-- Tip grain -->
+    <path
+        android:fillColor="#CA8A04"
+        android:pathData="M18.6,5.4m-1.4,0a1.4,1.4 0,1 1,2.8 0a1.4,1.4 0,1 1,-2.8 0" />
+</vector>

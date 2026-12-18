@@ -170,12 +170,7 @@ public class MainActivity extends AppCompatActivity {
             notifications.setOnClickListener(v -> FieldAlertsSheet.show(MainActivity.this));
         }
 
-        setupFarmToolsDropdown();
-
-        View cardAiEngine = findViewById(R.id.card_ai_engine);
-        if (cardAiEngine != null) {
-            cardAiEngine.setOnClickListener(v -> startActivity(new Intent(MainActivity.this, ScannerActivity.class)));
-        }
+        setupFarmToolsAndCropsDropdowns();
 
         View seeAllScans = findViewById(R.id.tv_see_all_scans);
         if (seeAllScans != null) {
@@ -194,25 +189,65 @@ public class MainActivity extends AppCompatActivity {
         }
     }
 
-    private void setupFarmToolsDropdown() {
-        MaterialCardView cardFarmTools = findViewById(R.id.card_farm_tools);
-        View dropdownCard = findViewById(R.id.card_farm_tools_dropdown);
-        ImageView ivChevron = findViewById(R.id.iv_farm_tools_chevron);
-        TextView tvToggleLabel = findViewById(R.id.tv_farm_tools_toggle_label);
+    private void setupFarmToolsAndCropsDropdowns() {
         ViewGroup transitionRoot = findViewById(R.id.layout_leaf_status);
+        FastOutSlowInInterpolator ease = new FastOutSlowInInterpolator();
+        float slideOffsetPx = UiUtils.dpToPx(this, 8);
+
+        // ── Farm Tools Card & Horizontal 3-Card Dropdown ──
+        MaterialCardView cardFarmTools = findViewById(R.id.card_farm_tools);
+        View farmToolsDropdown = findViewById(R.id.card_farm_tools_dropdown);
+        ImageView ivToolsChevron = findViewById(R.id.iv_farm_tools_chevron);
+        TextView tvToolsToggleLabel = findViewById(R.id.tv_farm_tools_toggle_label);
 
         View rowFertilizer = findViewById(R.id.row_tool_fertilizer);
         View rowPesticide = findViewById(R.id.row_tool_pesticide);
         View rowFarming = findViewById(R.id.row_tool_farming);
+        View[] toolCards = new View[]{rowFertilizer, rowPesticide, rowFarming};
 
-        if (cardFarmTools != null && dropdownCard != null) {
-            FastOutSlowInInterpolator ease = new FastOutSlowInInterpolator();
-            View[] toolCards = new View[]{rowFertilizer, rowPesticide, rowFarming};
-            float slideOffsetPx = UiUtils.dpToPx(this, 8);
+        // ── Select Crop Card & Full-Width 2x3 Card Dropdown ──
+        MaterialCardView cardSelectCrop = findViewById(R.id.card_ai_engine);
+        View cropsDropdown = findViewById(R.id.layout_crops_dropdown);
+        ImageView ivCropsChevron = findViewById(R.id.iv_crops_chevron);
+        TextView tvCropsToggleLabel = findViewById(R.id.tv_crops_toggle_label);
+        TextView tvCropSubtitle = findViewById(R.id.tv_ai_model_subtitle);
 
+        View chipRice = findViewById(R.id.crop_chip_rice);
+        View chipMaize = findViewById(R.id.crop_chip_maize);
+        View chipTomato = findViewById(R.id.crop_chip_tomato);
+        View chipPepper = findViewById(R.id.crop_chip_pepper);
+        View chipOnion = findViewById(R.id.crop_chip_onion);
+        View chipCassava = findViewById(R.id.crop_chip_cassava);
+        View[] cropCards = new View[]{chipRice, chipMaize, chipTomato, chipPepper, chipOnion, chipCassava};
+
+        Runnable collapseFarmTools = () -> {
+            if (farmToolsDropdown != null) farmToolsDropdown.setVisibility(View.GONE);
+            if (cardFarmTools != null) {
+                cardFarmTools.setStrokeColor(Color.parseColor("#E2E8F0"));
+                cardFarmTools.setStrokeWidth(UiUtils.dpToPx(this, 1));
+            }
+            if (tvToolsToggleLabel != null) tvToolsToggleLabel.setText("Open Tools");
+            if (ivToolsChevron != null) {
+                ivToolsChevron.animate().rotation(0f).setDuration(200L).setInterpolator(ease).start();
+            }
+        };
+
+        Runnable collapseCrops = () -> {
+            if (cropsDropdown != null) cropsDropdown.setVisibility(View.GONE);
+            if (cardSelectCrop != null) {
+                cardSelectCrop.setStrokeColor(Color.parseColor("#E2E8F0"));
+                cardSelectCrop.setStrokeWidth(UiUtils.dpToPx(this, 1));
+            }
+            if (tvCropsToggleLabel != null) tvCropsToggleLabel.setText("Browse");
+            if (ivCropsChevron != null) {
+                ivCropsChevron.animate().rotation(0f).setDuration(200L).setInterpolator(ease).start();
+            }
+        };
+
+        if (cardFarmTools != null && farmToolsDropdown != null) {
             cardFarmTools.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                boolean expanding = dropdownCard.getVisibility() != View.VISIBLE;
+                boolean expanding = farmToolsDropdown.getVisibility() != View.VISIBLE;
 
                 if (transitionRoot != null) {
                     AutoTransition transition = new AutoTransition();
@@ -221,32 +256,60 @@ public class MainActivity extends AppCompatActivity {
                     TransitionManager.beginDelayedTransition(transitionRoot, transition);
                 }
 
-                dropdownCard.setVisibility(expanding ? View.VISIBLE : View.GONE);
+                if (expanding) {
+                    collapseCrops.run();
+                }
+
+                farmToolsDropdown.setVisibility(expanding ? View.VISIBLE : View.GONE);
                 cardFarmTools.setStrokeColor(Color.parseColor(expanding ? "#10B981" : "#E2E8F0"));
                 cardFarmTools.setStrokeWidth(UiUtils.dpToPx(this, expanding ? 2 : 1));
 
                 if (expanding) {
-                    for (int i = 0; i < toolCards.length; i++) {
-                        View card = toolCards[i];
-                        if (card == null) continue;
-                        card.animate().cancel();
-                        card.setAlpha(0f);
-                        card.setTranslationY(slideOffsetPx);
-                        card.animate()
-                                .alpha(1f)
-                                .translationY(0f)
-                                .setStartDelay(i * 45L)
-                                .setDuration(220L)
-                                .setInterpolator(ease)
-                                .start();
-                    }
+                    animateCardsStaggered(toolCards, slideOffsetPx, 45L, ease);
                 }
 
-                if (tvToggleLabel != null) {
-                    tvToggleLabel.setText(expanding ? "Hide Tools" : "Open Tools");
+                if (tvToolsToggleLabel != null) {
+                    tvToolsToggleLabel.setText(expanding ? "Hide Tools" : "Open Tools");
                 }
-                if (ivChevron != null) {
-                    ivChevron.animate()
+                if (ivToolsChevron != null) {
+                    ivToolsChevron.animate()
+                            .rotation(expanding ? 180f : 0f)
+                            .setDuration(220L)
+                            .setInterpolator(ease)
+                            .start();
+                }
+            });
+        }
+
+        if (cardSelectCrop != null && cropsDropdown != null) {
+            cardSelectCrop.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                boolean expanding = cropsDropdown.getVisibility() != View.VISIBLE;
+
+                if (transitionRoot != null) {
+                    AutoTransition transition = new AutoTransition();
+                    transition.setDuration(240L);
+                    transition.setInterpolator(ease);
+                    TransitionManager.beginDelayedTransition(transitionRoot, transition);
+                }
+
+                if (expanding) {
+                    collapseFarmTools.run();
+                }
+
+                cropsDropdown.setVisibility(expanding ? View.VISIBLE : View.GONE);
+                cardSelectCrop.setStrokeColor(Color.parseColor(expanding ? "#10B981" : "#E2E8F0"));
+                cardSelectCrop.setStrokeWidth(UiUtils.dpToPx(this, expanding ? 2 : 1));
+
+                if (expanding) {
+                    animateCardsStaggered(cropCards, slideOffsetPx, 32L, ease);
+                }
+
+                if (tvCropsToggleLabel != null) {
+                    tvCropsToggleLabel.setText(expanding ? "Hide Crops" : "Browse");
+                }
+                if (ivCropsChevron != null) {
+                    ivCropsChevron.animate()
                             .rotation(expanding ? 180f : 0f)
                             .setDuration(220L)
                             .setInterpolator(ease)
@@ -274,6 +337,46 @@ public class MainActivity extends AppCompatActivity {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.FARMING);
             });
+        }
+
+        bindCropCardAction(chipRice, "Rice", tvCropSubtitle);
+        bindCropCardAction(chipMaize, "Maize", tvCropSubtitle);
+        bindCropCardAction(chipTomato, "Tomato", tvCropSubtitle);
+        bindCropCardAction(chipPepper, "Pepper", tvCropSubtitle);
+        bindCropCardAction(chipOnion, "Onion", tvCropSubtitle);
+        bindCropCardAction(chipCassava, "Cassava", tvCropSubtitle);
+    }
+
+    private void bindCropCardAction(View cropCard, String cropName, TextView tvCropSubtitle) {
+        if (cropCard == null) return;
+        cropCard.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            if (tvCropSubtitle != null) {
+                tvCropSubtitle.setText("Selected: " + cropName);
+            }
+            ScannerActivity.launchForSector(MainActivity.this, null, null, null, cropName);
+        });
+    }
+
+    private static void animateCardsStaggered(
+            View[] cards,
+            float slideOffsetPx,
+            long staggerMs,
+            FastOutSlowInInterpolator ease
+    ) {
+        for (int i = 0; i < cards.length; i++) {
+            View card = cards[i];
+            if (card == null) continue;
+            card.animate().cancel();
+            card.setAlpha(0f);
+            card.setTranslationY(slideOffsetPx);
+            card.animate()
+                    .alpha(1f)
+                    .translationY(0f)
+                    .setStartDelay(i * staggerMs)
+                    .setDuration(220L)
+                    .setInterpolator(ease)
+                    .start();
         }
     }
 

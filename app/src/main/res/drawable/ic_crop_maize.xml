@@ -1,0 +1,35 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Corn cob -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,3.5C14.3,3.5 16,6.4 16,10.8C16,14.8 14.2,18.2 12,19C9.8,18.2 8,14.8 8,10.8C8,6.4 9.7,3.5 12,3.5Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#D97706"
+        android:strokeLineJoin="round" />
+    <!-- Kernel lines -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,4V17.5M8.6,8.5H15.4M8.4,12H15.6"
+        android:strokeWidth="1.4"
+        android:strokeColor="#D97706"
+        android:strokeLineCap="round" />
+    <!-- Left & right wrapping husk leaves -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M8.5,13.5C5.8,13.8 4.5,15.8 5.2,18.4C7.2,19.4 9.6,19.5 12,19.5"
+        android:strokeWidth="1.7"
+        android:strokeColor="#059669"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M15.5,13.5C18.2,13.8 19.5,15.8 18.8,18.4C16.8,19.4 14.4,19.5 12,19.5V21"
+        android:strokeWidth="1.7"
+        android:strokeColor="#059669"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

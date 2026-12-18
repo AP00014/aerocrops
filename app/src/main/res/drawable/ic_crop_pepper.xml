@@ -1,0 +1,27 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Curved stem -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,7.5C12,5.4 13.2,4 15,3.8"
+        android:strokeWidth="1.8"
+        android:strokeColor="#047857"
+        android:strokeLineCap="round" />
+    <!-- Bell pepper silhouette -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,7.5C9.5,6.6 6.2,7.8 6.2,11.6C6.2,15.6 7.8,19.8 10.2,20.2C11.1,20.3 11.6,19.8 12,19.3C12.4,19.8 12.9,20.3 13.8,20.2C16.2,19.8 17.8,15.6 17.8,11.6C17.8,7.8 14.5,6.6 12,7.5Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#059669"
+        android:strokeLineJoin="round" />
+    <!-- Subtle inner lobe line -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M10.4,10.5C9.9,12.5 10.1,15.2 10.8,17.2"
+        android:strokeWidth="1.5"
+        android:strokeColor="#059669"
+        android:strokeLineCap="round" />
+</vector>

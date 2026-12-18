@@ -1,0 +1,28 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <!-- Tomato body -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,8C7.8,8 4.8,10.8 4.8,14.5C4.8,18.2 7.8,20.5 12,20.5C16.2,20.5 19.2,18.2 19.2,14.5C19.2,10.8 16.2,8 12,8Z"
+        android:strokeWidth="1.8"
+        android:strokeColor="#DC2626"
+        android:strokeLineJoin="round" />
+    <!-- Subtle highlight arc -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M8.2,12.2C7.6,13.1 7.4,14.3 7.7,15.4"
+        android:strokeWidth="1.6"
+        android:strokeColor="#DC2626"
+        android:strokeLineCap="round" />
+    <!-- Stem and leafy calyx -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M12,8V4.2M12,8C10.5,6.4 8.5,6 7.2,6.8M12,8C13.5,6.4 15.5,6 16.8,6.8M12,8L12,9.8"
+        android:strokeWidth="1.7"
+        android:strokeColor="#059669"
+        android:strokeLineCap="round"
+        android:strokeLineJoin="round" />
+</vector>

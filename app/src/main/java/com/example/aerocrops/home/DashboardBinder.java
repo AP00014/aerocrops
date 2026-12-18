@@ -164,27 +164,6 @@ public final class DashboardBinder {
             if (tvLeafEngineStatus != null && !TextUtils.isEmpty(info.engineStatus)) {
                 tvLeafEngineStatus.setText(info.engineStatus);
             }
-            if (tvAiReadyBadge != null) {
-                boolean geminiLive = Boolean.TRUE.equals(info.geminiConfigured);
-                tvAiReadyBadge.setText(geminiLive ? "Gemini" : "Spectral");
-            }
-            if (tvLeafPathogensCount != null) {
-                if (Boolean.TRUE.equals(info.geminiConfigured)) {
-                    tvLeafPathogensCount.setText("Gemini Vision");
-                } else {
-                    tvLeafPathogensCount.setText("Spectral CV");
-                }
-            }
-            if (tvAiModelSubtitle != null) {
-                int count = info.totalLeafScans;
-                if (count > 0) {
-                    tvAiModelSubtitle.setText(count + (count == 1 ? " Leaf Scan" : " Leaf Scans"));
-                } else if (!TextUtils.isEmpty(info.aiModel)) {
-                    tvAiModelSubtitle.setText(info.aiModel);
-                } else {
-                    tvAiModelSubtitle.setText("Ready for first scan");
-                }
-            }
         }
     }
 
