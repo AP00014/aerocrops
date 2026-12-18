@@ -140,6 +140,14 @@
                 android:gravity="center_vertical"
                 android:orientation="horizontal">
 
+                <ImageView
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:layout_marginEnd="6dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_fields"
+                    app:tint="#64748B" />
+
                 <TextView
                     android:layout_width="0dp"
                     android:layout_height="wrap_content"
@@ -395,19 +403,35 @@
                         android:textStyle="bold"
                         tools:text="TOTAL FERTILIZER REQUIRED" />
 
-                    <TextView
-                        android:id="@+id/btnCalcCopyResult"
+                    <LinearLayout
+                        android:id="@+id/btnCalcCopyContainer"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:background="@drawable/bg_chat_action_pill"
                         android:clickable="true"
                         android:focusable="true"
-                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
                         android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:text="Copy"
-                        android:textColor="#475569"
-                        android:textSize="11sp" />
+                        android:paddingVertical="5dp">
+
+                        <ImageView
+                            android:layout_width="12dp"
+                            android:layout_height="12dp"
+                            android:layout_marginEnd="5dp"
+                            android:importantForAccessibility="no"
+                            android:src="@drawable/ic_chat_copy"
+                            app:tint="#475569" />
+
+                        <TextView
+                            android:id="@+id/btnCalcCopyResult"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:text="Copy"
+                            android:textColor="#475569"
+                            android:textSize="11sp" />
+                    </LinearLayout>
                 </LinearLayout>
 
                 <TextView
@@ -518,15 +542,31 @@
                     </LinearLayout>
                 </LinearLayout>
 
-                <TextView
-                    android:id="@+id/tvCalcTip"
+                <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="12dp"
-                    android:lineSpacingMultiplier="1.35"
-                    android:textColor="#475569"
-                    android:textSize="12sp"
-                    tools:text="Apply in two split doses (basal + top-dressing) onto moist soil to reduce leaching." />
+                    android:gravity="top"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:layout_width="15dp"
+                        android:layout_height="15dp"
+                        android:layout_marginTop="2dp"
+                        android:layout_marginEnd="7dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_tip_info" />
+
+                    <TextView
+                        android:id="@+id/tvCalcTip"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:lineSpacingMultiplier="1.35"
+                        android:textColor="#475569"
+                        android:textSize="12sp"
+                        tools:text="Apply in two split doses (basal + top-dressing) onto moist soil to reduce leaching." />
+                </LinearLayout>
             </LinearLayout>
 
         </LinearLayout>

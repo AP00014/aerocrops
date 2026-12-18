@@ -115,6 +115,7 @@ public final class FarmToolsBottomSheet {
         TextView tvSub3Val = sheet.findViewById(R.id.tvSubMetric3Value);
         TextView tvSub3Lbl = sheet.findViewById(R.id.tvSubMetric3Label);
         TextView tvTip = sheet.findViewById(R.id.tvCalcTip);
+        View btnCopyContainer = sheet.findViewById(R.id.btnCalcCopyContainer);
         TextView btnCopy = sheet.findViewById(R.id.btnCalcCopyResult);
 
         if (btnClose != null) btnClose.setOnClickListener(v -> dialog.dismiss());
@@ -352,8 +353,9 @@ public final class FarmToolsBottomSheet {
         et3.addTextChangedListener(watcher);
         et4.addTextChangedListener(watcher);
 
-        if (btnCopy != null) {
-            btnCopy.setOnClickListener(v -> {
+        View copyTarget = btnCopyContainer != null ? btnCopyContainer : btnCopy;
+        if (copyTarget != null && btnCopy != null) {
+            copyTarget.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null && !TextUtils.isEmpty(latestCopySummary[0])) {
