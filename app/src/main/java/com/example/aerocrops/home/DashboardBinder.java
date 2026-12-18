@@ -66,10 +66,12 @@ public final class DashboardBinder {
     }
 
     private static final long GREETING_HOLD_MS = 3000L;
+    private static final long FULL_NAME_HOLD_MS = 3000L;
     private static final FastOutSlowInInterpolator HEADLINE_EASE = new FastOutSlowInInterpolator();
 
-    private boolean greetingStarted = false;
-    private boolean greetingSettled = false;
+    private enum HeadlinePhase { IDLE, GREETING, FULL_NAME, DISMISSED }
+
+    private HeadlinePhase headlinePhase = HeadlinePhase.IDLE;
     @Nullable
     private String activeRealName = null;
     @Nullable
@@ -113,26 +115,26 @@ public final class DashboardBinder {
 
     private void startGreeting(@Nullable String realName) {
         if (tvPilotName == null) return;
-        if (greetingStarted) {
+        if (headlinePhase != HeadlinePhase.IDLE) {
             if (realName != null) applyUpdatedName(realName);
             return;
         }
-        greetingStarted = true;
+        headlinePhase = HeadlinePhase.GREETING;
         activeRealName = realName;
 
-        String greeting = buildGreetingLine(realName);
-        tvPilotName.setText(greeting);
+        tvPilotName.setVisibility(android.view.View.VISIBLE);
+        tvPilotName.setText(buildGreetingLine(realName));
         tvPilotName.setAlpha(1f);
         tvPilotName.setTranslationY(0f);
 
         if (realName != null) {
-            scheduleSettleToPermanentName(realName, GREETING_HOLD_MS);
+            scheduleShowFullName(realName, GREETING_HOLD_MS);
         }
     }
 
     private void applyUpdatedName(@NonNull String realName) {
         if (tvPilotName == null) return;
-        if (!greetingStarted) {
+        if (headlinePhase == HeadlinePhase.IDLE) {
             startGreeting(realName);
             return;
         }
@@ -143,31 +145,51 @@ public final class DashboardBinder {
         boolean hadNoRealName = (activeRealName == null);
         activeRealName = realName;
 
-        if (!greetingSettled) {
-            // Still inside the opening greeting window: upgrade greeting cleanly and schedule settle.
+        if (headlinePhase == HeadlinePhase.GREETING) {
             if (hadNoRealName) {
                 animateHeadlineSwap(buildGreetingLine(realName), () ->
-                        scheduleSettleToPermanentName(realName, GREETING_HOLD_MS));
+                        scheduleShowFullName(realName, GREETING_HOLD_MS));
             } else {
-                scheduleSettleToPermanentName(realName, GREETING_HOLD_MS);
+                scheduleShowFullName(realName, GREETING_HOLD_MS);
             }
-        } else {
-            // Already settled on permanent name (e.g. edited name in Profile): swap smoothly.
-            animateHeadlineSwap(realName, null);
+        } else if (headlinePhase == HeadlinePhase.FULL_NAME) {
+            animateHeadlineSwap(realName, () -> scheduleFadeOut(FULL_NAME_HOLD_MS));
         }
     }
 
-    private void scheduleSettleToPermanentName(@NonNull String permanentName, long delayMs) {
+    private void scheduleShowFullName(@NonNull String fullName, long delayMs) {
         if (tvPilotName == null) return;
         cancelPendingHeadlineAnimation();
         pendingSwapRunnable = () -> {
             pendingSwapRunnable = null;
             if (tvPilotName == null || !tvPilotName.isAttachedToWindow()) return;
-            greetingSettled = true;
-            String target = !TextUtils.isEmpty(activeRealName) ? activeRealName : permanentName;
-            if (!target.contentEquals(tvPilotName.getText())) {
-                animateHeadlineSwap(target, null);
-            }
+            headlinePhase = HeadlinePhase.FULL_NAME;
+            String target = !TextUtils.isEmpty(activeRealName) ? activeRealName : fullName;
+            animateHeadlineSwap(target, () -> scheduleFadeOut(FULL_NAME_HOLD_MS));
+        };
+        tvPilotName.postDelayed(pendingSwapRunnable, delayMs);
+    }
+
+    private void scheduleFadeOut(long delayMs) {
+        if (tvPilotName == null) return;
+        cancelPendingHeadlineAnimation();
+        pendingSwapRunnable = () -> {
+            pendingSwapRunnable = null;
+            if (tvPilotName == null || !tvPilotName.isAttachedToWindow()) return;
+            headlinePhase = HeadlinePhase.DISMISSED;
+            float slidePx = UiUtils.dpToPx(tvPilotName.getContext(), 6);
+            tvPilotName.animate().cancel();
+            tvPilotName.animate()
+                    .alpha(0f)
+                    .translationY(-slidePx)
+                    .setDuration(320L)
+                    .setInterpolator(HEADLINE_EASE)
+                    .withEndAction(() -> {
+                        if (tvPilotName != null && tvPilotName.isAttachedToWindow()) {
+                            tvPilotName.setVisibility(android.view.View.GONE);
+                        }
+                    })
+                    .start();
         };
         tvPilotName.postDelayed(pendingSwapRunnable, delayMs);
     }
