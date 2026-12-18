@@ -10,6 +10,11 @@ import androidx.annotation.Nullable;
 import com.example.aerocrops.BuildConfig;
 import com.google.gson.Gson;
 
+import java.net.SocketTimeoutException;
+import java.net.UnknownHostException;
+import java.util.Collections;
+import java.util.List;
+import java.util.Locale;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -39,6 +44,9 @@ public final class WeatherRepository {
     private static final String KEY_CACHED_QUERY = "cached_query";
     private static final String KEY_SELECTED_CROP = "selected_crop";
     private static final String KEY_LOCATION_QUERY = "location_query";
+    private static final String KEY_MANUAL_LOCATION_ENABLED = "manual_location_enabled";
+    private static final String KEY_MANUAL_LOCATION_QUERY = "manual_location_query";
+    private static final String KEY_MANUAL_LOCATION_LABEL = "manual_location_label";
     private static final String KEY_LAST_LAT = "last_resolved_lat";
     private static final String KEY_LAST_LNG = "last_resolved_lng";
 
@@ -46,6 +54,11 @@ public final class WeatherRepository {
 
     public interface WeatherCallback {
         void onSuccess(@NonNull WeatherApiModels.AgricultureResponse data);
+        void onError(@NonNull String message);
+    }
+
+    public interface LocationSearchCallback {
+        void onResults(@NonNull List<WeatherApiModels.LocationSearchResult> results);
         void onError(@NonNull String message);
     }
 
@@ -101,11 +114,55 @@ public final class WeatherRepository {
     }
 
     public void setSelectedCrop(@NonNull String crop) {
-        prefs.edit().putString(KEY_SELECTED_CROP, crop.toLowerCase(java.util.Locale.US).trim()).apply();
+        prefs.edit().putString(KEY_SELECTED_CROP, crop.toLowerCase(Locale.US).trim()).apply();
+    }
+
+    public boolean isUsingManualLocation() {
+        return prefs.getBoolean(KEY_MANUAL_LOCATION_ENABLED, false)
+                && !TextUtils.isEmpty(prefs.getString(KEY_MANUAL_LOCATION_QUERY, null));
+    }
+
+    @Nullable
+    public String getManualLocationLabel() {
+        if (!isUsingManualLocation()) return null;
+        return prefs.getString(KEY_MANUAL_LOCATION_LABEL, null);
+    }
+
+    /**
+     * Switches weather lookup to a user-selected city/region from search results.
+     */
+    public void setManualLocation(double latitude, double longitude, @Nullable String displayLabel) {
+        String query = String.format(Locale.US, "%.4f,%.4f", latitude, longitude);
+        memoryCacheTimestampMs = 0L;
+        prefs.edit()
+                .putBoolean(KEY_MANUAL_LOCATION_ENABLED, true)
+                .putString(KEY_MANUAL_LOCATION_QUERY, query)
+                .putString(KEY_MANUAL_LOCATION_LABEL, displayLabel != null ? displayLabel.trim() : "")
+                .putLong(KEY_CACHED_AT_MS, 0L)
+                .apply();
+    }
+
+    /**
+     * Returns weather lookup to live device GPS (or auto:ip fallback when GPS is unavailable).
+     */
+    public void useLiveGpsLocation() {
+        memoryCacheTimestampMs = 0L;
+        prefs.edit()
+                .putBoolean(KEY_MANUAL_LOCATION_ENABLED, false)
+                .remove(KEY_MANUAL_LOCATION_QUERY)
+                .remove(KEY_MANUAL_LOCATION_LABEL)
+                .putLong(KEY_CACHED_AT_MS, 0L)
+                .apply();
     }
 
     @NonNull
     public String getLocationQuery() {
+        if (isUsingManualLocation()) {
+            String manualQ = prefs.getString(KEY_MANUAL_LOCATION_QUERY, null);
+            if (!TextUtils.isEmpty(manualQ)) {
+                return manualQ;
+            }
+        }
         String q = prefs.getString(KEY_LOCATION_QUERY, DEFAULT_QUERY);
         if (TextUtils.isEmpty(q) || LEGACY_DEMO_QUERY.equals(q.trim())) {
             return DEFAULT_QUERY;
@@ -114,25 +171,27 @@ public final class WeatherRepository {
     }
 
     /**
-     * Updates WeatherAPI query to real device GPS coordinates and invalidates cache
+     * Updates WeatherAPI GPS query to real device coordinates and invalidates cache
      * whenever the user moves more than ~1 km or transitions off auto:ip/demo coords.
+     * If the user explicitly pinned a manual city in WeatherActivity, device GPS coords
+     * are still stored for photo scans without overriding the chosen weather city.
      *
-     * @return true if coordinates changed meaningfully and a fresh fetch is recommended.
+     * @return true if the active weather query changed meaningfully and a fresh fetch is recommended.
      */
     public boolean updateDeviceCoordinates(double latitude, double longitude) {
         if (Double.isNaN(latitude) || Double.isNaN(longitude)
                 || (Math.abs(latitude) < 0.0001 && Math.abs(longitude) < 0.0001)) {
             return false;
         }
-        String newQuery = String.format(java.util.Locale.US, "%.4f,%.4f", latitude, longitude);
-        String oldQuery = getLocationQuery();
+        String newQuery = String.format(Locale.US, "%.4f,%.4f", latitude, longitude);
+        String oldGpsQuery = prefs.getString(KEY_LOCATION_QUERY, DEFAULT_QUERY);
 
-        boolean movedMeaningfully = !newQuery.equals(oldQuery);
+        boolean movedMeaningfully = !newQuery.equals(oldGpsQuery);
         if (movedMeaningfully && prefs.contains(KEY_LAST_LAT) && prefs.contains(KEY_LAST_LNG)) {
             double prevLat = Double.longBitsToDouble(prefs.getLong(KEY_LAST_LAT, 0L));
             double prevLng = Double.longBitsToDouble(prefs.getLong(KEY_LAST_LNG, 0L));
             if (Math.abs(prevLat - latitude) < 0.01 && Math.abs(prevLng - longitude) < 0.01
-                    && !DEFAULT_QUERY.equals(oldQuery)) {
+                    && !DEFAULT_QUERY.equals(oldGpsQuery)) {
                 movedMeaningfully = false;
             }
         }
@@ -141,12 +200,13 @@ public final class WeatherRepository {
                 .putString(KEY_LOCATION_QUERY, newQuery)
                 .putLong(KEY_LAST_LAT, Double.doubleToRawLongBits(latitude))
                 .putLong(KEY_LAST_LNG, Double.doubleToRawLongBits(longitude));
-        if (movedMeaningfully) {
+
+        if (!isUsingManualLocation() && movedMeaningfully) {
             memoryCacheTimestampMs = 0L;
             ed.putLong(KEY_CACHED_AT_MS, 0L);
         }
         ed.apply();
-        return movedMeaningfully;
+        return !isUsingManualLocation() && movedMeaningfully;
     }
 
     @Nullable
@@ -189,26 +249,38 @@ public final class WeatherRepository {
             boolean forceRefresh,
             @NonNull WeatherCallback callback
     ) {
-        String normalizedCrop = crop.toLowerCase(java.util.Locale.US).trim();
+        String normalizedCrop = crop.toLowerCase(Locale.US).trim();
         if (normalizedCrop.isEmpty()) {
             normalizedCrop = DEFAULT_CROP;
         }
         setSelectedCrop(normalizedCrop);
 
+        String activeQuery = getLocationQuery();
+        String cachedQuery = prefs.getString(KEY_CACHED_QUERY, "");
         if (!forceRefresh
                 && isCacheFresh()
                 && memoryCache != null
+                && activeQuery.equals(cachedQuery)
                 && memoryCache.crop != null
                 && normalizedCrop.equalsIgnoreCase(memoryCache.crop.name)) {
             callback.onSuccess(memoryCache);
             return;
         }
 
+        enqueueAgricultureRequest(activeQuery, normalizedCrop, true, callback);
+    }
+
+    private void enqueueAgricultureRequest(
+            @NonNull String query,
+            @NonNull String crop,
+            boolean allowCropFallback,
+            @NonNull WeatherCallback callback
+    ) {
         apiService.getAgricultureForecast(
                 WEATHER_API_KEY,
-                getLocationQuery(),
+                query,
                 DEFAULT_DAYS,
-                normalizedCrop
+                crop
         ).enqueue(new Callback<WeatherApiModels.AgricultureResponse>() {
             @Override
             public void onResponse(
@@ -217,11 +289,15 @@ public final class WeatherRepository {
             ) {
                 if (response.isSuccessful() && response.body() != null) {
                     WeatherApiModels.AgricultureResponse body = response.body();
-                    cacheResponse(body);
+                    cacheResponse(body, query);
                     callback.onSuccess(body);
-                } else {
-                    callback.onError("Weather service returned HTTP " + response.code());
+                    return;
                 }
+                if (response.code() == 400 && allowCropFallback && !DEFAULT_CROP.equals(crop)) {
+                    enqueueAgricultureRequest(query, DEFAULT_CROP, false, callback);
+                    return;
+                }
+                callback.onError(formatHttpError(response.code()));
             }
 
             @Override
@@ -229,22 +305,85 @@ public final class WeatherRepository {
                     @NonNull Call<WeatherApiModels.AgricultureResponse> call,
                     @NonNull Throwable t
             ) {
-                String msg = t.getMessage() != null ? t.getMessage() : "Unable to reach weather service";
-                callback.onError(msg);
+                if (call.isCanceled()) return;
+                callback.onError(formatNetworkError(t));
             }
         });
     }
 
-    private void cacheResponse(@NonNull WeatherApiModels.AgricultureResponse data) {
+    /**
+     * Searches worldwide locations via WeatherAPI /v1/search.json for the location picker.
+     */
+    @NonNull
+    public Call<List<WeatherApiModels.LocationSearchResult>> searchLocations(
+            @NonNull String query,
+            @NonNull LocationSearchCallback callback
+    ) {
+        Call<List<WeatherApiModels.LocationSearchResult>> call =
+                apiService.searchLocations(WEATHER_API_KEY, query.trim());
+        call.enqueue(new Callback<List<WeatherApiModels.LocationSearchResult>>() {
+            @Override
+            public void onResponse(
+                    @NonNull Call<List<WeatherApiModels.LocationSearchResult>> call,
+                    @NonNull Response<List<WeatherApiModels.LocationSearchResult>> response
+            ) {
+                if (call.isCanceled()) return;
+                if (response.isSuccessful() && response.body() != null) {
+                    callback.onResults(response.body());
+                } else if (response.isSuccessful()) {
+                    callback.onResults(Collections.emptyList());
+                } else {
+                    callback.onError(formatHttpError(response.code()));
+                }
+            }
+
+            @Override
+            public void onFailure(
+                    @NonNull Call<List<WeatherApiModels.LocationSearchResult>> call,
+                    @NonNull Throwable t
+            ) {
+                if (call.isCanceled()) return;
+                callback.onError(formatNetworkError(t));
+            }
+        });
+        return call;
+    }
+
+    @NonNull
+    private static String formatHttpError(int statusCode) {
+        if (statusCode == 401 || statusCode == 403) {
+            return "Weather service authorization failed.";
+        }
+        if (statusCode == 429) {
+            return "Too many weather requests. Try again shortly.";
+        }
+        if (statusCode >= 500) {
+            return "Weather service is temporarily unavailable.";
+        }
+        return "Could not load weather for this location.";
+    }
+
+    @NonNull
+    private static String formatNetworkError(@NonNull Throwable t) {
+        if (t instanceof UnknownHostException) {
+            return "No internet connection.";
+        }
+        if (t instanceof SocketTimeoutException) {
+            return "Weather request timed out.";
+        }
+        return "Unable to reach weather service.";
+    }
+
+    private void cacheResponse(@NonNull WeatherApiModels.AgricultureResponse data, @NonNull String query) {
         memoryCache = data;
         memoryCacheTimestampMs = System.currentTimeMillis();
         try {
             String json = gson.toJson(data);
             SharedPreferences.Editor ed = prefs.edit()
                     .putString(KEY_CACHED_JSON, json)
-                    .putString(KEY_CACHED_QUERY, getLocationQuery())
+                    .putString(KEY_CACHED_QUERY, query)
                     .putLong(KEY_CACHED_AT_MS, memoryCacheTimestampMs);
-            if (data.location != null && !prefs.contains(KEY_LAST_LAT)) {
+            if (data.location != null && !isUsingManualLocation() && !prefs.contains(KEY_LAST_LAT)) {
                 ed.putLong(KEY_LAST_LAT, Double.doubleToRawLongBits(data.location.lat));
                 ed.putLong(KEY_LAST_LNG, Double.doubleToRawLongBits(data.location.lon));
             }

@@ -176,7 +176,7 @@ public class ProfileActivity extends AppCompatActivity {
                     if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(chosen);
                     Toast.makeText(this, "Previewing " + chosen + " voice...", Toast.LENGTH_SHORT).show();
                     if (previewPlayer != null) {
-                        previewPlayer.speak("Hello! I am your AeroCrop agronomist assistant. Your foliage looks vibrant and healthy.");
+                        previewPlayer.speak("Hello! I am your Cropvix agronomist assistant. Your foliage looks vibrant and healthy.");
                     }
                 })
                 .setNegativeButton("Cancel", null)
@@ -308,7 +308,7 @@ public class ProfileActivity extends AppCompatActivity {
     private void confirmSignOut() {
         new AlertDialog.Builder(this)
                 .setTitle("Sign Out?")
-                .setMessage("You will need to sign in again to sync leaf scans with AeroCrop Cloud.")
+                .setMessage("You will need to sign in again to sync leaf scans with Cropvix Cloud.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Sign Out", (dialog, which) -> {
                     sessionManager.clear();

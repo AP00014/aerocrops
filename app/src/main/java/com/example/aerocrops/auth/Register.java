@@ -231,7 +231,7 @@ public class Register extends AppCompatActivity {
                     AuthModels.AuthData auth = response.body().data;
                     if (!TextUtils.isEmpty(auth.idToken)) {
                         sessionManager.saveSession(auth.idToken, auth.refreshToken, auth.user, true);
-                        Toast.makeText(Register.this, "Account created! Welcome to AeroCrop.", Toast.LENGTH_SHORT).show();
+                        Toast.makeText(Register.this, "Account created! Welcome to Cropvix.", Toast.LENGTH_SHORT).show();
                         Intent intent = new Intent(Register.this, MainActivity.class);
                         intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
                         startActivity(intent);
@@ -254,7 +254,7 @@ public class Register extends AppCompatActivity {
                 setLoading(false);
                 Toast.makeText(
                         Register.this,
-                        "Cannot reach AeroCrop server: " + t.getMessage(),
+                        "Cannot reach Cropvix server: " + t.getMessage(),
                         Toast.LENGTH_LONG
                 ).show();
             }

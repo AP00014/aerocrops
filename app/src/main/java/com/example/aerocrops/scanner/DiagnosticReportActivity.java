@@ -161,7 +161,7 @@ public class DiagnosticReportActivity extends AppCompatActivity {
             public void onShare() {
                 Intent shareIntent = new Intent(Intent.ACTION_SEND);
                 shareIntent.setType("text/plain");
-                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "AeroCrop Pathology Report");
+                shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Cropvix Pathology Report");
                 shareIntent.putExtra(Intent.EXTRA_TEXT, DiagnosticReportBinder.buildShareText(scan));
                 startActivity(Intent.createChooser(shareIntent, "Share Pathology Report"));
             }

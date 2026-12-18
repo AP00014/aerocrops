@@ -3,6 +3,8 @@ package com.example.aerocrops.home;
 import android.content.Intent;
 import android.graphics.Color;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.text.TextUtils;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -57,6 +59,8 @@ public class MainActivity extends AppCompatActivity {
     private DashboardBinder dashboardBinder;
     private DashboardModeController modeController;
     private DashboardModels.ScanRecord latestLeafScan;
+    private final Handler weatherRetryHandler = new Handler(Looper.getMainLooper());
+    private Runnable weatherRetryRunnable;
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
@@ -85,6 +89,11 @@ public class MainActivity extends AppCompatActivity {
 
         dashboardBinder.bindCachedProfile(sessionManager);
         bindCachedWeatherPill();
+        DeviceLocationProvider.Coordinates quickCoords = DeviceLocationProvider.getLastBestCoordinates(this);
+        if (quickCoords != null) {
+            weatherRepository.updateDeviceCoordinates(quickCoords.latitude, quickCoords.longitude);
+        }
+        fetchLiveWeather(false, true);
         setupDashboardInteractions();
         modeController.attach();
 
@@ -111,16 +120,14 @@ public class MainActivity extends AppCompatActivity {
                 dashboardBinder.refreshNameFromCache(sessionManager);
             }
             bindCachedWeatherPill();
-            if (DeviceLocationProvider.hasLocationPermission(this)) {
+            fetchLiveWeather(false, true);
+            if (!weatherRepository.isUsingManualLocation() && DeviceLocationProvider.hasLocationPermission(this)) {
                 DeviceLocationProvider.requestFreshCoordinates(this, 2500L, coords -> {
                     if (isFinishing() || isDestroyed()) return;
-                    if (coords != null) {
-                        weatherRepository.updateDeviceCoordinates(coords.latitude, coords.longitude);
+                    if (coords != null && weatherRepository.updateDeviceCoordinates(coords.latitude, coords.longitude)) {
+                        fetchLiveWeather(true, false);
                     }
-                    fetchLiveWeather();
                 });
-            } else {
-                fetchLiveWeather();
             }
             fetchDashboardData();
         }
@@ -128,6 +135,10 @@ public class MainActivity extends AppCompatActivity {
 
     @Override
     protected void onDestroy() {
+        if (weatherRetryRunnable != null) {
+            weatherRetryHandler.removeCallbacks(weatherRetryRunnable);
+            weatherRetryRunnable = null;
+        }
         if (dashboardBinder != null) {
             dashboardBinder.detach();
         }
@@ -173,7 +184,7 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(
                         MainActivity.this,
-                        "Offline mode: could not reach AeroCrop API",
+                        "Offline mode: could not reach Cropvix API",
                         Toast.LENGTH_SHORT
                 ).show();
             }
@@ -197,7 +208,7 @@ public class MainActivity extends AppCompatActivity {
         if (navCommunity != null) {
             navCommunity.setOnClickListener(v -> Toast.makeText(
                     MainActivity.this,
-                    "AeroCrop Community coming soon — connect & share crop insights with growers!",
+                    "Cropvix Community coming soon — connect & share crop insights with growers!",
                     Toast.LENGTH_SHORT
             ).show());
         }
@@ -404,12 +415,17 @@ public class MainActivity extends AppCompatActivity {
         WeatherApiModels.AgricultureResponse cached = weatherRepository.getCachedForecast();
         if (cached != null) {
             dashboardBinder.bindAgricultureWeatherPill(cached);
+        } else {
+            dashboardBinder.showWeatherPillLoading();
         }
     }
 
-    private void fetchLiveWeather() {
+    private void fetchLiveWeather(boolean forceRefresh, boolean allowRetry) {
         if (weatherRepository == null) return;
-        weatherRepository.fetchForecast(false, new WeatherRepository.WeatherCallback() {
+        if (weatherRepository.getCachedForecast() == null && dashboardBinder != null) {
+            dashboardBinder.showWeatherPillLoading();
+        }
+        weatherRepository.fetchForecast(forceRefresh, new WeatherRepository.WeatherCallback() {
             @Override
             public void onSuccess(@NonNull WeatherApiModels.AgricultureResponse data) {
                 if (isFinishing() || isDestroyed()) return;
@@ -421,8 +437,20 @@ public class MainActivity extends AppCompatActivity {
             @Override
             public void onError(@NonNull String message) {
                 if (isFinishing() || isDestroyed()) return;
-                if (weatherRepository.getCachedForecast() == null && dashboardBinder != null) {
-                    dashboardBinder.bindWeatherPillFallback();
+                if (weatherRepository.getCachedForecast() != null) return;
+                if (allowRetry) {
+                    if (weatherRetryRunnable != null) {
+                        weatherRetryHandler.removeCallbacks(weatherRetryRunnable);
+                    }
+                    weatherRetryRunnable = () -> {
+                        weatherRetryRunnable = null;
+                        if (!isFinishing() && !isDestroyed()) {
+                            fetchLiveWeather(true, false);
+                        }
+                    };
+                    weatherRetryHandler.postDelayed(weatherRetryRunnable, 2000L);
+                } else if (dashboardBinder != null) {
+                    dashboardBinder.bindWeatherPillOffline();
                 }
             }
         });

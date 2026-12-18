@@ -123,7 +123,7 @@ public final class ImagePreprocessor {
         Bitmap scaled = scaleDownIfNeeded(oriented, MAX_DIMENSION_PX);
         if (scaled != oriented) oriented.recycle();
 
-        File outFile = new File(context.getCacheDir(), "aerocrop_opt_" + System.currentTimeMillis() + ".jpg");
+        File outFile = new File(context.getCacheDir(), "cropvix_opt_" + System.currentTimeMillis() + ".jpg");
         try (FileOutputStream fos = new FileOutputStream(outFile)) {
             if (!scaled.compress(Bitmap.CompressFormat.JPEG, JPEG_QUALITY, fos)) {
                 throw new IOException("Failed to compress JPEG");

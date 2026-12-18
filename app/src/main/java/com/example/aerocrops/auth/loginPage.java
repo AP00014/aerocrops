@@ -202,7 +202,7 @@ public class loginPage extends AppCompatActivity {
                         setLoading(false);
                         Toast.makeText(
                                 loginPage.this,
-                                "Cannot reach AeroCrop server: " + t.getMessage(),
+                                "Cannot reach Cropvix server: " + t.getMessage(),
                                 Toast.LENGTH_LONG
                         ).show();
                     }
@@ -216,7 +216,7 @@ public class loginPage extends AppCompatActivity {
 
         EditText input = new EditText(this);
         input.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_EMAIL_ADDRESS);
-        input.setHint("pilot@aerocrop.ai");
+        input.setHint("pilot@cropvix.ai");
         input.setText(prefill);
 
         int pad = AuthMotionHelper.dp(this, 20f);
@@ -265,7 +265,7 @@ public class loginPage extends AppCompatActivity {
                     public void onFailure(@NonNull Call<ApiResponse<Object>> call, @NonNull Throwable t) {
                         Toast.makeText(
                                 loginPage.this,
-                                "Cannot reach AeroCrop server: " + t.getMessage(),
+                                "Cannot reach Cropvix server: " + t.getMessage(),
                                 Toast.LENGTH_LONG
                         ).show();
                     }

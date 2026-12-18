@@ -660,7 +660,7 @@ public class RecentScansActivity extends AppCompatActivity {
                     @NonNull Throwable t
             ) {
                 if (call.isCanceled() || isFinishing() || isDestroyed()) return;
-                showLoadError("Unable to reach AeroCrop Cloud. Check your connection and try again.");
+                showLoadError("Unable to reach Cropvix Cloud. Check your connection and try again.");
             }
         });
     }
@@ -734,7 +734,7 @@ public class RecentScansActivity extends AppCompatActivity {
         if (selected.isEmpty()) return;
 
         StringBuilder report = new StringBuilder();
-        report.append("AeroCrop Field Diagnostic Export (")
+        report.append("Cropvix Field Diagnostic Export (")
                 .append(selected.size())
                 .append(selected.size() == 1 ? " scan" : " scans")
                 .append(")\n\n");
@@ -778,7 +778,7 @@ public class RecentScansActivity extends AppCompatActivity {
 
         Intent shareIntent = new Intent(Intent.ACTION_SEND);
         shareIntent.setType("text/plain");
-        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "AeroCrop Diagnostic Export");
+        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Cropvix Diagnostic Export");
         shareIntent.putExtra(Intent.EXTRA_TEXT, report.toString().trim());
         startActivity(Intent.createChooser(shareIntent, "Export Recent Scans"));
     }
@@ -791,7 +791,7 @@ public class RecentScansActivity extends AppCompatActivity {
         int count = selected.size();
         new AlertDialog.Builder(this)
                 .setTitle("Delete " + count + (count == 1 ? " Specimen?" : " Specimens?"))
-                .setMessage("Selected scans and their stored photos will be permanently deleted from your AeroCrop account.")
+                .setMessage("Selected scans and their stored photos will be permanently deleted from your Cropvix account.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Delete", (dialog, which) -> deleteScansFromBackend(selected))
                 .show();

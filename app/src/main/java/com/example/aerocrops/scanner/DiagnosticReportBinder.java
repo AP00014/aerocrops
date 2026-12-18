@@ -723,10 +723,10 @@ public final class DiagnosticReportBinder {
 
     @NonNull
     public static String buildShareText(@Nullable DashboardModels.ScanRecord scan) {
-        if (scan == null) return "AeroCrop Pathology Report";
+        if (scan == null) return "Cropvix Pathology Report";
         ResolvedReport r = resolveReport(scan);
         StringBuilder sb = new StringBuilder();
-        sb.append("AeroCrop Leaf Pathology Report\n");
+        sb.append("Cropvix Leaf Pathology Report\n");
         String plant = resolvePlantName(scan);
         String sci = resolveScientificSubtitle(scan);
         String sector = cleanRealLabel(scan.sectorName);

@@ -1,21 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
-    android:width="20dp"
-    android:height="20dp"
+    android:width="24dp"
+    android:height="24dp"
     android:viewportWidth="24"
     android:viewportHeight="24">
-    <!-- Clean calibrated spray droplet vector -->
     <path
-        android:fillColor="#00000000"
-        android:pathData="M12,3 C12,3 6,10.2 6,14.5 A6,6 0 0,0 18,14.5 C18,10.2 12,3 12,3 Z"
-        android:strokeColor="#D97706"
-        android:strokeLineCap="round"
-        android:strokeLineJoin="round"
-        android:strokeWidth="1.9" />
+        android:fillColor="#1E1B4B"
+        android:pathData="M15,9H9V19C9,20.1 9.9,21 11,21H13C14.1,21 15,20.1 15,19V9ZM13,19H11V11H13V19Z" />
     <path
-        android:fillColor="#00000000"
-        android:pathData="M9.5,14.8 A2.5,2.5 0 0,0 12,17.3"
-        android:strokeColor="#D97706"
-        android:strokeLineCap="round"
-        android:strokeWidth="1.9" />
+        android:fillColor="#1E1B4B"
+        android:pathData="M13,6V4H11V6H13ZM15,7H9V9H15V7Z" />
+    <path
+        android:fillColor="#1E1B4B"
+        android:pathData="M6,5h1.5v1.5H6zM4,8h1.5v1.5H4zM7,10h1.5v1.5H7z" />
 </vector>

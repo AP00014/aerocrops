@@ -17,6 +17,8 @@ import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.SessionManager;
 import com.example.aerocrops.network.models.AuthModels;
 import com.example.aerocrops.network.models.DashboardModels;
+import com.example.aerocrops.weather.WeatherApiModels;
+import com.example.aerocrops.weather.WeatherFormatter;
 
 import java.util.Calendar;
 import java.util.Locale;
@@ -27,6 +29,7 @@ import java.util.TimeZone;
  */
 public final class DashboardBinder {
 
+    private final android.view.View progressWeatherPill;
     private final TextView tvWeatherTemp;
     private final TextView tvUserInitials;
     private final TextView tvWelcomeName;
@@ -46,6 +49,7 @@ public final class DashboardBinder {
     private final TextView tvDroneScanStatus;
 
     public DashboardBinder(@NonNull Activity activity) {
+        progressWeatherPill = activity.findViewById(R.id.progress_weather_pill);
         tvWeatherTemp = activity.findViewById(R.id.tv_weather_temp);
         tvUserInitials = null;
         tvWelcomeName = null;
@@ -98,10 +102,38 @@ public final class DashboardBinder {
             @NonNull SessionManager sessionManager
     ) {
         bindUser(data.user, sessionManager);
-        bindHeaderWeatherPill(data.drone != null ? data.drone.telemetry : null);
         bindFarmAndLeafCards(data.leafInspection, data.farmOverview);
         bindLatestLeafScan(data);
         bindLatestDroneMission(data);
+    }
+
+    public void showWeatherPillLoading() {
+        if (progressWeatherPill != null) {
+            progressWeatherPill.setVisibility(android.view.View.VISIBLE);
+        }
+        if (tvWeatherTemp != null) {
+            tvWeatherTemp.setVisibility(android.view.View.GONE);
+        }
+    }
+
+    public void bindAgricultureWeatherPill(@Nullable WeatherApiModels.AgricultureResponse weather) {
+        if (tvWeatherTemp == null || weather == null) return;
+        if (progressWeatherPill != null) {
+            progressWeatherPill.setVisibility(android.view.View.GONE);
+        }
+        tvWeatherTemp.setVisibility(android.view.View.VISIBLE);
+        tvWeatherTemp.setText(WeatherFormatter.formatHomePillText(weather));
+        tvWeatherTemp.setTextColor(Color.parseColor("#0F172A"));
+    }
+
+    public void bindWeatherPillOffline() {
+        if (progressWeatherPill != null) {
+            progressWeatherPill.setVisibility(android.view.View.GONE);
+        }
+        if (tvWeatherTemp == null) return;
+        tvWeatherTemp.setVisibility(android.view.View.VISIBLE);
+        tvWeatherTemp.setText("Offline");
+        tvWeatherTemp.setTextColor(Color.parseColor("#64748B"));
     }
 
     private void bindUser(AuthModels.UserProfile user, SessionManager sessionManager) {
@@ -238,7 +270,9 @@ public final class DashboardBinder {
     private static String sanitizeName(@Nullable String raw) {
         if (TextUtils.isEmpty(raw)) return null;
         String cleaned = raw.trim().replaceAll("\\s+", " ");
-        if (cleaned.isEmpty() || "AeroCrop Pilot".equalsIgnoreCase(cleaned)) {
+        if (cleaned.isEmpty()
+                || "AeroCrop Pilot".equalsIgnoreCase(cleaned)
+                || "Cropvix Pilot".equalsIgnoreCase(cleaned)) {
             return null;
         }
         return cleaned;
@@ -269,19 +303,6 @@ public final class DashboardBinder {
         String trimmed = fullName.trim();
         int spaceIndex = trimmed.indexOf(' ');
         return spaceIndex > 0 ? trimmed.substring(0, spaceIndex) : trimmed;
-    }
-
-    private void bindHeaderWeatherPill(DashboardModels.DroneTelemetry telemetry) {
-        if (tvWeatherTemp == null) return;
-        if (telemetry != null && telemetry.temperatureCelsius > 0) {
-            int temp = (int) Math.round(telemetry.temperatureCelsius);
-            String cond = telemetry.rainChancePercent > 40 ? "Rainy" : (telemetry.rainChancePercent > 15 ? "Cloudy" : "Sunny");
-            String icon = telemetry.rainChancePercent > 40 ? "🌧️" : (telemetry.rainChancePercent > 15 ? "⛅" : "☀️");
-            tvWeatherTemp.setText(icon + " " + temp + "°C • " + cond);
-        } else {
-            tvWeatherTemp.setText("☀️ 24°C • Sunny");
-        }
-        tvWeatherTemp.setTextColor(Color.parseColor("#0F172A"));
     }
 
     private void bindFarmAndLeafCards(

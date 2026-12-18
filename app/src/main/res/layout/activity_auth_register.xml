@@ -82,7 +82,7 @@
                         android:layout_marginStart="10dp"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.22"
-                        android:text="AEROCROP"
+                        android:text="CROPVIX"
                         android:textColor="@color/aero_emerald"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -259,7 +259,7 @@
                         android:layout_weight="1"
                         android:autofillHints="emailAddress"
                         android:background="@null"
-                        android:hint="pilot@aerocrop.ai"
+                        android:hint="pilot@cropvix.ai"
                         android:imeOptions="actionNext"
                         android:inputType="textEmailAddress"
                         android:maxLines="1"

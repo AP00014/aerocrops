@@ -8,15 +8,20 @@ import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
+import android.text.Editable;
 import android.text.TextUtils;
+import android.text.TextWatcher;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.widget.EditText;
+import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
-import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -31,12 +36,14 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
+import androidx.core.widget.NestedScrollView;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import androidx.recyclerview.widget.LinearLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.aerocrops.R;
 import com.example.aerocrops.common.UiUtils;
+import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.card.MaterialCardView;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
@@ -44,10 +51,12 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
+import retrofit2.Call;
+
 /**
- * Dedicated Agricultural Weather & Spray Advisory screen powered by WeatherAPI's
- * /v1/agriculture.json endpoint. Enters smoothly from left to right when launched
- * from the top-left weather pill on the Home dashboard.
+ * Agricultural Weather & Spray Advisory screen powered by live WeatherAPI /v1/agriculture.json
+ * and /v1/search.json endpoints. Supports real GPS tracking, worldwide place search,
+ * 10 crop agronomic models, interactive hourly spray windows, and a 7-day forecast.
  */
 public class WeatherActivity extends AppCompatActivity {
 
@@ -57,8 +66,8 @@ public class WeatherActivity extends AppCompatActivity {
     };
 
     private static final String[] CROP_LABELS = {
-            "🌾 Wheat", "🌽 Maize", "🌾 Rice", "🍅 Tomato", "🥔 Potato",
-            "🫘 Soybean", "🌾 Barley", "☁️ Cotton", "🌻 Sunflower", "🍇 Grape"
+            "Wheat", "Maize", "Rice", "Tomato", "Potato",
+            "Soybean", "Barley", "Cotton", "Sunflower", "Grape"
     };
 
     public static void launch(@NonNull Context context) {
@@ -76,7 +85,14 @@ public class WeatherActivity extends AppCompatActivity {
     private WeatherApiModels.AgricultureResponse currentResponse;
     private int selectedDayIndex = 0;
     private String selectedCrop = WeatherRepository.DEFAULT_CROP;
-    private boolean hasPlayedEntrance = false;
+    private int requestGeneration = 0;
+    private boolean hasRevealedContent = false;
+
+    private final Handler mainHandler = new Handler(Looper.getMainLooper());
+    @Nullable
+    private Call<List<WeatherApiModels.LocationSearchResult>> activeSearchCall;
+    @Nullable
+    private Runnable pendingSearchRunnable;
 
     private final ActivityResultLauncher<String[]> locationPermissionLauncher =
             registerForActivityResult(new ActivityResultContracts.RequestMultiplePermissions(), grants -> {
@@ -89,9 +105,19 @@ public class WeatherActivity extends AppCompatActivity {
 
     private View rootWeather;
     private View btnBack;
+    private View btnLocation;
+    private ImageView ivLocationModeIcon;
     private View btnRefresh;
     private ImageView ivRefresh;
     private LinearProgressIndicator progressWeather;
+
+    private View layoutLoading;
+    private View layoutEmptyError;
+    private TextView tvEmptyErrorMessage;
+    private View btnEmptyRetry;
+    private View btnEmptyPickLocation;
+
+    private NestedScrollView scrollWeather;
     private View cardError;
     private TextView tvError;
     private View btnRetry;
@@ -100,8 +126,7 @@ public class WeatherActivity extends AppCompatActivity {
     private TextView tvSubtitle;
 
     private View cardHero;
-    private TextView tvHeroLocation;
-    private TextView tvHeroCoordsAndTime;
+    private TextView tvHeroLocalTime;
     private TextView tvHeroSprayBadge;
     private TextView tvHeroEmoji;
     private TextView tvHeroTemp;
@@ -112,17 +137,26 @@ public class WeatherActivity extends AppCompatActivity {
     private TextView tvHeroWind;
     private TextView tvHeroDewpoint;
     private TextView tvHeroDeltaT;
+    private TextView tvHeroDeltaTStatus;
+
+    private View cardFieldAdvisory;
+    private View viewAdvisoryDot;
+    private TextView tvAdvisoryHeadline;
+    private TextView tvAdvisoryDetail;
+    private TextView tvFieldWatchout;
 
     private TextView tvCropParamsMeta;
+    private HorizontalScrollView scrollCropChips;
     private LinearLayout layoutCropChips;
     private final List<TextView> cropChipViews = new ArrayList<>();
 
-    private TextView tvHourlySectionTitle;
     private TextView tvHourlySpraySummary;
     private RecyclerView rvHourly;
     private HourlyAdapter hourlyAdapter;
+    private View cardHourDetail;
+    private TextView tvSelectedHourTitle;
+    private TextView tvSelectedHourMetrics;
 
-    private TextView tvAgroSectionTitle;
     private TextView tvAgroSelectedDate;
     private TextView tvAgroGddDaily;
     private TextView tvAgroGddCumulative;
@@ -130,8 +164,8 @@ public class WeatherActivity extends AppCompatActivity {
     private TextView tvAgroEtDetails;
     private TextView tvAgroDiseaseRisk;
     private TextView tvAgroLeafWet;
-    private TextView tvAgroChillFrost;
-    private TextView tvAgroHeatStress;
+    private TextView tvAgroTempStressHeadline;
+    private TextView tvAgroTempStressDetail;
 
     private RecyclerView rvDaily;
     private DailyAdapter dailyAdapter;
@@ -167,14 +201,17 @@ public class WeatherActivity extends AppCompatActivity {
         buildCropChips();
         wireInteractions();
 
-        // Render cached forecast immediately for zero-jank opening during the left-to-right transition
+        // Render cached forecast immediately when available; otherwise show clean loading state (never placeholders)
         WeatherApiModels.AgricultureResponse cached = weatherRepository.getCachedForecast();
         if (cached != null) {
-            bindForecast(cached);
+            bindForecast(cached, false);
+        } else {
+            showInitialLoading();
         }
-        playSubtleContentEntrance();
 
-        if (DeviceLocationProvider.hasLocationPermission(this)) {
+        if (weatherRepository.isUsingManualLocation()) {
+            loadWeather(!weatherRepository.isCacheFresh());
+        } else if (DeviceLocationProvider.hasLocationPermission(this)) {
             resolveGpsAndLoadWeather(!weatherRepository.isCacheFresh());
         } else {
             loadWeather(!weatherRepository.isCacheFresh());
@@ -183,6 +220,12 @@ public class WeatherActivity extends AppCompatActivity {
                     Manifest.permission.ACCESS_COARSE_LOCATION
             });
         }
+    }
+
+    @Override
+    protected void onDestroy() {
+        cancelPendingSearch();
+        super.onDestroy();
     }
 
     private void resolveGpsAndLoadWeather(boolean forceRefresh) {
@@ -199,9 +242,19 @@ public class WeatherActivity extends AppCompatActivity {
     private void bindViews() {
         rootWeather = findViewById(R.id.rootWeather);
         btnBack = findViewById(R.id.btnWeatherBack);
+        btnLocation = findViewById(R.id.btnWeatherLocation);
+        ivLocationModeIcon = findViewById(R.id.ivLocationModeIcon);
         btnRefresh = findViewById(R.id.btnWeatherRefresh);
         ivRefresh = findViewById(R.id.ivWeatherRefresh);
         progressWeather = findViewById(R.id.progressWeather);
+
+        layoutLoading = findViewById(R.id.layoutWeatherLoading);
+        layoutEmptyError = findViewById(R.id.layoutWeatherEmptyError);
+        tvEmptyErrorMessage = findViewById(R.id.tvWeatherEmptyErrorMessage);
+        btnEmptyRetry = findViewById(R.id.btnWeatherEmptyRetry);
+        btnEmptyPickLocation = findViewById(R.id.btnWeatherEmptyPickLocation);
+
+        scrollWeather = findViewById(R.id.scrollWeather);
         cardError = findViewById(R.id.cardWeatherError);
         tvError = findViewById(R.id.tvWeatherError);
         btnRetry = findViewById(R.id.btnWeatherRetry);
@@ -210,8 +263,7 @@ public class WeatherActivity extends AppCompatActivity {
         tvSubtitle = findViewById(R.id.tvWeatherSubtitle);
 
         cardHero = findViewById(R.id.cardWeatherHero);
-        tvHeroLocation = findViewById(R.id.tvHeroLocation);
-        tvHeroCoordsAndTime = findViewById(R.id.tvHeroCoordsAndTime);
+        tvHeroLocalTime = findViewById(R.id.tvHeroLocalTime);
         tvHeroSprayBadge = findViewById(R.id.tvHeroSprayBadge);
         tvHeroEmoji = findViewById(R.id.tvHeroEmoji);
         tvHeroTemp = findViewById(R.id.tvHeroTemp);
@@ -222,15 +274,24 @@ public class WeatherActivity extends AppCompatActivity {
         tvHeroWind = findViewById(R.id.tvHeroWind);
         tvHeroDewpoint = findViewById(R.id.tvHeroDewpoint);
         tvHeroDeltaT = findViewById(R.id.tvHeroDeltaT);
+        tvHeroDeltaTStatus = findViewById(R.id.tvHeroDeltaTStatus);
+
+        cardFieldAdvisory = findViewById(R.id.cardFieldAdvisory);
+        viewAdvisoryDot = findViewById(R.id.viewAdvisoryDot);
+        tvAdvisoryHeadline = findViewById(R.id.tvAdvisoryHeadline);
+        tvAdvisoryDetail = findViewById(R.id.tvAdvisoryDetail);
+        tvFieldWatchout = findViewById(R.id.tvFieldWatchout);
 
         tvCropParamsMeta = findViewById(R.id.tvCropParamsMeta);
+        scrollCropChips = findViewById(R.id.scrollCropChips);
         layoutCropChips = findViewById(R.id.layoutWeatherCropChips);
 
-        tvHourlySectionTitle = findViewById(R.id.tvHourlySectionTitle);
         tvHourlySpraySummary = findViewById(R.id.tvHourlySpraySummary);
         rvHourly = findViewById(R.id.rvHourlyWeather);
+        cardHourDetail = findViewById(R.id.cardHourDetail);
+        tvSelectedHourTitle = findViewById(R.id.tvSelectedHourTitle);
+        tvSelectedHourMetrics = findViewById(R.id.tvSelectedHourMetrics);
 
-        tvAgroSectionTitle = findViewById(R.id.tvAgroSectionTitle);
         tvAgroSelectedDate = findViewById(R.id.tvAgroSelectedDate);
         tvAgroGddDaily = findViewById(R.id.tvAgroGddDaily);
         tvAgroGddCumulative = findViewById(R.id.tvAgroGddCumulative);
@@ -238,8 +299,8 @@ public class WeatherActivity extends AppCompatActivity {
         tvAgroEtDetails = findViewById(R.id.tvAgroEtDetails);
         tvAgroDiseaseRisk = findViewById(R.id.tvAgroDiseaseRisk);
         tvAgroLeafWet = findViewById(R.id.tvAgroLeafWet);
-        tvAgroChillFrost = findViewById(R.id.tvAgroChillFrost);
-        tvAgroHeatStress = findViewById(R.id.tvAgroHeatStress);
+        tvAgroTempStressHeadline = findViewById(R.id.tvAgroTempStressHeadline);
+        tvAgroTempStressDetail = findViewById(R.id.tvAgroTempStressDetail);
 
         rvDaily = findViewById(R.id.rvDailyWeather);
     }
@@ -273,7 +334,7 @@ public class WeatherActivity extends AppCompatActivity {
     }
 
     private void setupLists() {
-        hourlyAdapter = new HourlyAdapter();
+        hourlyAdapter = new HourlyAdapter((hourPoint, isNow) -> bindSelectedHourDetail(hourPoint, isNow));
         if (rvHourly != null) {
             rvHourly.setLayoutManager(new LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false));
             rvHourly.setAdapter(hourlyAdapter);
@@ -290,6 +351,9 @@ public class WeatherActivity extends AppCompatActivity {
             selectedDayIndex = position;
             dailyAdapter.setSelectedIndex(position);
             bindSelectedDayDetails(currentResponse.forecast.forecastday.get(position), position);
+            if (scrollWeather != null && cardFieldAdvisory != null) {
+                scrollWeather.post(() -> scrollWeather.smoothScrollTo(0, Math.max(0, cardFieldAdvisory.getTop() - UiUtils.dpToPx(this, 8))));
+            }
         });
 
         if (rvDaily != null) {
@@ -303,7 +367,7 @@ public class WeatherActivity extends AppCompatActivity {
         layoutCropChips.removeAllViews();
         cropChipViews.clear();
 
-        int padH = UiUtils.dpToPx(this, 13);
+        int padH = UiUtils.dpToPx(this, 14);
         int padV = UiUtils.dpToPx(this, 8);
         int gap = UiUtils.dpToPx(this, 8);
 
@@ -311,7 +375,7 @@ public class WeatherActivity extends AppCompatActivity {
             final String cropKey = CROP_KEYS[i];
             TextView chip = new TextView(this);
             chip.setText(CROP_LABELS[i]);
-            chip.setTextSize(12f);
+            chip.setTextSize(12.5f);
             chip.setPadding(padH, padV, padH, padV);
             chip.setClickable(true);
             chip.setFocusable(true);
@@ -352,12 +416,28 @@ public class WeatherActivity extends AppCompatActivity {
                 bg.setColor(Color.parseColor("#059669"));
                 bg.setStroke(stroke, Color.parseColor("#047857"));
                 chip.setTextColor(Color.WHITE);
+                chip.setTypeface(null, android.graphics.Typeface.BOLD);
             } else {
                 bg.setColor(Color.WHITE);
                 bg.setStroke(stroke, Color.parseColor("#E2E8F0"));
                 chip.setTextColor(Color.parseColor("#334155"));
+                chip.setTypeface(null, android.graphics.Typeface.NORMAL);
             }
             chip.setBackground(bg);
+        }
+    }
+
+    private void scrollActiveCropIntoView() {
+        if (scrollCropChips == null) return;
+        for (int i = 0; i < CROP_KEYS.length && i < cropChipViews.size(); i++) {
+            if (CROP_KEYS[i].equalsIgnoreCase(selectedCrop)) {
+                final View chip = cropChipViews.get(i);
+                scrollCropChips.post(() -> {
+                    int targetX = Math.max(0, chip.getLeft() - UiUtils.dpToPx(this, 18));
+                    scrollCropChips.smoothScrollTo(targetX, 0);
+                });
+                break;
+            }
         }
     }
 
@@ -369,17 +449,22 @@ public class WeatherActivity extends AppCompatActivity {
             });
         }
 
+        if (btnLocation != null) {
+            btnLocation.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                showLocationPickerSheet();
+            });
+        }
+
         if (btnRefresh != null) {
             btnRefresh.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                if (ivRefresh != null) {
-                    ivRefresh.animate()
-                            .rotationBy(360f)
-                            .setDuration(480L)
-                            .setInterpolator(new FastOutSlowInInterpolator())
-                            .start();
+                spinRefreshIcon();
+                if (!weatherRepository.isUsingManualLocation() && DeviceLocationProvider.hasLocationPermission(this)) {
+                    resolveGpsAndLoadWeather(true);
+                } else {
+                    loadWeather(true);
                 }
-                loadWeather(true);
             });
         }
 
@@ -389,105 +474,159 @@ public class WeatherActivity extends AppCompatActivity {
                 loadWeather(true);
             });
         }
+
+        if (btnEmptyRetry != null) {
+            btnEmptyRetry.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                showInitialLoading();
+                if (!weatherRepository.isUsingManualLocation() && DeviceLocationProvider.hasLocationPermission(this)) {
+                    resolveGpsAndLoadWeather(true);
+                } else {
+                    loadWeather(true);
+                }
+            });
+        }
+
+        if (btnEmptyPickLocation != null) {
+            btnEmptyPickLocation.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                showLocationPickerSheet();
+            });
+        }
     }
 
-    private void playSubtleContentEntrance() {
-        if (hasPlayedEntrance || cardHero == null) return;
-        hasPlayedEntrance = true;
-        float shiftPx = UiUtils.dpToPx(this, 10);
-        cardHero.setAlpha(0.92f);
-        cardHero.setTranslationX(-shiftPx);
-        cardHero.animate()
-                .alpha(1f)
-                .translationX(0f)
-                .setDuration(300L)
-                .setStartDelay(90L)
+    private void spinRefreshIcon() {
+        if (ivRefresh == null) return;
+        ivRefresh.animate()
+                .rotationBy(360f)
+                .setDuration(480L)
                 .setInterpolator(new FastOutSlowInInterpolator())
                 .start();
     }
 
+    private void showInitialLoading() {
+        if (layoutLoading != null) layoutLoading.setVisibility(View.VISIBLE);
+        if (layoutEmptyError != null) layoutEmptyError.setVisibility(View.GONE);
+        if (scrollWeather != null) scrollWeather.setVisibility(View.GONE);
+        if (progressWeather != null) progressWeather.setVisibility(View.GONE);
+    }
+
     private void loadWeather(boolean forceRefresh) {
-        setLoading(true);
-        hideError();
+        final int generation = ++requestGeneration;
+        if (currentResponse == null) {
+            showInitialLoading();
+        } else {
+            setRefreshing(true);
+            hideInlineError();
+        }
 
         weatherRepository.fetchForecastForCrop(selectedCrop, forceRefresh, new WeatherRepository.WeatherCallback() {
             @Override
             public void onSuccess(@NonNull WeatherApiModels.AgricultureResponse data) {
-                if (isFinishing() || isDestroyed()) return;
-                setLoading(false);
-                hideError();
-                bindForecast(data);
+                if (isFinishing() || isDestroyed() || generation != requestGeneration) return;
+                setRefreshing(false);
+                hideInlineError();
+                bindForecast(data, !hasRevealedContent);
             }
 
             @Override
             public void onError(@NonNull String message) {
-                if (isFinishing() || isDestroyed()) return;
-                setLoading(false);
-                showError("Could not refresh weather: " + message);
+                if (isFinishing() || isDestroyed() || generation != requestGeneration) return;
+                setRefreshing(false);
                 if (currentResponse == null) {
-                    Toast.makeText(WeatherActivity.this, "Check your connection and try again", Toast.LENGTH_SHORT).show();
+                    showEmptyError(message);
+                } else {
+                    showInlineError(message);
                 }
             }
         });
     }
 
-    private void setLoading(boolean loading) {
+    private void setRefreshing(boolean loading) {
         if (progressWeather != null) {
             progressWeather.setVisibility(loading ? View.VISIBLE : View.GONE);
         }
     }
 
-    private void showError(@NonNull String message) {
+    private void showEmptyError(@NonNull String message) {
+        if (layoutLoading != null) layoutLoading.setVisibility(View.GONE);
+        if (scrollWeather != null) scrollWeather.setVisibility(View.GONE);
+        if (layoutEmptyError != null) layoutEmptyError.setVisibility(View.VISIBLE);
+        if (tvEmptyErrorMessage != null) tvEmptyErrorMessage.setText(message);
+    }
+
+    private void showInlineError(@NonNull String message) {
         if (cardError != null) cardError.setVisibility(View.VISIBLE);
         if (tvError != null) tvError.setText(message);
     }
 
-    private void hideError() {
+    private void hideInlineError() {
         if (cardError != null) cardError.setVisibility(View.GONE);
     }
 
-    private void bindForecast(@NonNull WeatherApiModels.AgricultureResponse data) {
+    private void bindForecast(@NonNull WeatherApiModels.AgricultureResponse data, boolean animateReveal) {
         currentResponse = data;
 
-        // Sync selected crop label if API returned crop metadata
+        if (layoutLoading != null) layoutLoading.setVisibility(View.GONE);
+        if (layoutEmptyError != null) layoutEmptyError.setVisibility(View.GONE);
+        if (scrollWeather != null && scrollWeather.getVisibility() != View.VISIBLE) {
+            scrollWeather.setVisibility(View.VISIBLE);
+            if (animateReveal) {
+                scrollWeather.setAlpha(0f);
+                scrollWeather.animate()
+                        .alpha(1f)
+                        .setDuration(240L)
+                        .setInterpolator(new FastOutSlowInInterpolator())
+                        .start();
+            } else {
+                scrollWeather.setAlpha(1f);
+            }
+        }
+        hasRevealedContent = true;
+
+        // Sync crop preset and real crop parameters
         if (data.crop != null && !TextUtils.isEmpty(data.crop.name)) {
             selectedCrop = data.crop.name.toLowerCase(Locale.US).trim();
             refreshCropChipStyles();
+            scrollActiveCropIntoView();
             if (tvCropParamsMeta != null) {
                 tvCropParamsMeta.setText(String.format(
                         Locale.US,
-                        "Kc %.2f • Base %.0f°C • Heat %.0f°C",
-                        data.crop.kc,
+                        "Base %.0f°C · Heat %.0f°C",
                         data.crop.gddBase,
                         data.crop.heatThreshold
                 ));
+                tvCropParamsMeta.setVisibility(View.VISIBLE);
             }
         }
 
-        // Top Bar & Hero Location
+        // Top Bar Location Header
+        boolean isManual = weatherRepository.isUsingManualLocation();
+        if (ivLocationModeIcon != null) {
+            ivLocationModeIcon.setImageResource(isManual ? R.drawable.ic_location_pin : R.drawable.ic_my_location);
+        }
         if (data.location != null) {
-            String city = !TextUtils.isEmpty(data.location.name) ? data.location.name : "Field Station";
-            String region = !TextUtils.isEmpty(data.location.region) ? data.location.region : data.location.country;
-            String fullPlace = !TextUtils.isEmpty(region) ? city + ", " + region : city;
+            String manualLabel = weatherRepository.getManualLocationLabel();
+            String city = !TextUtils.isEmpty(manualLabel)
+                    ? manualLabel
+                    : (!TextUtils.isEmpty(data.location.name) ? data.location.name : "Weather");
+            String subtitle = WeatherFormatter.formatLocationSubtitle(data.location);
 
             if (tvTitle != null) tvTitle.setText(city);
             if (tvSubtitle != null) {
-                tvSubtitle.setText(!TextUtils.isEmpty(data.location.country)
-                        ? region + " • " + data.location.country
-                        : "Agricultural Weather • 7 Days");
+                if (!TextUtils.isEmpty(subtitle)) {
+                    tvSubtitle.setText(subtitle);
+                    tvSubtitle.setVisibility(View.VISIBLE);
+                } else {
+                    tvSubtitle.setVisibility(View.GONE);
+                }
             }
-            if (tvHeroLocation != null) tvHeroLocation.setText(fullPlace);
-            if (tvHeroCoordsAndTime != null) {
-                String latDir = data.location.lat >= 0 ? "N" : "S";
-                String lonDir = data.location.lon >= 0 ? "E" : "W";
+            if (tvHeroLocalTime != null) {
                 String localTime = WeatherFormatter.extractShortTime(data.location.localtime);
-                tvHeroCoordsAndTime.setText(String.format(
-                        Locale.US,
-                        "%.2f°%s, %.2f°%s • Local %s",
-                        Math.abs(data.location.lat), latDir,
-                        Math.abs(data.location.lon), lonDir,
-                        localTime
-                ));
+                String modeTag = isManual ? "Pinned" : "Live GPS";
+                tvHeroLocalTime.setText(!TextUtils.isEmpty(localTime)
+                        ? "Local " + localTime + " · " + modeTag
+                        : modeTag);
             }
         }
 
@@ -503,11 +642,13 @@ public class WeatherActivity extends AppCompatActivity {
             WeatherFormatter.WeatherVisual visual = WeatherFormatter.resolveHourVisual(currentHour);
             if (tvHeroEmoji != null) tvHeroEmoji.setText(visual.emoji);
             if (tvHeroTemp != null) {
-                tvHeroTemp.setText(String.format(Locale.US, "%d°C", Math.round(currentHour.tempC)));
+                tvHeroTemp.setText(String.format(Locale.US, "%d°", Math.round(currentHour.tempC)));
             }
             if (tvHeroCondition != null) {
-                String windNote = String.format(Locale.US, "%s • Gusts %.0f km/h", visual.label, currentHour.gustKph);
-                tvHeroCondition.setText(windNote);
+                String cond = currentHour.gustKph >= currentHour.windKph + 6.0
+                        ? String.format(Locale.US, "%s · Gusts %.0f km/h", visual.label, currentHour.gustKph)
+                        : visual.label;
+                tvHeroCondition.setText(cond);
             }
             if (tvHeroHumidity != null) {
                 tvHeroHumidity.setText(String.format(Locale.US, "%.0f%%", currentHour.humidity));
@@ -516,22 +657,24 @@ public class WeatherActivity extends AppCompatActivity {
                 tvHeroWind.setText(String.format(Locale.US, "%.0f km/h", currentHour.windKph));
             }
             if (tvHeroDewpoint != null) {
-                tvHeroDewpoint.setText(String.format(Locale.US, "%.1f°C", currentHour.dewpointC));
+                tvHeroDewpoint.setText(String.format(Locale.US, "%.1f°", currentHour.dewpointC));
             }
             if (tvHeroDeltaT != null) {
-                tvHeroDeltaT.setText(String.format(Locale.US, "%.1f°C", currentHour.deltaT));
+                tvHeroDeltaT.setText(String.format(Locale.US, "%.1f°", currentHour.deltaT));
+            }
+            if (tvHeroDeltaTStatus != null) {
+                tvHeroDeltaTStatus.setText(WeatherFormatter.formatDeltaTStatus(currentHour.deltaT));
             }
 
             if (tvHeroSprayBadge != null) {
-                String sprayStatus = WeatherFormatter.formatSprayStatus(currentHour.spray);
-                String reason = !TextUtils.isEmpty(currentHour.sprayReason)
-                        ? " (" + WeatherFormatter.formatSprayReason(currentHour.sprayReason) + ")"
-                        : "";
-                tvHeroSprayBadge.setText("Spray: " + sprayStatus + reason);
+                String status = WeatherFormatter.formatSprayStatus(currentHour.spray);
+                String label = "Poor".equalsIgnoreCase(status) ? "Hold spray" : status + " spray";
+                tvHeroSprayBadge.setText(label);
                 stylePill(
                         tvHeroSprayBadge,
                         WeatherFormatter.resolveSprayBgColor(currentHour.spray),
-                        WeatherFormatter.resolveSprayTextColor(currentHour.spray)
+                        WeatherFormatter.resolveSprayTextColor(currentHour.spray),
+                        12
                 );
             }
         }
@@ -540,13 +683,15 @@ public class WeatherActivity extends AppCompatActivity {
             if (tvHeroHighLow != null) {
                 tvHeroHighLow.setText(String.format(
                         Locale.US,
-                        "H: %.0f°  L: %.0f°",
+                        "H %.0f°  L %.0f°",
                         today.day.maxTempC,
                         today.day.minTempC
                 ));
             }
             if (tvHeroRainToday != null) {
-                tvHeroRainToday.setText(String.format(Locale.US, "Rain: %.1f mm", today.day.rainMm));
+                tvHeroRainToday.setText(today.day.rainMm >= 0.1
+                        ? String.format(Locale.US, "%.1f mm rain", today.day.rainMm)
+                        : "Dry today");
             }
         }
 
@@ -564,33 +709,67 @@ public class WeatherActivity extends AppCompatActivity {
     private void bindSelectedDayDetails(@NonNull WeatherApiModels.ForecastDay forecastDay, int dayIndex) {
         String dayName = WeatherFormatter.formatDayLabel(forecastDay.date, dayIndex);
         String shortDate = WeatherFormatter.formatShortDate(forecastDay.date);
+        int localHour = (dayIndex == 0 && currentResponse != null && currentResponse.location != null)
+                ? WeatherFormatter.extractHourOfDay(currentResponse.location.localtime)
+                : -1;
 
-        if (tvHourlySectionTitle != null) {
-            tvHourlySectionTitle.setText("SPRAY WINDOWS • " + dayName.toUpperCase(Locale.US));
+        // Actionable Spray & Field Advisory
+        WeatherFormatter.SprayAdvisory advisory = WeatherFormatter.buildSprayAdvisory(
+                forecastDay,
+                dayIndex == 0,
+                localHour
+        );
+        if (tvAdvisoryHeadline != null) tvAdvisoryHeadline.setText(advisory.headline);
+        if (tvAdvisoryDetail != null) {
+            tvAdvisoryDetail.setText(advisory.detail);
+            tvAdvisoryDetail.setVisibility(TextUtils.isEmpty(advisory.detail) ? View.GONE : View.VISIBLE);
         }
-        if (tvAgroSectionTitle != null) {
-            tvAgroSectionTitle.setText("AGRONOMIC INSIGHTS • " + dayName.toUpperCase(Locale.US));
-        }
-        if (tvAgroSelectedDate != null) {
-            tvAgroSelectedDate.setText(shortDate);
+        if (viewAdvisoryDot != null) {
+            int dotColor;
+            if (advisory.tone == WeatherFormatter.SprayAdvisory.TONE_GOOD) {
+                dotColor = Color.parseColor("#10B981");
+            } else if (advisory.tone == WeatherFormatter.SprayAdvisory.TONE_MARGINAL) {
+                dotColor = Color.parseColor("#F59E0B");
+            } else {
+                dotColor = Color.parseColor("#E11D48");
+            }
+            GradientDrawable dot = new GradientDrawable();
+            dot.setShape(GradientDrawable.OVAL);
+            dot.setColor(dotColor);
+            viewAdvisoryDot.setBackground(dot);
         }
 
         WeatherApiModels.DaySummary d = forecastDay.day;
+        if (tvFieldWatchout != null) {
+            String watchout = WeatherFormatter.buildFieldWatchout(d);
+            tvFieldWatchout.setText(watchout);
+            tvFieldWatchout.setVisibility(TextUtils.isEmpty(watchout) ? View.GONE : View.VISIBLE);
+        }
+
+        if (tvAgroSelectedDate != null) {
+            tvAgroSelectedDate.setText(!TextUtils.isEmpty(shortDate) ? dayName + " · " + shortDate : dayName);
+        }
+
         if (d != null) {
             if (tvHourlySpraySummary != null) {
-                tvHourlySpraySummary.setText(String.format(
-                        Locale.US,
-                        "Good: %.0fh • Marginal: %.0fh",
-                        d.sprayGoodHours,
-                        d.sprayMarginalHours
-                ));
+                String summary;
+                if (d.sprayGoodHours > 0 && d.sprayMarginalHours > 0) {
+                    summary = String.format(Locale.US, "%s · %.0fh good, %.0fh marginal", dayName, d.sprayGoodHours, d.sprayMarginalHours);
+                } else if (d.sprayGoodHours > 0) {
+                    summary = String.format(Locale.US, "%s · %.0fh good", dayName, d.sprayGoodHours);
+                } else if (d.sprayMarginalHours > 0) {
+                    summary = String.format(Locale.US, "%s · %.0fh marginal", dayName, d.sprayMarginalHours);
+                } else {
+                    summary = dayName + " · Hold spray";
+                }
+                tvHourlySpraySummary.setText(summary);
             }
 
             if (tvAgroGddDaily != null) {
                 tvAgroGddDaily.setText(String.format(Locale.US, "%.1f", d.gdd));
             }
             if (tvAgroGddCumulative != null) {
-                tvAgroGddCumulative.setText(String.format(Locale.US, "Cumulative: %.1f", d.gddCumulative));
+                tvAgroGddCumulative.setText(String.format(Locale.US, "7-day total %.1f", d.gddCumulative));
             }
 
             if (tvAgroWaterBalance != null) {
@@ -601,59 +780,48 @@ public class WeatherActivity extends AppCompatActivity {
                         : Color.parseColor("#B45309"));
             }
             if (tvAgroEtDetails != null) {
-                tvAgroEtDetails.setText(String.format(
-                        Locale.US,
-                        "ETc %.2f • ET0 %.2f • Rain %.1f",
-                        d.etcMm,
-                        d.et0Mm,
-                        d.rainMm
-                ));
+                tvAgroEtDetails.setText(String.format(Locale.US, "ETc %.1f · Rain %.1f mm", d.etcMm, d.rainMm));
             }
 
             if (tvAgroDiseaseRisk != null) {
-                String risk = !TextUtils.isEmpty(d.diseaseRisk)
-                        ? d.diseaseRisk.replace('_', ' ').toUpperCase(Locale.US)
-                        : "LOW";
-                tvAgroDiseaseRisk.setText(risk + " RISK");
+                String riskLabel = !TextUtils.isEmpty(d.diseaseRisk)
+                        ? WeatherFormatter.capitalizeWords(d.diseaseRisk.replace('_', ' ')) + " risk"
+                        : "Low risk";
+                tvAgroDiseaseRisk.setText(riskLabel);
                 stylePill(
                         tvAgroDiseaseRisk,
                         WeatherFormatter.resolveDiseaseBgColor(d.diseaseRisk),
-                        WeatherFormatter.resolveDiseaseTextColor(d.diseaseRisk)
+                        WeatherFormatter.resolveDiseaseTextColor(d.diseaseRisk),
+                        10
                 );
             }
             if (tvAgroLeafWet != null) {
-                String smithLabel = d.smithPeriod > 0 ? "Alert" : "None";
-                tvAgroLeafWet.setText(String.format(
-                        Locale.US,
-                        "Leaf wet: %.0fh • Smith: %s",
-                        d.leafWetHours,
-                        smithLabel
-                ));
+                String wetText = d.smithPeriod > 0
+                        ? String.format(Locale.US, "Leaf wet %.0fh · Smith alert", d.leafWetHours)
+                        : String.format(Locale.US, "Leaf wet %.0fh", d.leafWetHours);
+                tvAgroLeafWet.setText(wetText);
             }
 
-            if (tvAgroChillFrost != null) {
-                tvAgroChillFrost.setText(String.format(
-                        Locale.US,
-                        "Chill %.0fh • Frost %.0fh",
-                        d.chillHours,
-                        d.frostHours + d.hardFrostHours
-                ));
+            if (tvAgroTempStressHeadline != null) {
+                String stressHeadline = WeatherFormatter.formatTemperatureStressHeadline(d);
+                tvAgroTempStressHeadline.setText(stressHeadline);
+                if ("None".equals(stressHeadline)) {
+                    tvAgroTempStressHeadline.setTextColor(Color.parseColor("#047857"));
+                } else if (d.frostHours + d.hardFrostHours > 0) {
+                    tvAgroTempStressHeadline.setTextColor(Color.parseColor("#0369A1"));
+                } else {
+                    tvAgroTempStressHeadline.setTextColor(Color.parseColor("#B45309"));
+                }
             }
-            if (tvAgroHeatStress != null) {
-                tvAgroHeatStress.setText(String.format(
-                        Locale.US,
-                        "Heat stress: %.0fh • Hard frost: %.0fh",
-                        d.heatStressHours,
-                        d.hardFrostHours
-                ));
+            if (tvAgroTempStressDetail != null) {
+                tvAgroTempStressDetail.setText(WeatherFormatter.formatTemperatureStressDetail(d));
             }
         }
 
-        // Bind hourly timeline and auto-scroll to current hour when inspecting Today
+        // Bind hourly timeline, default-select Now (today) or first good/morning hour (future day)
         List<WeatherApiModels.HourPoint> hours = forecastDay.hour != null ? forecastDay.hour : new ArrayList<>();
         int currentHourPosition = -1;
-        if (dayIndex == 0 && currentResponse != null && currentResponse.location != null) {
-            int localHour = WeatherFormatter.extractHourOfDay(currentResponse.location.localtime);
+        if (dayIndex == 0 && localHour >= 0) {
             for (int i = 0; i < hours.size(); i++) {
                 if (WeatherFormatter.extractHourOfDay(hours.get(i).time) == localHour) {
                     currentHourPosition = i;
@@ -661,33 +829,256 @@ public class WeatherActivity extends AppCompatActivity {
                 }
             }
         }
-        hourlyAdapter.submitList(hours, currentHourPosition);
-        if (rvHourly != null && currentHourPosition > 0) {
-            final int scrollTo = Math.max(0, currentHourPosition - 1);
+        int initialSelected = currentHourPosition >= 0 ? currentHourPosition : findBestPreviewHourIndex(hours);
+        hourlyAdapter.submitList(hours, currentHourPosition, initialSelected);
+
+        if (!hours.isEmpty() && initialSelected >= 0 && initialSelected < hours.size()) {
+            bindSelectedHourDetail(hours.get(initialSelected), initialSelected == currentHourPosition);
+        } else if (cardHourDetail != null) {
+            cardHourDetail.setVisibility(View.GONE);
+        }
+
+        if (rvHourly != null && initialSelected > 0) {
+            final int scrollTo = Math.max(0, initialSelected - 1);
             rvHourly.post(() -> rvHourly.scrollToPosition(scrollTo));
         } else if (rvHourly != null) {
             rvHourly.scrollToPosition(0);
         }
     }
 
-    private void stylePill(@NonNull TextView view, int bgColor, int textColor) {
+    private int findBestPreviewHourIndex(@NonNull List<WeatherApiModels.HourPoint> hours) {
+        if (hours.isEmpty()) return -1;
+        for (int i = 0; i < hours.size(); i++) {
+            if ("good".equalsIgnoreCase(hours.get(i).spray)) return i;
+        }
+        for (int i = 0; i < hours.size(); i++) {
+            if (WeatherFormatter.extractHourOfDay(hours.get(i).time) == 9) return i;
+        }
+        return 0;
+    }
+
+    private void bindSelectedHourDetail(@NonNull WeatherApiModels.HourPoint h, boolean isNow) {
+        if (cardHourDetail == null) return;
+        cardHourDetail.setVisibility(View.VISIBLE);
+        String timeLabel = isNow ? "Now" : WeatherFormatter.extractShortTime(h.time);
+        String sprayLabel = WeatherFormatter.formatSprayStatus(h.spray);
+        String sprayPhrase = "Poor".equalsIgnoreCase(sprayLabel) ? "Hold spray" : sprayLabel + " spray";
+        if (tvSelectedHourTitle != null) {
+            tvSelectedHourTitle.setText(timeLabel + " · " + sprayPhrase);
+        }
+        if (tvSelectedHourMetrics != null) {
+            tvSelectedHourMetrics.setText(WeatherFormatter.formatHourDetailLine(h));
+        }
+    }
+
+    // ── Location Picker Bottom Sheet (Live GPS + WeatherAPI Search) ───────────────────
+
+    private void showLocationPickerSheet() {
+        BottomSheetDialog dialog = new BottomSheetDialog(this);
+        View sheet = LayoutInflater.from(this).inflate(R.layout.dialog_weather_location, null);
+        dialog.setContentView(sheet);
+
+        View cardUseGps = sheet.findViewById(R.id.cardUseCurrentGps);
+        TextView tvGpsActivePill = sheet.findViewById(R.id.tvGpsActivePill);
+        EditText etSearch = sheet.findViewById(R.id.etWeatherLocationSearch);
+        View progressSearch = sheet.findViewById(R.id.progressLocationSearch);
+        TextView tvStatus = sheet.findViewById(R.id.tvLocationSearchStatus);
+        RecyclerView rvResults = sheet.findViewById(R.id.rvLocationResults);
+
+        boolean usingGps = !weatherRepository.isUsingManualLocation();
+        if (tvGpsActivePill != null) {
+            tvGpsActivePill.setVisibility(usingGps ? View.VISIBLE : View.GONE);
+            if (usingGps) {
+                stylePill(tvGpsActivePill, Color.parseColor("#D1FAE5"), Color.parseColor("#065F46"), 10);
+            }
+        }
+
+        LocationResultAdapter resultAdapter = new LocationResultAdapter(result -> {
+            dialog.dismiss();
+            selectedDayIndex = 0;
+            weatherRepository.setManualLocation(result.lat, result.lon, result.name);
+            loadWeather(true);
+        });
+        rvResults.setLayoutManager(new LinearLayoutManager(this));
+        rvResults.setAdapter(resultAdapter);
+
+        cardUseGps.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            dialog.dismiss();
+            selectedDayIndex = 0;
+            weatherRepository.useLiveGpsLocation();
+            if (DeviceLocationProvider.hasLocationPermission(this)) {
+                resolveGpsAndLoadWeather(true);
+            } else {
+                loadWeather(true);
+                locationPermissionLauncher.launch(new String[]{
+                        Manifest.permission.ACCESS_FINE_LOCATION,
+                        Manifest.permission.ACCESS_COARSE_LOCATION
+                });
+            }
+        });
+
+        etSearch.addTextChangedListener(new TextWatcher() {
+            @Override
+            public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+
+            @Override
+            public void onTextChanged(CharSequence s, int start, int before, int count) {}
+
+            @Override
+            public void afterTextChanged(Editable s) {
+                cancelPendingSearch();
+                String query = s != null ? s.toString().trim() : "";
+                if (query.length() < 2) {
+                    progressSearch.setVisibility(View.GONE);
+                    tvStatus.setVisibility(View.GONE);
+                    resultAdapter.submitList(new ArrayList<>());
+                    return;
+                }
+
+                pendingSearchRunnable = () -> {
+                    progressSearch.setVisibility(View.VISIBLE);
+                    tvStatus.setVisibility(View.GONE);
+                    activeSearchCall = weatherRepository.searchLocations(query, new WeatherRepository.LocationSearchCallback() {
+                        @Override
+                        public void onResults(@NonNull List<WeatherApiModels.LocationSearchResult> results) {
+                            if (!dialog.isShowing() || isFinishing() || isDestroyed()) return;
+                            progressSearch.setVisibility(View.GONE);
+                            resultAdapter.submitList(results);
+                            if (results.isEmpty()) {
+                                tvStatus.setText("No matching places found.");
+                                tvStatus.setVisibility(View.VISIBLE);
+                            } else {
+                                tvStatus.setVisibility(View.GONE);
+                            }
+                        }
+
+                        @Override
+                        public void onError(@NonNull String message) {
+                            if (!dialog.isShowing() || isFinishing() || isDestroyed()) return;
+                            progressSearch.setVisibility(View.GONE);
+                            tvStatus.setText(message);
+                            tvStatus.setVisibility(View.VISIBLE);
+                        }
+                    });
+                };
+                mainHandler.postDelayed(pendingSearchRunnable, 320L);
+            }
+        });
+
+        dialog.setOnDismissListener(d -> cancelPendingSearch());
+        dialog.show();
+    }
+
+    private void cancelPendingSearch() {
+        if (pendingSearchRunnable != null) {
+            mainHandler.removeCallbacks(pendingSearchRunnable);
+            pendingSearchRunnable = null;
+        }
+        if (activeSearchCall != null) {
+            activeSearchCall.cancel();
+            activeSearchCall = null;
+        }
+    }
+
+    private void stylePill(@NonNull TextView view, int bgColor, int textColor, int radiusDp) {
         GradientDrawable bg = new GradientDrawable();
-        bg.setCornerRadius(UiUtils.dpToPx(this, 10));
+        bg.setCornerRadius(UiUtils.dpToPx(this, radiusDp));
         bg.setColor(bgColor);
         view.setBackground(bg);
         view.setTextColor(textColor);
     }
 
+    // ── Location Search Results Adapter ───────────────────────────────────────────────
+
+    private interface OnLocationPickedListener {
+        void onLocationPicked(@NonNull WeatherApiModels.LocationSearchResult result);
+    }
+
+    private static class LocationResultAdapter extends RecyclerView.Adapter<LocationResultAdapter.LocVH> {
+        private final List<WeatherApiModels.LocationSearchResult> items = new ArrayList<>();
+        private final OnLocationPickedListener listener;
+
+        LocationResultAdapter(@NonNull OnLocationPickedListener listener) {
+            this.listener = listener;
+        }
+
+        void submitList(@NonNull List<WeatherApiModels.LocationSearchResult> list) {
+            items.clear();
+            items.addAll(list);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public LocVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View v = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_weather_location_result, parent, false);
+            return new LocVH(v);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull LocVH holder, int position) {
+            WeatherApiModels.LocationSearchResult r = items.get(position);
+            holder.tvName.setText(!TextUtils.isEmpty(r.name) ? r.name : "");
+
+            String region = r.region != null ? r.region.trim() : "";
+            String country = r.country != null ? r.country.trim() : "";
+            String sub;
+            if (!region.isEmpty() && !country.isEmpty() && !region.equalsIgnoreCase(country)) {
+                sub = region + ", " + country;
+            } else {
+                sub = !region.isEmpty() ? region : country;
+            }
+            holder.tvRegion.setText(sub);
+            holder.tvRegion.setVisibility(TextUtils.isEmpty(sub) ? View.GONE : View.VISIBLE);
+
+            holder.row.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                listener.onLocationPicked(r);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+
+        static class LocVH extends RecyclerView.ViewHolder {
+            final View row;
+            final TextView tvName;
+            final TextView tvRegion;
+
+            LocVH(@NonNull View itemView) {
+                super(itemView);
+                row = itemView.findViewById(R.id.rowLocationResult);
+                tvName = itemView.findViewById(R.id.tvLocResultName);
+                tvRegion = itemView.findViewById(R.id.tvLocResultRegion);
+            }
+        }
+    }
+
     // ── Hourly Spray & Micro-climate Adapter ──────────────────────────────────────────
+
+    private interface OnHourClickListener {
+        void onHourSelected(@NonNull WeatherApiModels.HourPoint hourPoint, boolean isNow);
+    }
 
     private class HourlyAdapter extends RecyclerView.Adapter<HourlyAdapter.HourVH> {
         private final List<WeatherApiModels.HourPoint> items = new ArrayList<>();
-        private int highlightPos = -1;
+        private final OnHourClickListener listener;
+        private int nowPos = -1;
+        private int selectedPos = -1;
 
-        void submitList(@NonNull List<WeatherApiModels.HourPoint> list, int highlightPos) {
+        HourlyAdapter(@NonNull OnHourClickListener listener) {
+            this.listener = listener;
+        }
+
+        void submitList(@NonNull List<WeatherApiModels.HourPoint> list, int nowPos, int selectedPos) {
             items.clear();
             items.addAll(list);
-            this.highlightPos = highlightPos;
+            this.nowPos = nowPos;
+            this.selectedPos = selectedPos;
             notifyDataSetChanged();
         }
 
@@ -701,10 +1092,11 @@ public class WeatherActivity extends AppCompatActivity {
         @Override
         public void onBindViewHolder(@NonNull HourVH holder, int position) {
             WeatherApiModels.HourPoint h = items.get(position);
-            boolean isNow = position == highlightPos;
+            boolean isNow = position == nowPos;
+            boolean isSelected = position == selectedPos;
 
             holder.tvTime.setText(isNow ? "Now" : WeatherFormatter.extractShortTime(h.time));
-            holder.tvTime.setTextColor(isNow ? Color.parseColor("#059669") : Color.parseColor("#64748B"));
+            holder.tvTime.setTextColor(isNow || isSelected ? Color.parseColor("#059669") : Color.parseColor("#64748B"));
 
             WeatherFormatter.WeatherVisual visual = WeatherFormatter.resolveHourVisual(h);
             holder.tvEmoji.setText(visual.emoji);
@@ -721,15 +1113,28 @@ public class WeatherActivity extends AppCompatActivity {
             holder.tvDeltaT.setText(String.format(Locale.US, "ΔT %.1f°", h.deltaT));
 
             String sprayText = WeatherFormatter.formatSprayStatus(h.spray);
-            holder.tvSprayBadge.setText(sprayText);
+            holder.tvSprayBadge.setText("Poor".equalsIgnoreCase(sprayText) ? "Hold" : sprayText);
             stylePill(
                     holder.tvSprayBadge,
                     WeatherFormatter.resolveSprayBgColor(h.spray),
-                    WeatherFormatter.resolveSprayTextColor(h.spray)
+                    WeatherFormatter.resolveSprayTextColor(h.spray),
+                    9
             );
 
-            holder.card.setStrokeColor(Color.parseColor(isNow ? "#10B981" : "#E2E8F0"));
-            holder.card.setStrokeWidth(UiUtils.dpToPx(WeatherActivity.this, isNow ? 2 : 1));
+            holder.card.setStrokeColor(Color.parseColor(isSelected ? "#059669" : (isNow ? "#6EE7B7" : "#E2E8F0")));
+            holder.card.setStrokeWidth(UiUtils.dpToPx(WeatherActivity.this, isSelected ? 2 : 1));
+            holder.card.setCardBackgroundColor(Color.parseColor(isSelected ? "#F0FDF4" : "#FFFFFF"));
+
+            holder.card.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                int pos = holder.getBindingAdapterPosition();
+                if (pos == RecyclerView.NO_POSITION || pos >= items.size()) return;
+                int prev = selectedPos;
+                selectedPos = pos;
+                if (prev >= 0 && prev < items.size()) notifyItemChanged(prev);
+                notifyItemChanged(pos);
+                listener.onHourSelected(items.get(pos), pos == nowPos);
+            });
         }
 
         @Override
@@ -769,6 +1174,8 @@ public class WeatherActivity extends AppCompatActivity {
         private final List<WeatherApiModels.ForecastDay> items = new ArrayList<>();
         private final OnDayClickListener listener;
         private int selectedIndex = 0;
+        private double weekMinTemp = 0.0;
+        private double weekMaxTemp = 30.0;
 
         DailyAdapter(@NonNull OnDayClickListener listener) {
             this.listener = listener;
@@ -778,12 +1185,27 @@ public class WeatherActivity extends AppCompatActivity {
             items.clear();
             items.addAll(list);
             this.selectedIndex = selectedIndex;
+
+            double min = Double.POSITIVE_INFINITY;
+            double max = Double.NEGATIVE_INFINITY;
+            for (WeatherApiModels.ForecastDay f : list) {
+                if (f != null && f.day != null) {
+                    if (f.day.minTempC < min) min = f.day.minTempC;
+                    if (f.day.maxTempC > max) max = f.day.maxTempC;
+                }
+            }
+            if (Double.isFinite(min) && Double.isFinite(max)) {
+                weekMinTemp = min;
+                weekMaxTemp = max;
+            }
             notifyDataSetChanged();
         }
 
         void setSelectedIndex(int index) {
+            int prev = this.selectedIndex;
             this.selectedIndex = index;
-            notifyDataSetChanged();
+            if (prev >= 0 && prev < items.size()) notifyItemChanged(prev);
+            if (index >= 0 && index < items.size()) notifyItemChanged(index);
         }
 
         @NonNull
@@ -805,25 +1227,32 @@ public class WeatherActivity extends AppCompatActivity {
             if (day != null) {
                 WeatherFormatter.WeatherVisual visual = WeatherFormatter.resolveDayVisual(day);
                 holder.tvEmoji.setText(visual.emoji);
-                holder.tvRain.setText(String.format(Locale.US, "%.1f mm", day.rainMm));
-                holder.tvGdd.setText(String.format(Locale.US, "GDD %.1f", day.gdd));
+
+                if (day.rainMm >= 0.1) {
+                    holder.tvRain.setText(String.format(Locale.US, "%.1f mm", day.rainMm));
+                    holder.tvRain.setTextColor(Color.parseColor("#0369A1"));
+                } else {
+                    holder.tvRain.setText("Dry");
+                    holder.tvRain.setTextColor(Color.parseColor("#94A3B8"));
+                }
+
                 holder.tvHigh.setText(String.format(Locale.US, "%.0f°", day.maxTempC));
                 holder.tvLow.setText(String.format(Locale.US, "%.0f°", day.minTempC));
+                holder.tempRangeBar.setRange(day.minTempC, day.maxTempC, weekMinTemp, weekMaxTemp);
 
-                double totalUsable = day.sprayGoodHours + day.sprayMarginalHours;
                 if (day.sprayGoodHours > 0) {
                     holder.tvSprayPill.setText(String.format(Locale.US, "%.0fh good", day.sprayGoodHours));
-                    stylePill(holder.tvSprayPill, Color.parseColor("#ECFDF5"), Color.parseColor("#047857"));
+                    stylePill(holder.tvSprayPill, Color.parseColor("#ECFDF5"), Color.parseColor("#047857"), 9);
                 } else if (day.sprayMarginalHours > 0) {
                     holder.tvSprayPill.setText(String.format(Locale.US, "%.0fh marg.", day.sprayMarginalHours));
-                    stylePill(holder.tvSprayPill, Color.parseColor("#FFFBEB"), Color.parseColor("#B45309"));
+                    stylePill(holder.tvSprayPill, Color.parseColor("#FFFBEB"), Color.parseColor("#B45309"), 9);
                 } else {
-                    holder.tvSprayPill.setText(totalUsable <= 0 ? "No spray" : "Poor");
-                    stylePill(holder.tvSprayPill, Color.parseColor("#FFF1F2"), Color.parseColor("#BE123C"));
+                    holder.tvSprayPill.setText("Hold");
+                    stylePill(holder.tvSprayPill, Color.parseColor("#FFF1F2"), Color.parseColor("#BE123C"), 9);
                 }
             }
 
-            holder.card.setStrokeColor(Color.parseColor(selected ? "#10B981" : "#E2E8F0"));
+            holder.card.setStrokeColor(Color.parseColor(selected ? "#059669" : "#E2E8F0"));
             holder.card.setStrokeWidth(UiUtils.dpToPx(WeatherActivity.this, selected ? 2 : 1));
             holder.card.setCardBackgroundColor(Color.parseColor(selected ? "#F0FDF4" : "#FFFFFF"));
 
@@ -847,8 +1276,8 @@ public class WeatherActivity extends AppCompatActivity {
             final TextView tvDayDate;
             final TextView tvEmoji;
             final TextView tvRain;
-            final TextView tvGdd;
             final TextView tvSprayPill;
+            final TempRangeBarView tempRangeBar;
             final TextView tvHigh;
             final TextView tvLow;
 
@@ -859,8 +1288,8 @@ public class WeatherActivity extends AppCompatActivity {
                 tvDayDate = itemView.findViewById(R.id.tvDayDate);
                 tvEmoji = itemView.findViewById(R.id.tvDayEmoji);
                 tvRain = itemView.findViewById(R.id.tvDayRain);
-                tvGdd = itemView.findViewById(R.id.tvDayGdd);
                 tvSprayPill = itemView.findViewById(R.id.tvDaySprayPill);
+                tempRangeBar = itemView.findViewById(R.id.tempRangeBar);
                 tvHigh = itemView.findViewById(R.id.tvDayHighTemp);
                 tvLow = itemView.findViewById(R.id.tvDayLowTemp);
             }

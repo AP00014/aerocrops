@@ -359,7 +359,7 @@ public final class FarmToolsBottomSheet {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
                 ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
                 if (cm != null && !TextUtils.isEmpty(latestCopySummary[0])) {
-                    cm.setPrimaryClip(ClipData.newPlainText("AeroCrop Calculator", latestCopySummary[0]));
+                    cm.setPrimaryClip(ClipData.newPlainText("Cropvix Calculator", latestCopySummary[0]));
                     btnCopy.setText("Copied");
                     btnCopy.setTextColor(Color.parseColor("#059669"));
                     btnCopy.postDelayed(() -> {
