@@ -99,8 +99,10 @@
         app:layout_constraintTop_toBottomOf="@+id/top_bar">
 
         <LinearLayout
+            android:id="@+id/layout_home_scroll_content"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:animateLayoutChanges="true"
             android:orientation="vertical"
             android:paddingHorizontal="24dp"
             android:paddingTop="4dp">
@@ -638,7 +640,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/row_tool_fertilizer"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -651,7 +653,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="12dp">
@@ -725,7 +727,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/row_tool_pesticide"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -738,7 +740,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="12dp">
@@ -812,7 +814,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/row_tool_farming"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -825,7 +827,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="12dp">
@@ -943,7 +945,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/crop_chip_rice"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -956,7 +958,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="11dp">
@@ -1029,7 +1031,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/crop_chip_maize"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -1042,7 +1044,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="11dp">
@@ -1115,7 +1117,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/crop_chip_tomato"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -1128,7 +1130,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="11dp">
@@ -1206,7 +1208,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/crop_chip_pepper"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -1219,7 +1221,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="11dp">
@@ -1292,7 +1294,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/crop_chip_onion"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -1305,7 +1307,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="11dp">
@@ -1378,7 +1380,7 @@
                             <com.google.android.material.card.MaterialCardView
                                 android:id="@+id/crop_chip_cassava"
                                 android:layout_width="0dp"
-                                android:layout_height="match_parent"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
                                 android:clickable="true"
                                 android:focusable="true"
@@ -1391,7 +1393,7 @@
 
                                 <LinearLayout
                                     android:layout_width="match_parent"
-                                    android:layout_height="match_parent"
+                                    android:layout_height="wrap_content"
                                     android:orientation="vertical"
                                     android:paddingHorizontal="11dp"
                                     android:paddingVertical="11dp">

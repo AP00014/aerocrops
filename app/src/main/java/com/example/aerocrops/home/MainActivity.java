@@ -190,9 +190,9 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupFarmToolsAndCropsDropdowns() {
-        ViewGroup transitionRoot = findViewById(R.id.layout_leaf_status);
+        ViewGroup scrollContent = findViewById(R.id.layout_home_scroll_content);
+        ViewGroup transitionRoot = scrollContent != null ? scrollContent : findViewById(R.id.layout_leaf_status);
         FastOutSlowInInterpolator ease = new FastOutSlowInInterpolator();
-        float slideOffsetPx = UiUtils.dpToPx(this, 8);
 
         // ── Farm Tools Card & Horizontal 3-Card Dropdown ──
         MaterialCardView cardFarmTools = findViewById(R.id.card_farm_tools);
@@ -203,7 +203,6 @@ public class MainActivity extends AppCompatActivity {
         View rowFertilizer = findViewById(R.id.row_tool_fertilizer);
         View rowPesticide = findViewById(R.id.row_tool_pesticide);
         View rowFarming = findViewById(R.id.row_tool_farming);
-        View[] toolCards = new View[]{rowFertilizer, rowPesticide, rowFarming};
 
         // ── Select Crop Card & Full-Width 2x3 Card Dropdown ──
         MaterialCardView cardSelectCrop = findViewById(R.id.card_ai_engine);
@@ -218,7 +217,6 @@ public class MainActivity extends AppCompatActivity {
         View chipPepper = findViewById(R.id.crop_chip_pepper);
         View chipOnion = findViewById(R.id.crop_chip_onion);
         View chipCassava = findViewById(R.id.crop_chip_cassava);
-        View[] cropCards = new View[]{chipRice, chipMaize, chipTomato, chipPepper, chipOnion, chipCassava};
 
         Runnable collapseFarmTools = () -> {
             if (farmToolsDropdown != null) farmToolsDropdown.setVisibility(View.GONE);
@@ -250,8 +248,9 @@ public class MainActivity extends AppCompatActivity {
                 boolean expanding = farmToolsDropdown.getVisibility() != View.VISIBLE;
 
                 if (transitionRoot != null) {
+                    TransitionManager.endTransitions(transitionRoot);
                     AutoTransition transition = new AutoTransition();
-                    transition.setDuration(240L);
+                    transition.setDuration(220L);
                     transition.setInterpolator(ease);
                     TransitionManager.beginDelayedTransition(transitionRoot, transition);
                 }
@@ -260,13 +259,10 @@ public class MainActivity extends AppCompatActivity {
                     collapseCrops.run();
                 }
 
+                farmToolsDropdown.setAlpha(1f);
                 farmToolsDropdown.setVisibility(expanding ? View.VISIBLE : View.GONE);
                 cardFarmTools.setStrokeColor(Color.parseColor(expanding ? "#10B981" : "#E2E8F0"));
                 cardFarmTools.setStrokeWidth(UiUtils.dpToPx(this, expanding ? 2 : 1));
-
-                if (expanding) {
-                    animateCardsStaggered(toolCards, slideOffsetPx, 45L, ease);
-                }
 
                 if (tvToolsToggleLabel != null) {
                     tvToolsToggleLabel.setText(expanding ? "Hide Tools" : "Open Tools");
@@ -287,8 +283,9 @@ public class MainActivity extends AppCompatActivity {
                 boolean expanding = cropsDropdown.getVisibility() != View.VISIBLE;
 
                 if (transitionRoot != null) {
+                    TransitionManager.endTransitions(transitionRoot);
                     AutoTransition transition = new AutoTransition();
-                    transition.setDuration(240L);
+                    transition.setDuration(220L);
                     transition.setInterpolator(ease);
                     TransitionManager.beginDelayedTransition(transitionRoot, transition);
                 }
@@ -297,13 +294,10 @@ public class MainActivity extends AppCompatActivity {
                     collapseFarmTools.run();
                 }
 
+                cropsDropdown.setAlpha(1f);
                 cropsDropdown.setVisibility(expanding ? View.VISIBLE : View.GONE);
                 cardSelectCrop.setStrokeColor(Color.parseColor(expanding ? "#10B981" : "#E2E8F0"));
                 cardSelectCrop.setStrokeWidth(UiUtils.dpToPx(this, expanding ? 2 : 1));
-
-                if (expanding) {
-                    animateCardsStaggered(cropCards, slideOffsetPx, 32L, ease);
-                }
 
                 if (tvCropsToggleLabel != null) {
                     tvCropsToggleLabel.setText(expanding ? "Hide Crops" : "Browse");
@@ -356,28 +350,6 @@ public class MainActivity extends AppCompatActivity {
             }
             ScannerActivity.launchForSector(MainActivity.this, null, null, null, cropName);
         });
-    }
-
-    private static void animateCardsStaggered(
-            View[] cards,
-            float slideOffsetPx,
-            long staggerMs,
-            FastOutSlowInInterpolator ease
-    ) {
-        for (int i = 0; i < cards.length; i++) {
-            View card = cards[i];
-            if (card == null) continue;
-            card.animate().cancel();
-            card.setAlpha(0f);
-            card.setTranslationY(slideOffsetPx);
-            card.animate()
-                    .alpha(1f)
-                    .translationY(0f)
-                    .setStartDelay(i * staggerMs)
-                    .setDuration(220L)
-                    .setInterpolator(ease)
-                    .start();
-        }
     }
 
     private void redirectToLogin() {
