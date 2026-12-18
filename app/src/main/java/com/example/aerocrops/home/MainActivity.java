@@ -1,9 +1,14 @@
 package com.example.aerocrops.home;
 
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
 import android.text.TextUtils;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
+import android.view.ViewGroup;
+import android.widget.ImageView;
+import android.widget.TextView;
 import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
@@ -13,9 +18,13 @@ import androidx.appcompat.app.AppCompatActivity;
 import androidx.core.graphics.Insets;
 import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
+import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
+import androidx.transition.AutoTransition;
+import androidx.transition.TransitionManager;
 
 import com.example.aerocrops.R;
 import com.example.aerocrops.auth.loginPage;
+import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.fields.FieldsActivity;
 import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
@@ -26,6 +35,7 @@ import com.example.aerocrops.profile.ProfileActivity;
 import com.example.aerocrops.scanner.DiagnosticReportActivity;
 import com.example.aerocrops.scanner.RecentScansActivity;
 import com.example.aerocrops.scanner.ScannerActivity;
+import com.google.android.material.card.MaterialCardView;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -137,22 +147,8 @@ public class MainActivity extends AppCompatActivity {
     }
 
     private void setupDashboardInteractions() {
-        View layoutWelcome = findViewById(R.id.layout_welcome);
-        if (layoutWelcome != null) {
-            layoutWelcome.postDelayed(() -> {
-                if (isFinishing() || isDestroyed()) return;
-                layoutWelcome.animate()
-                        .alpha(0f)
-                        .setDuration(500)
-                        .withEndAction(() -> layoutWelcome.setVisibility(View.GONE))
-                        .start();
-            }, 3500);
-        }
-
         View.OnClickListener openProfile = v -> ProfileActivity.launch(MainActivity.this);
-        View avatar = findViewById(R.id.card_profile_avatar);
         View navProfile = findViewById(R.id.nav_profile);
-        if (avatar != null) avatar.setOnClickListener(openProfile);
         if (navProfile != null) navProfile.setOnClickListener(openProfile);
 
         View navFields = findViewById(R.id.nav_fields);
@@ -160,11 +156,11 @@ public class MainActivity extends AppCompatActivity {
             navFields.setOnClickListener(v -> FieldsActivity.launch(MainActivity.this));
         }
 
-        View navMissions = findViewById(R.id.nav_missions);
-        if (navMissions != null) {
-            navMissions.setOnClickListener(v -> Toast.makeText(
+        View navCommunity = findViewById(R.id.nav_community);
+        if (navCommunity != null) {
+            navCommunity.setOnClickListener(v -> Toast.makeText(
                     MainActivity.this,
-                    "Drone missions will be added later — use Scan for phone camera leaf checks.",
+                    "AeroCrop Community coming soon — connect & share crop insights with growers!",
                     Toast.LENGTH_SHORT
             ).show());
         }
@@ -174,10 +170,7 @@ public class MainActivity extends AppCompatActivity {
             notifications.setOnClickListener(v -> FieldAlertsSheet.show(MainActivity.this));
         }
 
-        View cardFarmHealth = findViewById(R.id.card_farm_health);
-        if (cardFarmHealth != null) {
-            cardFarmHealth.setOnClickListener(v -> FieldsActivity.launch(MainActivity.this));
-        }
+        setupFarmToolsDropdown();
 
         View cardAiEngine = findViewById(R.id.card_ai_engine);
         if (cardAiEngine != null) {
@@ -197,6 +190,68 @@ public class MainActivity extends AppCompatActivity {
                 } else {
                     RecentScansActivity.launch(MainActivity.this);
                 }
+            });
+        }
+    }
+
+    private void setupFarmToolsDropdown() {
+        MaterialCardView cardFarmTools = findViewById(R.id.card_farm_tools);
+        View dropdownCard = findViewById(R.id.card_farm_tools_dropdown);
+        ImageView ivChevron = findViewById(R.id.iv_farm_tools_chevron);
+        TextView tvToggleLabel = findViewById(R.id.tv_farm_tools_toggle_label);
+        ViewGroup transitionRoot = findViewById(R.id.layout_leaf_status);
+
+        if (cardFarmTools != null && dropdownCard != null) {
+            FastOutSlowInInterpolator ease = new FastOutSlowInInterpolator();
+            cardFarmTools.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                boolean expanding = dropdownCard.getVisibility() != View.VISIBLE;
+
+                if (transitionRoot != null) {
+                    AutoTransition transition = new AutoTransition();
+                    transition.setDuration(240L);
+                    transition.setInterpolator(ease);
+                    TransitionManager.beginDelayedTransition(transitionRoot, transition);
+                }
+
+                dropdownCard.setVisibility(expanding ? View.VISIBLE : View.GONE);
+                cardFarmTools.setStrokeColor(Color.parseColor(expanding ? "#10B981" : "#E2E8F0"));
+                cardFarmTools.setStrokeWidth(UiUtils.dpToPx(this, expanding ? 2 : 1));
+
+                if (tvToggleLabel != null) {
+                    tvToggleLabel.setText(expanding ? "Hide Tools" : "Open Tools");
+                }
+                if (ivChevron != null) {
+                    ivChevron.animate()
+                            .rotation(expanding ? 180f : 0f)
+                            .setDuration(220L)
+                            .setInterpolator(ease)
+                            .start();
+                }
+            });
+        }
+
+        View rowFertilizer = findViewById(R.id.row_tool_fertilizer);
+        if (rowFertilizer != null) {
+            rowFertilizer.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.FERTILIZER);
+            });
+        }
+
+        View rowPesticide = findViewById(R.id.row_tool_pesticide);
+        if (rowPesticide != null) {
+            rowPesticide.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.PESTICIDE);
+            });
+        }
+
+        View rowFarming = findViewById(R.id.row_tool_farming);
+        if (rowFarming != null) {
+            rowFarming.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                FarmToolsBottomSheet.show(MainActivity.this, FarmToolsBottomSheet.ToolType.FARMING);
             });
         }
     }

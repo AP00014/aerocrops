@@ -50,6 +50,18 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
     public RecentScansAdapter(@NonNull Context context, @Nullable ScanClickListener listener) {
         this.context = context;
         this.listener = listener;
+        setHasStableIds(true);
+    }
+
+    @Override
+    public long getItemId(int position) {
+        if (position >= 0 && position < scanList.size()) {
+            DashboardModels.ScanRecord scan = scanList.get(position);
+            if (scan != null && scan.id != null) {
+                return scan.id.hashCode();
+            }
+        }
+        return position;
     }
 
     public void setScanList(@Nullable List<DashboardModels.ScanRecord> scans) {
@@ -154,76 +166,132 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
         DashboardModels.ScanRecord scan = scanList.get(position);
         if (scan == null) return;
 
+        // Deterministic Masonry Height Staggering (fixed per scan ID, no shifting)
+        int[] heights = new int[]{240, 165, 205, 275, 175, 225};
+        int hash = scan.id != null ? Math.abs(scan.id.hashCode()) : position;
+        int targetHeightPx = UiUtils.dpToPx(context, heights[hash % heights.length]);
+        ViewGroup.LayoutParams params = holder.cardContainer.getLayoutParams();
+        if (params != null && params.height != targetHeightPx) {
+            params.height = targetHeightPx;
+            holder.cardContainer.setLayoutParams(params);
+        }
+
         // 1. Stream real user photo from Supabase Storage
         RemoteImageLoader.load(holder.ivScanThumb, scan.imageUrl, 512, 0);
 
         // 2. Primary Crop Name + Secondary Sector / Mode Line
-        holder.tvCropName.setText(resolveCropName(scan));
+        if (holder.tvCropName != null) {
+            holder.tvCropName.setText(resolveCropName(scan));
+        }
 
-        String sectorLabel = resolveLocationLabel(scan);
-        if (TextUtils.isEmpty(sectorLabel)) {
-            holder.tvSectorLabel.setVisibility(View.GONE);
-        } else {
-            holder.tvSectorLabel.setVisibility(View.VISIBLE);
-            holder.tvSectorLabel.setText(sectorLabel);
+        if (holder.tvSectorLabel != null) {
+            String sectorLabel = resolveLocationLabel(scan);
+            if (TextUtils.isEmpty(sectorLabel)) {
+                holder.tvSectorLabel.setVisibility(View.GONE);
+            } else {
+                holder.tvSectorLabel.setVisibility(View.VISIBLE);
+                holder.tvSectorLabel.setText(sectorLabel);
+            }
         }
 
         // 3. Relative Timestamp & Precision Metric Micro-Pill (NDVI / Confidence)
-        String relTime = TimeFormatUtils.formatRelativeTime(scan.createdAt);
-        holder.tvTimeAgo.setText(TextUtils.isEmpty(relTime) ? "Just now" : relTime);
+        if (holder.tvTimeAgo != null) {
+            String relTime = TimeFormatUtils.formatRelativeTime(scan.createdAt);
+            holder.tvTimeAgo.setText(TextUtils.isEmpty(relTime) ? "Just now" : relTime);
+        }
 
-        String metricLabel = resolveMetricBadge(scan);
-        if (TextUtils.isEmpty(metricLabel)) {
-            holder.tvMetricBadge.setVisibility(View.GONE);
-        } else {
-            holder.tvMetricBadge.setVisibility(View.VISIBLE);
-            holder.tvMetricBadge.setText(metricLabel);
+        if (holder.tvMetricBadge != null) {
+            String metricLabel = resolveMetricBadge(scan);
+            if (TextUtils.isEmpty(metricLabel)) {
+                holder.tvMetricBadge.setVisibility(View.GONE);
+            } else {
+                holder.tvMetricBadge.setVisibility(View.VISIBLE);
+                holder.tvMetricBadge.setText(metricLabel);
+            }
         }
 
         // 4. 3-Tier Semantic Severity Status Pill
-        String severity = resolveSeverity(scan);
-        String condition = scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.condition)
-                ? scan.diagnosis.condition.trim()
-                : "Healthy";
+        if (holder.tvStatusText != null && holder.dotStatus != null) {
+            String severity = resolveSeverity(scan);
+            String condition = scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.condition)
+                    ? scan.diagnosis.condition.trim()
+                    : "Healthy";
 
-        String lowerSev = severity.toLowerCase(Locale.US);
-        boolean isHealthy = "healthy".equals(lowerSev) || "none".equals(lowerSev)
-                || "healthy".equalsIgnoreCase(condition)
-                || "healthy foliage".equalsIgnoreCase(condition);
+            String lowerSev = severity.toLowerCase(Locale.US);
+            boolean isHealthy = "healthy".equals(lowerSev) || "none".equals(lowerSev)
+                    || "healthy".equalsIgnoreCase(condition)
+                    || "healthy foliage".equalsIgnoreCase(condition);
 
-        if (isHealthy) {
-            holder.tvStatusText.setText("Healthy");
-            holder.tvStatusText.setTextColor(Color.parseColor("#059669"));
-            holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_emerald);
-        } else {
-            holder.tvStatusText.setText(condition);
-            holder.tvStatusText.setTextColor(UiUtils.getSeverityColor(severity));
-            if ("critical".equals(lowerSev) || "high".equals(lowerSev)) {
-                holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_red);
+            if (isHealthy) {
+                holder.tvStatusText.setText("Healthy");
+                holder.tvStatusText.setTextColor(Color.parseColor("#059669"));
+                holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_emerald);
             } else {
-                holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_amber);
+                holder.tvStatusText.setText(condition);
+                holder.tvStatusText.setTextColor(UiUtils.getSeverityColor(severity));
+                if ("critical".equals(lowerSev) || "high".equals(lowerSev)) {
+                    holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_red);
+                } else {
+                    holder.dotStatus.setBackgroundResource(R.drawable.ic_status_dot_amber);
+                }
             }
         }
 
-        // 5. Selection Mode Overlay & Emerald Stroke Feedback
+        // 5. Selection Mode Overlay, Animated Badge & Emerald Stroke Feedback
         boolean isSelected = scan.id != null && selectedScanIds.contains(scan.id);
+
         if (isSelectionMode) {
-            holder.layoutSelectionCheck.setVisibility(View.VISIBLE);
-            if (isSelected) {
-                holder.cardContainer.setStrokeColor(Color.parseColor("#10B981"));
-                holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 2));
-                holder.layoutSelectionCheck.setBackgroundResource(R.drawable.bg_selection_check_selected);
-                holder.ivCheckIcon.setVisibility(View.VISIBLE);
-            } else {
-                holder.cardContainer.setStrokeColor(Color.parseColor("#E2E8F0"));
-                holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 1));
-                holder.layoutSelectionCheck.setBackgroundResource(R.drawable.bg_selection_check_unselected);
-                holder.ivCheckIcon.setVisibility(View.GONE);
+            if (holder.layoutSelectionCheck != null) {
+                holder.layoutSelectionCheck.setVisibility(View.VISIBLE);
+                if (isSelected) {
+                    holder.cardContainer.setStrokeColor(Color.parseColor("#059669"));
+                    holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 3));
+                    holder.layoutSelectionCheck.setBackgroundResource(R.drawable.bg_selection_check_selected);
+                    
+                    if (holder.ivCheckIcon != null) {
+                        if (holder.ivCheckIcon.getVisibility() != View.VISIBLE) {
+                            holder.ivCheckIcon.setVisibility(View.VISIBLE);
+                            holder.ivCheckIcon.setScaleX(0.3f);
+                            holder.ivCheckIcon.setScaleY(0.3f);
+                            holder.ivCheckIcon.animate()
+                                    .scaleX(1.0f)
+                                    .scaleY(1.0f)
+                                    .setDuration(180L)
+                                    .setInterpolator(FAST_OUT_SLOW_IN)
+                                    .start();
+                        } else {
+                            holder.ivCheckIcon.setVisibility(View.VISIBLE);
+                            holder.ivCheckIcon.setScaleX(1.0f);
+                            holder.ivCheckIcon.setScaleY(1.0f);
+                        }
+                    }
+
+                    if (holder.viewSelectionScrim != null) {
+                        holder.viewSelectionScrim.setVisibility(View.VISIBLE);
+                        holder.viewSelectionScrim.setAlpha(1.0f);
+                    }
+                } else {
+                    holder.cardContainer.setStrokeWidth(0);
+                    holder.layoutSelectionCheck.setBackgroundResource(R.drawable.bg_selection_check_unselected);
+                    if (holder.ivCheckIcon != null) {
+                        holder.ivCheckIcon.setVisibility(View.GONE);
+                    }
+                    if (holder.viewSelectionScrim != null) {
+                        holder.viewSelectionScrim.setVisibility(View.GONE);
+                    }
+                }
             }
         } else {
-            holder.layoutSelectionCheck.setVisibility(View.GONE);
-            holder.cardContainer.setStrokeColor(Color.parseColor("#E2E8F0"));
-            holder.cardContainer.setStrokeWidth(UiUtils.dpToPx(context, 1));
+            if (holder.layoutSelectionCheck != null) {
+                holder.layoutSelectionCheck.setVisibility(View.GONE);
+            }
+            if (holder.ivCheckIcon != null) {
+                holder.ivCheckIcon.setVisibility(View.GONE);
+            }
+            if (holder.viewSelectionScrim != null) {
+                holder.viewSelectionScrim.setVisibility(View.GONE);
+            }
+            holder.cardContainer.setStrokeWidth(0);
         }
 
         // 6. Tactile 0.97f Press-Scale Spring & Click Handlers
@@ -349,13 +417,18 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
     }
 
     private void toggleSelection(DashboardModels.ScanRecord scan) {
-        if (scan.id == null) return;
+        if (scan == null || scan.id == null) return;
+        int index = scanList.indexOf(scan);
         if (selectedScanIds.contains(scan.id)) {
             selectedScanIds.remove(scan.id);
         } else {
             selectedScanIds.add(scan.id);
         }
-        notifyDataSetChanged();
+        if (index >= 0) {
+            notifyItemChanged(index);
+        } else {
+            notifyDataSetChanged();
+        }
         if (listener != null) {
             listener.onSelectionChanged(selectedScanIds.size());
         }
@@ -364,6 +437,7 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
     static class ScanViewHolder extends RecyclerView.ViewHolder {
         final MaterialCardView cardContainer;
         final ImageView ivScanThumb;
+        final View viewSelectionScrim;
         final View layoutSelectionCheck;
         final ImageView ivCheckIcon;
         final View dotStatus;
@@ -377,14 +451,15 @@ public class RecentScansAdapter extends RecyclerView.Adapter<RecentScansAdapter.
             super(itemView);
             cardContainer = itemView.findViewById(R.id.cardScanContainer);
             ivScanThumb = itemView.findViewById(R.id.ivScanThumb);
+            viewSelectionScrim = itemView.findViewById(R.id.viewSelectionScrim);
             layoutSelectionCheck = itemView.findViewById(R.id.layoutSelectionCheck);
             ivCheckIcon = itemView.findViewById(R.id.ivCheckIcon);
-            dotStatus = itemView.findViewById(R.id.dotStatus);
-            tvStatusText = itemView.findViewById(R.id.tvStatusText);
-            tvCropName = itemView.findViewById(R.id.tvCropName);
-            tvSectorLabel = itemView.findViewById(R.id.tvSectorLabel);
-            tvTimeAgo = itemView.findViewById(R.id.tvTimeAgo);
-            tvMetricBadge = itemView.findViewById(R.id.tvMetricBadge);
+            dotStatus = null;
+            tvStatusText = null;
+            tvCropName = null;
+            tvSectorLabel = null;
+            tvTimeAgo = null;
+            tvMetricBadge = null;
         }
     }
 }

@@ -57,7 +57,7 @@
         <!-- Recent Scans / Gallery Screen -->
         <activity
             android:name=".scanner.RecentScansActivity"
-            android:exported="false"
+            android:exported="true"
             android:windowSoftInputMode="adjustResize" />
 
         <!-- Field Sectors Screen -->

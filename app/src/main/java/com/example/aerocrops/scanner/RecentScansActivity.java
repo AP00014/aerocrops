@@ -26,8 +26,8 @@ import androidx.core.view.WindowCompat;
 import androidx.core.view.WindowInsetsCompat;
 import androidx.core.view.WindowInsetsControllerCompat;
 import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
-import androidx.recyclerview.widget.GridLayoutManager;
 import androidx.recyclerview.widget.RecyclerView;
+import androidx.recyclerview.widget.StaggeredGridLayoutManager;
 import androidx.transition.AutoTransition;
 import androidx.transition.TransitionManager;
 
@@ -256,7 +256,8 @@ public class RecentScansActivity extends AppCompatActivity {
             }
         });
 
-        GridLayoutManager layoutManager = new GridLayoutManager(this, 2);
+        StaggeredGridLayoutManager layoutManager = new StaggeredGridLayoutManager(2, StaggeredGridLayoutManager.VERTICAL);
+        layoutManager.setGapStrategy(StaggeredGridLayoutManager.GAP_HANDLING_NONE);
         rvRecentScans.setLayoutManager(layoutManager);
         rvRecentScans.setAdapter(adapter);
         rvRecentScans.addOnScrollListener(new RecyclerView.OnScrollListener() {
@@ -265,7 +266,13 @@ public class RecentScansActivity extends AppCompatActivity {
                 if (dy <= 0 || isLoadingMore || !hasMoreScans || TextUtils.isEmpty(nextCursor)) return;
                 int visibleItemCount = layoutManager.getChildCount();
                 int totalItemCount = layoutManager.getItemCount();
-                int lastVisible = layoutManager.findLastVisibleItemPosition();
+                int[] lastPositions = layoutManager.findLastVisibleItemPositions(null);
+                int lastVisible = 0;
+                if (lastPositions != null) {
+                    for (int pos : lastPositions) {
+                        if (pos > lastVisible) lastVisible = pos;
+                    }
+                }
                 if (visibleItemCount > 0 && lastVisible >= totalItemCount - 4) {
                     loadMoreScansFromBackend();
                 }

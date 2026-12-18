@@ -6,5 +6,6 @@
     <string name="station">Station</string>
     <string name="fields">Fields</string>
     <string name="missions">Missions</string>
+    <string name="community">Community</string>
     <string name="profile">Profile</string>
 </resources>
