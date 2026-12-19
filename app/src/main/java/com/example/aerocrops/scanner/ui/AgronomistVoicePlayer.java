@@ -41,12 +41,14 @@ import retrofit2.Callback;
 import retrofit2.Response;
 
 /**
- * Low-latency Gemini 2.5 Neural TTS voice player:
- * 1. Sentence-chunked pipelining: synthesizes the opening 1–2 sentences first so speech starts fast
- *    while subsequent chunks download in the background.
- * 2. Background prefetch + in-flight coalescing: screens call prefetch() as soon as text appears
- *    so tapping Play starts from local WAV cache immediately (< 30ms).
- * 3. Graceful neural-scored local Android TTS fallback only when genuinely offline.
+ * Low-latency, gapless Gemini 2.5 Neural TTS voice player:
+ * 1. Short opening sentence chunk (~110 chars) + large continuation chunks (~480 chars) so
+ *    first speech starts fast and long reports need only 2 chunks total.
+ * 2. True parallel prefetch of ALL chunks immediately on screen open and on speak() with
+ *    in-flight request coalescing (zero duplicate requests).
+ * 3. Native Android MediaPlayer.setNextMediaPlayer() gapless chaining so chunk transitions
+ *    play straight through with 0ms pause.
+ * 4. Graceful local Android TTS fallback when offline.
  */
 public final class AgronomistVoicePlayer {
 
@@ -63,11 +65,11 @@ public final class AgronomistVoicePlayer {
         void onFailed();
     }
 
-    private static final int FIRST_CHUNK_MAX_CHARS = 135;
-    private static final int NEXT_CHUNK_MAX_CHARS = 340;
+    private static final int FIRST_CHUNK_MAX_CHARS = 110;
+    private static final int NEXT_CHUNK_MAX_CHARS = 480;
     private static final int MAX_TOTAL_CHARS = 1200;
 
-    private static final ExecutorService IO_EXECUTOR = Executors.newFixedThreadPool(2);
+    private static final ExecutorService IO_EXECUTOR = Executors.newFixedThreadPool(4);
     private static final Map<String, List<ChunkCallback>> IN_FLIGHT = new ConcurrentHashMap<>();
 
     private final Context appContext;
@@ -79,6 +81,11 @@ public final class AgronomistVoicePlayer {
 
     @Nullable
     private MediaPlayer mediaPlayer;
+    @Nullable
+    private MediaPlayer nextMediaPlayer;
+    private boolean nextPlayerChained = false;
+    private int nextPlayerIndex = -1;
+
     @Nullable
     private AudioManager audioManager;
     @Nullable
@@ -114,8 +121,8 @@ public final class AgronomistVoicePlayer {
     }
 
     /**
-     * Silently pre-warms the opening chunk (and then chunk 2) into local WAV cache so tapping Play
-     * starts speaking immediately with zero perceived wait.
+     * Silently pre-warms ALL chunks in parallel into local WAV cache as soon as the report opens
+     * so tapping Play starts speaking immediately (< 30ms) and reads straight through without pauses.
      */
     public void prefetch(@Nullable String rawText) {
         if (released || TextUtils.isEmpty(rawText)) return;
@@ -126,19 +133,9 @@ public final class AgronomistVoicePlayer {
         if (chunks.isEmpty()) return;
 
         String voice = sessionManager.getPreferredAiVoice();
-        fetchChunk(voice, chunks.get(0), new ChunkCallback() {
-            @Override
-            public void onReady(@NonNull File wavFile) {
-                if (!released && chunks.size() > 1) {
-                    fetchChunk(voice, chunks.get(1), null);
-                }
-            }
-
-            @Override
-            public void onFailed() {
-                // Silent prefetch failure; real tap will retry or fall back
-            }
-        });
+        for (String chunk : chunks) {
+            fetchChunk(voice, chunk, null);
+        }
     }
 
     public void speak(@Nullable String rawText) {
@@ -152,6 +149,11 @@ public final class AgronomistVoicePlayer {
         final String voice = sessionManager.getPreferredAiVoice();
         final List<String> chunks = splitIntoNaturalChunks(clean);
 
+        // Kick off ALL remaining chunks in parallel right away so they are ready before chunk 0 finishes
+        for (int i = 1; i < chunks.size(); i++) {
+            fetchChunk(voice, chunks.get(i), null);
+        }
+
         playChunkAt(gen, voice, chunks, 0, clean);
     }
 
@@ -164,7 +166,7 @@ public final class AgronomistVoicePlayer {
         isLoading = false;
         isPlaying = false;
         pendingFallbackText = null;
-        releaseMediaPlayer();
+        releaseAllPlayers();
         abandonAudioFocus();
         if (fallbackTts != null) {
             try {
@@ -195,11 +197,6 @@ public final class AgronomistVoicePlayer {
 
         String chunkText = chunks.get(index);
         File cached = resolveCacheFile(voice, chunkText);
-
-        // Immediately start pre-fetching the NEXT chunk in parallel so transitions are gapless
-        if (index + 1 < chunks.size()) {
-            fetchChunk(voice, chunks.get(index + 1), null);
-        }
 
         if (cached != null && cached.exists() && cached.length() > 64) {
             isLoading = true;
@@ -241,18 +238,13 @@ public final class AgronomistVoicePlayer {
             @NonNull File wavFile
     ) {
         if (released || gen != playbackGeneration) return;
-        releaseMediaPlayer();
+        releaseAllPlayers();
 
         try {
-            MediaPlayer mp = new MediaPlayer();
-            mp.setAudioAttributes(new AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_MEDIA)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
-                    .build());
-            mp.setDataSource(wavFile.getAbsolutePath());
+            MediaPlayer mp = createConfiguredPlayer(wavFile);
             mp.setOnPreparedListener(player -> {
                 if (released || gen != playbackGeneration) {
-                    player.release();
+                    safeRelease(player);
                     return;
                 }
                 isLoading = false;
@@ -263,31 +255,139 @@ public final class AgronomistVoicePlayer {
                 if (index == 0 && listener != null) {
                     listener.onPlaying(voice + " AI");
                 }
+                // Immediately prepare & gaplessly chain the next chunk while this one speaks
+                prestageNextChunk(gen, voice, chunks, index + 1);
             });
-            mp.setOnCompletionListener(player -> {
-                releaseMediaPlayer();
-                if (released || gen != playbackGeneration) return;
-                playChunkAt(gen, voice, chunks, index + 1, "");
-            });
-            mp.setOnErrorListener((player, what, extra) -> {
-                isLoading = false;
-                isPlaying = false;
-                releaseMediaPlayer();
-                if (!released && gen == playbackGeneration && listener != null) {
-                    listener.onError("Audio playback interrupted");
-                }
-                return true;
-            });
+            attachCompletionAndErrorListeners(mp, gen, voice, chunks, index);
             mediaPlayer = mp;
             mp.prepareAsync();
         } catch (Exception e) {
             isLoading = false;
             isPlaying = false;
-            releaseMediaPlayer();
+            releaseAllPlayers();
             if (!released && gen == playbackGeneration && listener != null) {
                 listener.onError("Unable to play audio clip");
             }
         }
+    }
+
+    private void attachCompletionAndErrorListeners(
+            @NonNull MediaPlayer mp,
+            int gen,
+            @NonNull String voice,
+            @NonNull List<String> chunks,
+            int index
+    ) {
+        mp.setOnCompletionListener(completedPlayer -> {
+            if (released || gen != playbackGeneration) {
+                safeRelease(completedPlayer);
+                return;
+            }
+            if (nextPlayerChained && nextMediaPlayer != null && nextPlayerIndex == index + 1) {
+                // Android already started nextMediaPlayer gaplessly at 0ms! Promote it cleanly.
+                MediaPlayer promoted = nextMediaPlayer;
+                nextMediaPlayer = null;
+                nextPlayerChained = false;
+                nextPlayerIndex = -1;
+                if (mediaPlayer == completedPlayer) {
+                    mediaPlayer = promoted;
+                }
+                safeRelease(completedPlayer);
+                // Pre-stage chunk index + 2 while chunk index + 1 plays
+                prestageNextChunk(gen, voice, chunks, index + 2);
+            } else {
+                if (mediaPlayer == completedPlayer) {
+                    mediaPlayer = null;
+                }
+                safeRelease(completedPlayer);
+                releaseNextPlayer();
+                playChunkAt(gen, voice, chunks, index + 1, "");
+            }
+        });
+
+        mp.setOnErrorListener((player, what, extra) -> {
+            isLoading = false;
+            isPlaying = false;
+            releaseAllPlayers();
+            if (!released && gen == playbackGeneration && listener != null) {
+                listener.onError("Audio playback interrupted");
+            }
+            return true;
+        });
+    }
+
+    /**
+     * Prepares the next chunk's MediaPlayer ahead of time and binds it via setNextMediaPlayer()
+     * so playback flows straight from chunk N into chunk N+1 with zero audible pause.
+     */
+    private void prestageNextChunk(
+            int gen,
+            @NonNull String voice,
+            @NonNull List<String> chunks,
+            int nextIndex
+    ) {
+        if (released || gen != playbackGeneration || nextIndex >= chunks.size()) return;
+        String nextText = chunks.get(nextIndex);
+
+        fetchChunk(voice, nextText, new ChunkCallback() {
+            @Override
+            public void onReady(@NonNull File wavFile) {
+                if (released || gen != playbackGeneration || mediaPlayer == null) return;
+                if (nextPlayerIndex == nextIndex) return;
+                releaseNextPlayer();
+
+                try {
+                    MediaPlayer nextMp = createConfiguredPlayer(wavFile);
+                    nextPlayerIndex = nextIndex;
+                    nextMediaPlayer = nextMp;
+                    nextPlayerChained = false;
+
+                    nextMp.setOnPreparedListener(prepared -> {
+                        if (released || gen != playbackGeneration || mediaPlayer == null || nextMediaPlayer != prepared) {
+                            safeRelease(prepared);
+                            return;
+                        }
+                        try {
+                            prepared.setVolume(1.0f, 1.0f);
+                            attachCompletionAndErrorListeners(prepared, gen, voice, chunks, nextIndex);
+                            mediaPlayer.setNextMediaPlayer(prepared);
+                            nextPlayerChained = true;
+                        } catch (Exception ignored) {
+                            // If current player already ended during prepare, onCompletion handles fallback cleanly
+                            nextPlayerChained = false;
+                        }
+                    });
+                    nextMp.setOnErrorListener((p, what, extra) -> {
+                        if (nextMediaPlayer == p) {
+                            nextMediaPlayer = null;
+                            nextPlayerChained = false;
+                            nextPlayerIndex = -1;
+                        }
+                        safeRelease(p);
+                        return true;
+                    });
+                    nextMp.prepareAsync();
+                } catch (Exception ignored) {
+                    releaseNextPlayer();
+                }
+            }
+
+            @Override
+            public void onFailed() {
+                // Handled gracefully when current chunk finishes
+            }
+        });
+    }
+
+    @NonNull
+    private static MediaPlayer createConfiguredPlayer(@NonNull File wavFile) throws Exception {
+        MediaPlayer mp = new MediaPlayer();
+        mp.setAudioAttributes(new AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_SPEECH)
+                .build());
+        mp.setDataSource(wavFile.getAbsolutePath());
+        return mp;
     }
 
     private void fetchChunk(
@@ -303,7 +403,7 @@ public final class AgronomistVoicePlayer {
             return;
         }
 
-        String key = voice + "|" + chunkText;
+        String key = voice + "|v4|" + chunkText;
         List<ChunkCallback> existing = IN_FLIGHT.get(key);
         if (existing != null) {
             if (callback != null) existing.add(callback);
@@ -384,13 +484,13 @@ public final class AgronomistVoicePlayer {
     }
 
     /**
-     * Splits text on sentence boundaries so chunk 0 is short (~185 chars) for instant start
-     * and remaining chunks are ~360 chars to minimize network calls.
+     * Splits text on sentence boundaries so chunk 0 is a quick opening sentence (~110 chars)
+     * for fast startup and continuation chunks are larger (~480 chars) for uninterrupted flow.
      */
     @NonNull
     public static List<String> splitIntoNaturalChunks(@NonNull String cleanText) {
         List<String> result = new ArrayList<>();
-        if (cleanText.length() <= FIRST_CHUNK_MAX_CHARS + 50) {
+        if (cleanText.length() <= FIRST_CHUNK_MAX_CHARS + 60) {
             result.add(cleanText);
             return result;
         }
@@ -446,7 +546,11 @@ public final class AgronomistVoicePlayer {
 
     @NonNull
     private static String sanitizeText(@NonNull String raw) {
-        String clean = raw.replaceAll("\\s+", " ").trim();
+        String clean = raw
+                .replaceAll("[\\r\\n]+", " ")
+                .replaceAll("\\.{2,}", ".")
+                .replaceAll("\\s+", " ")
+                .trim();
         if (clean.length() > MAX_TOTAL_CHARS) {
             clean = clean.substring(0, MAX_TOTAL_CHARS);
         }
@@ -464,7 +568,7 @@ public final class AgronomistVoicePlayer {
                     fallbackTts.setLanguage(Locale.US);
                     selectBestLocalVoice(fallbackTts);
                     fallbackTts.setPitch(1.0f);
-                    fallbackTts.setSpeechRate(0.95f);
+                    fallbackTts.setSpeechRate(0.97f);
                     fallbackTts.setOnUtteranceProgressListener(new UtteranceProgressListener() {
                         @Override
                         public void onStart(String utteranceId) {
@@ -550,7 +654,7 @@ public final class AgronomistVoicePlayer {
     private File resolveCacheFile(@NonNull String voice, @NonNull String text) {
         try {
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            byte[] digest = md.digest((voice + "|v2|" + text).getBytes(StandardCharsets.UTF_8));
+            byte[] digest = md.digest((voice + "|v4|" + text).getBytes(StandardCharsets.UTF_8));
             StringBuilder hex = new StringBuilder();
             for (int i = 0; i < 12; i++) {
                 hex.append(String.format(Locale.US, "%02x", digest[i]));
@@ -595,19 +699,34 @@ public final class AgronomistVoicePlayer {
         }
     }
 
-    private void releaseMediaPlayer() {
+    private void releaseNextPlayer() {
+        nextPlayerChained = false;
+        nextPlayerIndex = -1;
+        if (nextMediaPlayer != null) {
+            safeRelease(nextMediaPlayer);
+            nextMediaPlayer = null;
+        }
+    }
+
+    private void releaseAllPlayers() {
+        releaseNextPlayer();
         if (mediaPlayer != null) {
-            try {
-                if (mediaPlayer.isPlaying()) {
-                    mediaPlayer.stop();
-                }
-            } catch (Exception ignored) {
-            }
-            try {
-                mediaPlayer.release();
-            } catch (Exception ignored) {
-            }
+            safeRelease(mediaPlayer);
             mediaPlayer = null;
+        }
+    }
+
+    private static void safeRelease(@Nullable MediaPlayer mp) {
+        if (mp == null) return;
+        try {
+            if (mp.isPlaying()) {
+                mp.stop();
+            }
+        } catch (Exception ignored) {
+        }
+        try {
+            mp.release();
+        } catch (Exception ignored) {
         }
     }
 

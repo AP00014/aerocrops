@@ -8,11 +8,11 @@
     android:layout_marginBottom="9dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="#FFFFFF"
-    app:cardCornerRadius="18dp"
+    app:cardBackgroundColor="#FFFDF9"
+    app:cardCornerRadius="22dp"
     app:cardElevation="0dp"
-    app:rippleColor="#1410B981"
-    app:strokeColor="#E2E8F0"
+    app:rippleColor="#1AD97706"
+    app:strokeColor="#F2E4CC"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -20,10 +20,9 @@
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="14dp"
+        android:paddingHorizontal="15dp"
         android:paddingVertical="12dp">
 
-        <!-- Day + Short Date -->
         <LinearLayout
             android:layout_width="78dp"
             android:layout_height="wrap_content"
@@ -36,7 +35,7 @@
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
                 android:maxLines="1"
-                android:textColor="#0F172A"
+                android:textColor="#111827"
                 android:textSize="13.5sp"
                 android:textStyle="bold"
                 tools:text="Today" />
@@ -46,12 +45,11 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:layout_marginTop="1dp"
-                android:textColor="#64748B"
+                android:textColor="#7A7267"
                 android:textSize="11sp"
                 tools:text="Dec 18" />
         </LinearLayout>
 
-        <!-- Weather Icon + Rain -->
         <LinearLayout
             android:layout_width="0dp"
             android:layout_height="wrap_content"
@@ -80,7 +78,6 @@
                 tools:text="2.6 mm" />
         </LinearLayout>
 
-        <!-- Spray Window Pill -->
         <TextView
             android:id="@+id/tvDaySprayPill"
             android:layout_width="wrap_content"
@@ -93,7 +90,6 @@
             android:textStyle="bold"
             tools:text="3h good" />
 
-        <!-- Low -> Range Bar -> High -->
         <LinearLayout
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
@@ -105,7 +101,7 @@
                 android:layout_width="26dp"
                 android:layout_height="wrap_content"
                 android:gravity="end"
-                android:textColor="#64748B"
+                android:textColor="#7A7267"
                 android:textSize="12sp"
                 tools:text="15°" />
 
@@ -121,7 +117,7 @@
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
                 android:gravity="end"
-                android:textColor="#0F172A"
+                android:textColor="#111827"
                 android:textSize="13sp"
                 android:textStyle="bold"
                 tools:text="26°" />

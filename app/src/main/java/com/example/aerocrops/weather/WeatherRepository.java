@@ -12,9 +12,12 @@ import com.google.gson.Gson;
 
 import java.net.SocketTimeoutException;
 import java.net.UnknownHostException;
+import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.concurrent.TimeUnit;
 
 import okhttp3.OkHttpClient;
@@ -43,6 +46,7 @@ public final class WeatherRepository {
     private static final String KEY_CACHED_AT_MS = "cached_at_ms";
     private static final String KEY_CACHED_QUERY = "cached_query";
     private static final String KEY_SELECTED_CROP = "selected_crop";
+    private static final String KEY_ACTIVE_CROPS = "active_crop_models_csv";
     private static final String KEY_LOCATION_QUERY = "location_query";
     private static final String KEY_MANUAL_LOCATION_ENABLED = "manual_location_enabled";
     private static final String KEY_MANUAL_LOCATION_QUERY = "manual_location_query";
@@ -115,6 +119,45 @@ public final class WeatherRepository {
 
     public void setSelectedCrop(@NonNull String crop) {
         prefs.edit().putString(KEY_SELECTED_CROP, crop.toLowerCase(Locale.US).trim()).apply();
+    }
+
+    @NonNull
+    public List<String> getActiveCropKeys() {
+        String raw = prefs.getString(KEY_ACTIVE_CROPS, null);
+        if (TextUtils.isEmpty(raw)) {
+            return new ArrayList<>(CropWeatherTheme.DEFAULT_ACTIVE_KEYS);
+        }
+        Set<String> cleaned = new LinkedHashSet<>();
+        for (String part : raw.split(",")) {
+            String key = part.trim().toLowerCase(Locale.US);
+            if (!key.isEmpty() && CropWeatherTheme.exists(key)) {
+                cleaned.add(key);
+            }
+        }
+        if (cleaned.isEmpty()) {
+            return new ArrayList<>(CropWeatherTheme.DEFAULT_ACTIVE_KEYS);
+        }
+        return new ArrayList<>(cleaned);
+    }
+
+    public void saveActiveCropKeys(@NonNull List<String> keys) {
+        Set<String> cleaned = new LinkedHashSet<>();
+        for (String k : keys) {
+            if (k == null) continue;
+            String key = k.trim().toLowerCase(Locale.US);
+            if (!key.isEmpty() && CropWeatherTheme.exists(key)) {
+                cleaned.add(key);
+            }
+        }
+        if (cleaned.isEmpty()) {
+            cleaned.add(DEFAULT_CROP);
+        }
+        StringBuilder sb = new StringBuilder();
+        for (String key : cleaned) {
+            if (sb.length() > 0) sb.append(',');
+            sb.append(key);
+        }
+        prefs.edit().putString(KEY_ACTIVE_CROPS, sb.toString()).apply();
     }
 
     public boolean isUsingManualLocation() {
@@ -267,12 +310,81 @@ public final class WeatherRepository {
             return;
         }
 
-        enqueueAgricultureRequest(activeQuery, normalizedCrop, true, callback);
+        CropWeatherTheme theme = CropWeatherTheme.forKey(normalizedCrop);
+        enqueueAgricultureRequest(activeQuery, theme.key, theme.apiCrop, true, callback);
+    }
+
+    private static void applyLocalCropModelIfNeeded(
+            @NonNull WeatherApiModels.AgricultureResponse body,
+            @NonNull String requestedCrop
+    ) {
+        CropWeatherTheme theme = CropWeatherTheme.forKey(requestedCrop);
+        if (theme.recomputeLocalModel) {
+            recomputeCropAgronomics(
+                    body,
+                    theme.key,
+                    theme.gddBase,
+                    theme.gddUpper,
+                    theme.kc,
+                    theme.heatThreshold
+            );
+        } else if (body.crop != null) {
+            body.crop.name = theme.key;
+        }
+    }
+
+    private static void recomputeCropAgronomics(
+            @NonNull WeatherApiModels.AgricultureResponse body,
+            @NonNull String cropName,
+            double gddBase,
+            double gddUpper,
+            double kc,
+            double heatThreshold
+    ) {
+        if (body.crop == null) {
+            body.crop = new WeatherApiModels.CropParams();
+        }
+        body.crop.name = cropName;
+        body.crop.gddBase = gddBase;
+        body.crop.gddUpper = gddUpper;
+        body.crop.kc = kc;
+        body.crop.heatThreshold = heatThreshold;
+
+        if (body.forecast == null || body.forecast.forecastday == null) return;
+
+        double cumulativeGdd = 0.0;
+        for (WeatherApiModels.ForecastDay fd : body.forecast.forecastday) {
+            if (fd == null || fd.day == null) continue;
+            WeatherApiModels.DaySummary d = fd.day;
+
+            double tMin = Math.max(gddBase, Math.min(gddUpper, d.minTempC));
+            double tMax = Math.max(gddBase, Math.min(gddUpper, d.maxTempC));
+            double dailyGdd = Math.max(0.0, ((tMax + tMin) * 0.5) - gddBase);
+            d.gdd = Math.round(dailyGdd * 10.0) / 10.0;
+            cumulativeGdd += d.gdd;
+            d.gddCumulative = Math.round(cumulativeGdd * 10.0) / 10.0;
+
+            d.etcMm = Math.round(d.et0Mm * kc * 100.0) / 100.0;
+            d.waterBalanceMm = Math.round((d.rainMm - d.etcMm) * 100.0) / 100.0;
+
+            if (fd.hour != null && !fd.hour.isEmpty()) {
+                double heatHours = 0.0;
+                for (WeatherApiModels.HourPoint h : fd.hour) {
+                    if (h == null) continue;
+                    h.etcMm = Math.round(h.et0Mm * kc * 100.0) / 100.0;
+                    if (h.tempC >= heatThreshold) {
+                        heatHours += (h.periodHours > 0 ? h.periodHours : 1.0);
+                    }
+                }
+                d.heatStressHours = heatHours;
+            }
+        }
     }
 
     private void enqueueAgricultureRequest(
             @NonNull String query,
-            @NonNull String crop,
+            @NonNull String requestedCrop,
+            @NonNull String apiCrop,
             boolean allowCropFallback,
             @NonNull WeatherCallback callback
     ) {
@@ -280,7 +392,7 @@ public final class WeatherRepository {
                 WEATHER_API_KEY,
                 query,
                 DEFAULT_DAYS,
-                crop
+                apiCrop
         ).enqueue(new Callback<WeatherApiModels.AgricultureResponse>() {
             @Override
             public void onResponse(
@@ -289,12 +401,13 @@ public final class WeatherRepository {
             ) {
                 if (response.isSuccessful() && response.body() != null) {
                     WeatherApiModels.AgricultureResponse body = response.body();
+                    applyLocalCropModelIfNeeded(body, requestedCrop);
                     cacheResponse(body, query);
                     callback.onSuccess(body);
                     return;
                 }
-                if (response.code() == 400 && allowCropFallback && !DEFAULT_CROP.equals(crop)) {
-                    enqueueAgricultureRequest(query, DEFAULT_CROP, false, callback);
+                if (response.code() == 400 && allowCropFallback && !DEFAULT_CROP.equals(apiCrop)) {
+                    enqueueAgricultureRequest(query, requestedCrop, DEFAULT_CROP, false, callback);
                     return;
                 }
                 callback.onError(formatHttpError(response.code()));

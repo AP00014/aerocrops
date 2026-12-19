@@ -4,24 +4,32 @@ import android.Manifest;
 import android.app.Activity;
 import android.content.Context;
 import android.content.Intent;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
 import android.text.Editable;
+import android.text.SpannableStringBuilder;
+import android.text.Spanned;
 import android.text.TextUtils;
 import android.text.TextWatcher;
+import android.text.style.ForegroundColorSpan;
+import android.text.style.StyleSpan;
 import android.view.HapticFeedbackConstants;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
+import android.view.inputmethod.InputMethodManager;
 import android.widget.EditText;
 import android.widget.HorizontalScrollView;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.TextView;
+import android.widget.Toast;
 
 import androidx.activity.EdgeToEdge;
 import androidx.activity.OnBackPressedCallback;
@@ -43,8 +51,11 @@ import androidx.recyclerview.widget.RecyclerView;
 
 import com.example.aerocrops.R;
 import com.example.aerocrops.common.UiUtils;
+import com.example.aerocrops.network.ApiClient;
+import com.example.aerocrops.network.SessionManager;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 import com.google.android.material.card.MaterialCardView;
+import com.google.android.material.progressindicator.CircularProgressIndicator;
 import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import java.util.ArrayList;
@@ -54,21 +65,10 @@ import java.util.Locale;
 import retrofit2.Call;
 
 /**
- * Agricultural Weather & Spray Advisory screen powered by live WeatherAPI /v1/agriculture.json
- * and /v1/search.json endpoints. Supports real GPS tracking, worldwide place search,
- * 10 crop agronomic models, interactive hourly spray windows, and a 7-day forecast.
+ * Sunlit Botanical Agricultural Weather & Spray Advisory screen powered by live WeatherAPI
+ * /v1/agriculture.json and /v1/search.json endpoints.
  */
 public class WeatherActivity extends AppCompatActivity {
-
-    private static final String[] CROP_KEYS = {
-            "wheat", "maize", "rice", "tomato", "potato",
-            "soybean", "barley", "cotton", "sunflower", "grape"
-    };
-
-    private static final String[] CROP_LABELS = {
-            "Wheat", "Maize", "Rice", "Tomato", "Potato",
-            "Soybean", "Barley", "Cotton", "Sunflower", "Grape"
-    };
 
     public static void launch(@NonNull Context context) {
         Intent intent = new Intent(context, WeatherActivity.class);
@@ -80,13 +80,35 @@ public class WeatherActivity extends AppCompatActivity {
         context.startActivity(intent, options);
     }
 
+    private static final class CropMedallionHolder {
+        final String cropKey;
+        final View root;
+        final View circle;
+        final TextView emoji;
+        final TextView label;
+
+        CropMedallionHolder(String cropKey, View root, View circle, TextView emoji, TextView label) {
+            this.cropKey = cropKey;
+            this.root = root;
+            this.circle = circle;
+            this.emoji = emoji;
+            this.label = label;
+        }
+    }
+
     private WeatherRepository weatherRepository;
+    private SessionManager sessionManager;
     @Nullable
     private WeatherApiModels.AgricultureResponse currentResponse;
     private int selectedDayIndex = 0;
     private String selectedCrop = WeatherRepository.DEFAULT_CROP;
+    private final List<String> activeCropKeys = new ArrayList<>();
+    private CropWeatherTheme activeTheme = CropWeatherTheme.forKey(WeatherRepository.DEFAULT_CROP);
     private int requestGeneration = 0;
     private boolean hasRevealedContent = false;
+    private boolean isCropDrawerOpen = false;
+    private boolean drawerFilterAddedOnly = false;
+    private String drawerSearchQuery = "";
 
     private final Handler mainHandler = new Handler(Looper.getMainLooper());
     @Nullable
@@ -107,12 +129,16 @@ public class WeatherActivity extends AppCompatActivity {
     private View btnBack;
     private View btnLocation;
     private ImageView ivLocationModeIcon;
+    private TextView tvGreeting;
+    private TextView tvTitle;
     private View btnRefresh;
     private ImageView ivRefresh;
     private LinearProgressIndicator progressWeather;
+    private CircularProgressIndicator progressWeatherCircular;
 
     private View layoutLoading;
     private View layoutEmptyError;
+    private View cardEmptyError;
     private TextView tvEmptyErrorMessage;
     private View btnEmptyRetry;
     private View btnEmptyPickLocation;
@@ -122,33 +148,53 @@ public class WeatherActivity extends AppCompatActivity {
     private TextView tvError;
     private View btnRetry;
 
-    private TextView tvTitle;
-    private TextView tvSubtitle;
-
-    private View cardHero;
-    private TextView tvHeroLocalTime;
-    private TextView tvHeroSprayBadge;
-    private TextView tvHeroEmoji;
+    private ImageView ivHeroCropArtwork;
     private TextView tvHeroTemp;
-    private TextView tvHeroCondition;
-    private TextView tvHeroHighLow;
-    private TextView tvHeroRainToday;
+    private TextView tvHeroEmoji;
+    private TextView tvHeroRegion;
+    private TextView tvHeroConditionAndHl;
+
+    private View[] metricPills;
+    private View[] metricIconCircles;
+    private TextView tvHeroDewpoint;
     private TextView tvHeroHumidity;
     private TextView tvHeroWind;
-    private TextView tvHeroDewpoint;
-    private TextView tvHeroDeltaT;
-    private TextView tvHeroDeltaTStatus;
-
-    private View cardFieldAdvisory;
-    private View viewAdvisoryDot;
-    private TextView tvAdvisoryHeadline;
-    private TextView tvAdvisoryDetail;
-    private TextView tvFieldWatchout;
+    private TextView tvHeroRainToday;
 
     private TextView tvCropParamsMeta;
     private HorizontalScrollView scrollCropChips;
     private LinearLayout layoutCropChips;
-    private final List<TextView> cropChipViews = new ArrayList<>();
+    private final List<CropMedallionHolder> cropMedallions = new ArrayList<>();
+    @Nullable
+    private View seeMoreCircleView;
+    @Nullable
+    private TextView seeMoreIconView;
+    @Nullable
+    private TextView seeMoreLabelView;
+
+    // Right-half slide-in crop catalog & editor drawer
+    private View overlayCropDrawer;
+    private View viewCropDrawerScrim;
+    private View panelCropDrawer;
+    private TextView tvDrawerActiveCount;
+    private View btnCloseCropDrawer;
+    private View layoutDrawerSearch;
+    private EditText etDrawerCropSearch;
+    private View btnClearDrawerSearch;
+    private TextView tabDrawerAll;
+    private TextView tabDrawerAdded;
+    private RecyclerView rvDrawerCrops;
+    private TextView btnDrawerDone;
+    private CropDrawerAdapter cropDrawerAdapter;
+
+    private View cardFieldAdvisory;
+    private View viewAdvisoryDivider;
+    private View viewAdvisoryDot;
+    private TextView tvAdvisoryHeadline;
+    private TextView tvAdvisoryDetail;
+    private TextView tvHeroSprayBadge;
+    private TextView tvFieldWatchout;
+    private TextView tvHeroDeltaT;
 
     private TextView tvHourlySpraySummary;
     private RecyclerView rvHourly;
@@ -157,6 +203,7 @@ public class WeatherActivity extends AppCompatActivity {
     private TextView tvSelectedHourTitle;
     private TextView tvSelectedHourMetrics;
 
+    private View[] agroCards;
     private TextView tvAgroSelectedDate;
     private TextView tvAgroGddDaily;
     private TextView tvAgroGddCumulative;
@@ -192,16 +239,31 @@ public class WeatherActivity extends AppCompatActivity {
         }
 
         weatherRepository = WeatherRepository.getInstance(this);
+        sessionManager = ApiClient.getSessionManager(this);
+        activeCropKeys.clear();
+        activeCropKeys.addAll(weatherRepository.getActiveCropKeys());
         selectedCrop = weatherRepository.getSelectedCrop();
+        if (!activeCropKeys.contains(selectedCrop)) {
+            if (CropWeatherTheme.exists(selectedCrop)) {
+                activeCropKeys.add(0, selectedCrop);
+                weatherRepository.saveActiveCropKeys(activeCropKeys);
+            } else {
+                selectedCrop = activeCropKeys.get(0);
+                weatherRepository.setSelectedCrop(selectedCrop);
+            }
+        }
 
         bindViews();
+        bindGreetingHeader();
         applyInsets();
         setupBackNavigation();
         setupLists();
-        buildCropChips();
+        setupCropDrawer();
+        buildCropMedallions();
+        applyCropTheme(CropWeatherTheme.forKey(selectedCrop), false);
+        scrollActiveCropIntoView();
         wireInteractions();
 
-        // Render cached forecast immediately when available; otherwise show clean loading state (never placeholders)
         WeatherApiModels.AgricultureResponse cached = weatherRepository.getCachedForecast();
         if (cached != null) {
             bindForecast(cached, false);
@@ -228,6 +290,31 @@ public class WeatherActivity extends AppCompatActivity {
         super.onDestroy();
     }
 
+    private void bindGreetingHeader() {
+        if (tvGreeting == null) return;
+        String fullName = sessionManager != null ? sessionManager.getFullName() : null;
+        String firstName = "";
+        if (!TextUtils.isEmpty(fullName)) {
+            String trimmed = fullName.trim();
+            if (!"AeroCrop Pilot".equalsIgnoreCase(trimmed)) {
+                int sp = trimmed.indexOf(' ');
+                firstName = sp > 0 ? trimmed.substring(0, sp) : trimmed;
+            }
+        }
+        if (!firstName.isEmpty()) {
+            SpannableStringBuilder ssb = new SpannableStringBuilder("Hello, ");
+            ssb.setSpan(new ForegroundColorSpan(Color.parseColor("#6B655D")), 0, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            int start = ssb.length();
+            ssb.append(firstName);
+            ssb.setSpan(new StyleSpan(Typeface.BOLD), start, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            ssb.setSpan(new ForegroundColorSpan(Color.parseColor("#111827")), start, ssb.length(), Spanned.SPAN_EXCLUSIVE_EXCLUSIVE);
+            tvGreeting.setText(ssb);
+        } else {
+            tvGreeting.setText("Field Weather");
+            tvGreeting.setTypeface(null, Typeface.BOLD);
+        }
+    }
+
     private void resolveGpsAndLoadWeather(boolean forceRefresh) {
         DeviceLocationProvider.requestFreshCoordinates(this, 3000L, coords -> {
             if (isFinishing() || isDestroyed()) return;
@@ -244,12 +331,16 @@ public class WeatherActivity extends AppCompatActivity {
         btnBack = findViewById(R.id.btnWeatherBack);
         btnLocation = findViewById(R.id.btnWeatherLocation);
         ivLocationModeIcon = findViewById(R.id.ivLocationModeIcon);
+        tvGreeting = findViewById(R.id.tvWeatherGreeting);
+        tvTitle = findViewById(R.id.tvWeatherTitle);
         btnRefresh = findViewById(R.id.btnWeatherRefresh);
         ivRefresh = findViewById(R.id.ivWeatherRefresh);
         progressWeather = findViewById(R.id.progressWeather);
+        progressWeatherCircular = findViewById(R.id.progressWeatherCircular);
 
         layoutLoading = findViewById(R.id.layoutWeatherLoading);
         layoutEmptyError = findViewById(R.id.layoutWeatherEmptyError);
+        cardEmptyError = findViewById(R.id.cardWeatherEmptyError);
         tvEmptyErrorMessage = findViewById(R.id.tvWeatherEmptyErrorMessage);
         btnEmptyRetry = findViewById(R.id.btnWeatherEmptyRetry);
         btnEmptyPickLocation = findViewById(R.id.btnWeatherEmptyPickLocation);
@@ -259,32 +350,41 @@ public class WeatherActivity extends AppCompatActivity {
         tvError = findViewById(R.id.tvWeatherError);
         btnRetry = findViewById(R.id.btnWeatherRetry);
 
-        tvTitle = findViewById(R.id.tvWeatherTitle);
-        tvSubtitle = findViewById(R.id.tvWeatherSubtitle);
-
-        cardHero = findViewById(R.id.cardWeatherHero);
-        tvHeroLocalTime = findViewById(R.id.tvHeroLocalTime);
-        tvHeroSprayBadge = findViewById(R.id.tvHeroSprayBadge);
-        tvHeroEmoji = findViewById(R.id.tvHeroEmoji);
+        ivHeroCropArtwork = findViewById(R.id.ivHeroWheatArtwork);
         tvHeroTemp = findViewById(R.id.tvHeroTemp);
-        tvHeroCondition = findViewById(R.id.tvHeroCondition);
-        tvHeroHighLow = findViewById(R.id.tvHeroHighLow);
-        tvHeroRainToday = findViewById(R.id.tvHeroRainToday);
+        tvHeroEmoji = findViewById(R.id.tvHeroEmoji);
+        tvHeroRegion = findViewById(R.id.tvHeroRegion);
+        tvHeroConditionAndHl = findViewById(R.id.tvHeroConditionAndHl);
+
+        metricPills = new View[]{
+                findViewById(R.id.pillWeatherDewpoint),
+                findViewById(R.id.pillWeatherHumidity),
+                findViewById(R.id.pillWeatherWind),
+                findViewById(R.id.pillWeatherRain)
+        };
+        metricIconCircles = new View[]{
+                findViewById(R.id.iconCircleDewpoint),
+                findViewById(R.id.iconCircleHumidity),
+                findViewById(R.id.iconCircleWind),
+                findViewById(R.id.iconCircleRain)
+        };
+        tvHeroDewpoint = findViewById(R.id.tvHeroDewpoint);
         tvHeroHumidity = findViewById(R.id.tvHeroHumidity);
         tvHeroWind = findViewById(R.id.tvHeroWind);
-        tvHeroDewpoint = findViewById(R.id.tvHeroDewpoint);
-        tvHeroDeltaT = findViewById(R.id.tvHeroDeltaT);
-        tvHeroDeltaTStatus = findViewById(R.id.tvHeroDeltaTStatus);
-
-        cardFieldAdvisory = findViewById(R.id.cardFieldAdvisory);
-        viewAdvisoryDot = findViewById(R.id.viewAdvisoryDot);
-        tvAdvisoryHeadline = findViewById(R.id.tvAdvisoryHeadline);
-        tvAdvisoryDetail = findViewById(R.id.tvAdvisoryDetail);
-        tvFieldWatchout = findViewById(R.id.tvFieldWatchout);
+        tvHeroRainToday = findViewById(R.id.tvHeroRainToday);
 
         tvCropParamsMeta = findViewById(R.id.tvCropParamsMeta);
         scrollCropChips = findViewById(R.id.scrollCropChips);
         layoutCropChips = findViewById(R.id.layoutWeatherCropChips);
+
+        cardFieldAdvisory = findViewById(R.id.cardFieldAdvisory);
+        viewAdvisoryDivider = findViewById(R.id.viewAdvisoryDivider);
+        viewAdvisoryDot = findViewById(R.id.viewAdvisoryDot);
+        tvAdvisoryHeadline = findViewById(R.id.tvAdvisoryHeadline);
+        tvAdvisoryDetail = findViewById(R.id.tvAdvisoryDetail);
+        tvHeroSprayBadge = findViewById(R.id.tvHeroSprayBadge);
+        tvFieldWatchout = findViewById(R.id.tvFieldWatchout);
+        tvHeroDeltaT = findViewById(R.id.tvHeroDeltaT);
 
         tvHourlySpraySummary = findViewById(R.id.tvHourlySpraySummary);
         rvHourly = findViewById(R.id.rvHourlyWeather);
@@ -292,6 +392,12 @@ public class WeatherActivity extends AppCompatActivity {
         tvSelectedHourTitle = findViewById(R.id.tvSelectedHourTitle);
         tvSelectedHourMetrics = findViewById(R.id.tvSelectedHourMetrics);
 
+        agroCards = new View[]{
+                findViewById(R.id.cardAgroGdd),
+                findViewById(R.id.cardAgroWater),
+                findViewById(R.id.cardAgroDisease),
+                findViewById(R.id.cardAgroStress)
+        };
         tvAgroSelectedDate = findViewById(R.id.tvAgroSelectedDate);
         tvAgroGddDaily = findViewById(R.id.tvAgroGddDaily);
         tvAgroGddCumulative = findViewById(R.id.tvAgroGddCumulative);
@@ -303,6 +409,19 @@ public class WeatherActivity extends AppCompatActivity {
         tvAgroTempStressDetail = findViewById(R.id.tvAgroTempStressDetail);
 
         rvDaily = findViewById(R.id.rvDailyWeather);
+
+        overlayCropDrawer = findViewById(R.id.overlayCropDrawer);
+        viewCropDrawerScrim = findViewById(R.id.viewCropDrawerScrim);
+        panelCropDrawer = findViewById(R.id.panelCropDrawer);
+        tvDrawerActiveCount = findViewById(R.id.tvDrawerActiveCount);
+        btnCloseCropDrawer = findViewById(R.id.btnCloseCropDrawer);
+        layoutDrawerSearch = findViewById(R.id.layoutDrawerSearch);
+        etDrawerCropSearch = findViewById(R.id.etDrawerCropSearch);
+        btnClearDrawerSearch = findViewById(R.id.btnClearDrawerSearch);
+        tabDrawerAll = findViewById(R.id.tabDrawerAll);
+        tabDrawerAdded = findViewById(R.id.tabDrawerAdded);
+        rvDrawerCrops = findViewById(R.id.rvDrawerCrops);
+        btnDrawerDone = findViewById(R.id.btnDrawerDone);
     }
 
     private void applyInsets() {
@@ -318,6 +437,10 @@ public class WeatherActivity extends AppCompatActivity {
         getOnBackPressedDispatcher().addCallback(this, new OnBackPressedCallback(true) {
             @Override
             public void handleOnBackPressed() {
+                if (isCropDrawerOpen) {
+                    closeCropDrawer();
+                    return;
+                }
                 finishWithLeftSlide();
             }
         });
@@ -362,78 +485,525 @@ public class WeatherActivity extends AppCompatActivity {
         }
     }
 
-    private void buildCropChips() {
+    private void buildCropMedallions() {
         if (layoutCropChips == null) return;
         layoutCropChips.removeAllViews();
-        cropChipViews.clear();
+        cropMedallions.clear();
+        seeMoreCircleView = null;
+        seeMoreIconView = null;
+        seeMoreLabelView = null;
 
-        int padH = UiUtils.dpToPx(this, 14);
-        int padV = UiUtils.dpToPx(this, 8);
-        int gap = UiUtils.dpToPx(this, 8);
+        LayoutInflater inflater = LayoutInflater.from(this);
+        for (String cropKey : activeCropKeys) {
+            final CropWeatherTheme theme = CropWeatherTheme.forKey(cropKey);
+            View item = inflater.inflate(R.layout.item_weather_crop_medallion, layoutCropChips, false);
+            View circle = item.findViewById(R.id.frameCropMedallionCircle);
+            TextView emoji = item.findViewById(R.id.tvCropMedallionEmoji);
+            TextView label = item.findViewById(R.id.tvCropMedallionLabel);
 
-        for (int i = 0; i < CROP_KEYS.length; i++) {
-            final String cropKey = CROP_KEYS[i];
-            TextView chip = new TextView(this);
-            chip.setText(CROP_LABELS[i]);
-            chip.setTextSize(12.5f);
-            chip.setPadding(padH, padV, padH, padV);
-            chip.setClickable(true);
-            chip.setFocusable(true);
+            emoji.setText(theme.catalogEmoji);
+            label.setText(theme.label);
 
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            if (i > 0) lp.setMarginStart(gap);
-            chip.setLayoutParams(lp);
-
-            chip.setOnClickListener(v -> {
+            item.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                if (!cropKey.equalsIgnoreCase(selectedCrop)) {
-                    selectedCrop = cropKey;
-                    refreshCropChipStyles();
-                    loadWeather(true);
-                }
+                selectCropAndAnalyze(theme);
             });
 
-            layoutCropChips.addView(chip);
-            cropChipViews.add(chip);
+            layoutCropChips.addView(item);
+            cropMedallions.add(new CropMedallionHolder(theme.key, item, circle, emoji, label));
         }
 
-        refreshCropChipStyles();
+        // Append "See more" circular medallion at the end to slide open the right-half catalog drawer
+        View seeMoreItem = inflater.inflate(R.layout.item_weather_crop_medallion, layoutCropChips, false);
+        seeMoreCircleView = seeMoreItem.findViewById(R.id.frameCropMedallionCircle);
+        seeMoreIconView = seeMoreItem.findViewById(R.id.tvCropMedallionEmoji);
+        seeMoreLabelView = seeMoreItem.findViewById(R.id.tvCropMedallionLabel);
+
+        if (seeMoreIconView != null) {
+            seeMoreIconView.setText("+");
+            seeMoreIconView.setTextSize(24f);
+            seeMoreIconView.setTypeface(null, Typeface.BOLD);
+        }
+        if (seeMoreLabelView != null) {
+            seeMoreLabelView.setText("See more");
+            seeMoreLabelView.setTypeface(null, Typeface.BOLD);
+        }
+        seeMoreItem.setOnClickListener(v -> {
+            v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+            openCropDrawer();
+        });
+        layoutCropChips.addView(seeMoreItem);
+
+        refreshCropMedallionStyles();
     }
 
-    private void refreshCropChipStyles() {
-        int radius = UiUtils.dpToPx(this, 20);
-        int stroke = UiUtils.dpToPx(this, 1);
+    private void selectCropAndAnalyze(@NonNull CropWeatherTheme theme) {
+        if (!activeCropKeys.contains(theme.key)) {
+            activeCropKeys.add(theme.key);
+            weatherRepository.saveActiveCropKeys(activeCropKeys);
+            buildCropMedallions();
+        }
+        if (!theme.key.equalsIgnoreCase(selectedCrop)) {
+            selectedCrop = theme.key;
+            weatherRepository.setSelectedCrop(selectedCrop);
+            applyCropTheme(theme, true);
+            scrollActiveCropIntoView();
+            loadWeather(true);
+        } else {
+            scrollActiveCropIntoView();
+        }
+    }
 
-        for (int i = 0; i < cropChipViews.size(); i++) {
-            TextView chip = cropChipViews.get(i);
-            boolean active = CROP_KEYS[i].equalsIgnoreCase(selectedCrop);
+    private void setupCropDrawer() {
+        if (panelCropDrawer != null) {
+            int screenW = getResources().getDisplayMetrics().widthPixels;
+            int drawerW = Math.max(UiUtils.dpToPx(this, 200), Math.round(screenW * 0.54f));
+            ViewGroup.LayoutParams lp = panelCropDrawer.getLayoutParams();
+            if (lp != null) {
+                lp.width = drawerW;
+                panelCropDrawer.setLayoutParams(lp);
+            }
+        }
+
+        cropDrawerAdapter = new CropDrawerAdapter(
+                theme -> {
+                    selectCropAndAnalyze(theme);
+                    closeCropDrawer();
+                },
+                this::toggleCropInActiveStrip
+        );
+        if (rvDrawerCrops != null) {
+            rvDrawerCrops.setLayoutManager(new LinearLayoutManager(this));
+            rvDrawerCrops.setAdapter(cropDrawerAdapter);
+        }
+
+        if (viewCropDrawerScrim != null) {
+            viewCropDrawerScrim.setOnClickListener(v -> closeCropDrawer());
+        }
+        if (btnCloseCropDrawer != null) {
+            btnCloseCropDrawer.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                closeCropDrawer();
+            });
+        }
+        if (btnDrawerDone != null) {
+            btnDrawerDone.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                closeCropDrawer();
+            });
+        }
+        if (tabDrawerAll != null) {
+            tabDrawerAll.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                drawerFilterAddedOnly = false;
+                refreshDrawerUi();
+            });
+        }
+        if (tabDrawerAdded != null) {
+            tabDrawerAdded.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                drawerFilterAddedOnly = true;
+                refreshDrawerUi();
+            });
+        }
+        if (btnClearDrawerSearch != null) {
+            btnClearDrawerSearch.setOnClickListener(v -> {
+                if (etDrawerCropSearch != null) etDrawerCropSearch.setText("");
+            });
+        }
+        if (etDrawerCropSearch != null) {
+            etDrawerCropSearch.addTextChangedListener(new TextWatcher() {
+                @Override public void beforeTextChanged(CharSequence s, int start, int count, int after) {}
+                @Override public void onTextChanged(CharSequence s, int start, int before, int count) {}
+                @Override
+                public void afterTextChanged(Editable s) {
+                    drawerSearchQuery = s != null ? s.toString().trim() : "";
+                    if (btnClearDrawerSearch != null) {
+                        btnClearDrawerSearch.setVisibility(TextUtils.isEmpty(drawerSearchQuery) ? View.GONE : View.VISIBLE);
+                    }
+                    refreshDrawerUi();
+                }
+            });
+        }
+        refreshDrawerUi();
+    }
+
+    private void toggleCropInActiveStrip(@NonNull CropWeatherTheme theme) {
+        if (activeCropKeys.contains(theme.key)) {
+            if (activeCropKeys.size() <= 1) {
+                Toast.makeText(this, "Keep at least one crop model", Toast.LENGTH_SHORT).show();
+                return;
+            }
+            activeCropKeys.remove(theme.key);
+            weatherRepository.saveActiveCropKeys(activeCropKeys);
+            boolean removedSelected = theme.key.equalsIgnoreCase(selectedCrop);
+            if (removedSelected) {
+                selectedCrop = activeCropKeys.get(0);
+                weatherRepository.setSelectedCrop(selectedCrop);
+                CropWeatherTheme nextTheme = CropWeatherTheme.forKey(selectedCrop);
+                buildCropMedallions();
+                applyCropTheme(nextTheme, true);
+                loadWeather(true);
+            } else {
+                buildCropMedallions();
+            }
+        } else {
+            activeCropKeys.add(theme.key);
+            weatherRepository.saveActiveCropKeys(activeCropKeys);
+            buildCropMedallions();
+        }
+        refreshDrawerUi();
+    }
+
+    private void openCropDrawer() {
+        if (overlayCropDrawer == null || panelCropDrawer == null || isCropDrawerOpen) return;
+        isCropDrawerOpen = true;
+        refreshDrawerUi();
+        styleDrawerSurface();
+
+        int drawerW = panelCropDrawer.getLayoutParams() != null && panelCropDrawer.getLayoutParams().width > 0
+                ? panelCropDrawer.getLayoutParams().width
+                : Math.round(getResources().getDisplayMetrics().widthPixels * 0.54f);
+
+        overlayCropDrawer.setVisibility(View.VISIBLE);
+        if (viewCropDrawerScrim != null) {
+            viewCropDrawerScrim.animate().cancel();
+            viewCropDrawerScrim.setAlpha(0f);
+            viewCropDrawerScrim.animate()
+                    .alpha(1f)
+                    .setDuration(240L)
+                    .start();
+        }
+        panelCropDrawer.animate().cancel();
+        panelCropDrawer.setTranslationX(drawerW);
+        panelCropDrawer.animate()
+                .translationX(0f)
+                .setDuration(280L)
+                .setInterpolator(new FastOutSlowInInterpolator())
+                .start();
+    }
+
+    private void closeCropDrawer() {
+        if (overlayCropDrawer == null || panelCropDrawer == null || !isCropDrawerOpen) return;
+        isCropDrawerOpen = false;
+        hideDrawerKeyboard();
+
+        int drawerW = panelCropDrawer.getWidth() > 0
+                ? panelCropDrawer.getWidth()
+                : Math.round(getResources().getDisplayMetrics().widthPixels * 0.54f);
+
+        if (viewCropDrawerScrim != null) {
+            viewCropDrawerScrim.animate().cancel();
+            viewCropDrawerScrim.animate()
+                    .alpha(0f)
+                    .setDuration(200L)
+                    .start();
+        }
+        panelCropDrawer.animate().cancel();
+        panelCropDrawer.animate()
+                .translationX(drawerW)
+                .setDuration(230L)
+                .setInterpolator(new FastOutSlowInInterpolator())
+                .withEndAction(() -> {
+                    if (!isCropDrawerOpen && overlayCropDrawer != null) {
+                        overlayCropDrawer.setVisibility(View.GONE);
+                    }
+                })
+                .start();
+    }
+
+    private void hideDrawerKeyboard() {
+        if (etDrawerCropSearch == null) return;
+        etDrawerCropSearch.clearFocus();
+        InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+        if (imm != null) {
+            imm.hideSoftInputFromWindow(etDrawerCropSearch.getWindowToken(), 0);
+        }
+    }
+
+    private void styleDrawerSurface() {
+        int stroke1 = UiUtils.dpToPx(this, 1);
+        float leftRadius = UiUtils.dpToPx(this, 26);
+
+        if (panelCropDrawer != null) {
+            GradientDrawable bg = new GradientDrawable();
+            bg.setColor(activeTheme.cardBg);
+            bg.setStroke(stroke1, activeTheme.cardStroke);
+            bg.setCornerRadii(new float[]{
+                    leftRadius, leftRadius,
+                    0f, 0f,
+                    0f, 0f,
+                    leftRadius, leftRadius
+            });
+            panelCropDrawer.setBackground(bg);
+        }
+
+        if (layoutDrawerSearch != null) {
+            GradientDrawable sBg = new GradientDrawable();
+            sBg.setColor(Color.WHITE);
+            sBg.setCornerRadius(UiUtils.dpToPx(this, 19));
+            sBg.setStroke(stroke1, activeTheme.cardStroke);
+            layoutDrawerSearch.setBackground(sBg);
+        }
+
+        if (btnDrawerDone != null) {
+            GradientDrawable dBg = new GradientDrawable();
+            dBg.setColor(activeTheme.accentPrimary);
+            dBg.setCornerRadius(UiUtils.dpToPx(this, 19));
+            btnDrawerDone.setBackground(dBg);
+        }
+
+        styleDrawerFilterTabs();
+    }
+
+    private void styleDrawerFilterTabs() {
+        int stroke1 = UiUtils.dpToPx(this, 1);
+        int radius = UiUtils.dpToPx(this, 15);
+        if (tabDrawerAll != null) {
+            tabDrawerAll.setText("All (" + CropWeatherTheme.ALL.length + ")");
             GradientDrawable bg = new GradientDrawable();
             bg.setCornerRadius(radius);
-            if (active) {
-                bg.setColor(Color.parseColor("#059669"));
-                bg.setStroke(stroke, Color.parseColor("#047857"));
-                chip.setTextColor(Color.WHITE);
-                chip.setTypeface(null, android.graphics.Typeface.BOLD);
+            if (!drawerFilterAddedOnly) {
+                bg.setColor(activeTheme.iconCircleBg);
+                bg.setStroke(stroke1, activeTheme.accentPrimary);
+                tabDrawerAll.setTextColor(activeTheme.accentDeep);
+                tabDrawerAll.setTypeface(null, Typeface.BOLD);
             } else {
                 bg.setColor(Color.WHITE);
-                bg.setStroke(stroke, Color.parseColor("#E2E8F0"));
-                chip.setTextColor(Color.parseColor("#334155"));
-                chip.setTypeface(null, android.graphics.Typeface.NORMAL);
+                bg.setStroke(stroke1, activeTheme.cardStroke);
+                tabDrawerAll.setTextColor(activeTheme.mutedText);
+                tabDrawerAll.setTypeface(null, Typeface.NORMAL);
             }
-            chip.setBackground(bg);
+            tabDrawerAll.setBackground(bg);
+        }
+        if (tabDrawerAdded != null) {
+            tabDrawerAdded.setText("My (" + activeCropKeys.size() + ")");
+            GradientDrawable bg = new GradientDrawable();
+            bg.setCornerRadius(radius);
+            if (drawerFilterAddedOnly) {
+                bg.setColor(activeTheme.iconCircleBg);
+                bg.setStroke(stroke1, activeTheme.accentPrimary);
+                tabDrawerAdded.setTextColor(activeTheme.accentDeep);
+                tabDrawerAdded.setTypeface(null, Typeface.BOLD);
+            } else {
+                bg.setColor(Color.WHITE);
+                bg.setStroke(stroke1, activeTheme.cardStroke);
+                tabDrawerAdded.setTextColor(activeTheme.mutedText);
+                tabDrawerAdded.setTypeface(null, Typeface.NORMAL);
+            }
+            tabDrawerAdded.setBackground(bg);
+        }
+    }
+
+    private void refreshDrawerUi() {
+        if (tvDrawerActiveCount != null) {
+            tvDrawerActiveCount.setText(activeCropKeys.size() + " active · " + CropWeatherTheme.ALL.length + " catalog");
+            tvDrawerActiveCount.setTextColor(activeTheme.mutedText);
+        }
+        styleDrawerFilterTabs();
+        if (cropDrawerAdapter == null) return;
+
+        String q = drawerSearchQuery.toLowerCase(Locale.US);
+        List<CropWeatherTheme> filtered = new ArrayList<>();
+        if (drawerFilterAddedOnly) {
+            for (String key : activeCropKeys) {
+                CropWeatherTheme t = CropWeatherTheme.forKey(key);
+                if (q.isEmpty() || t.label.toLowerCase(Locale.US).contains(q) || t.key.contains(q)) {
+                    filtered.add(t);
+                }
+            }
+        } else {
+            // Show active crops first when not searching so editing is super quick, followed by remaining catalog
+            for (CropWeatherTheme t : CropWeatherTheme.ALL) {
+                if (q.isEmpty() || t.label.toLowerCase(Locale.US).contains(q) || t.key.contains(q)) {
+                    filtered.add(t);
+                }
+            }
+        }
+        cropDrawerAdapter.submitList(filtered);
+    }
+
+    private void applyCropTheme(@NonNull CropWeatherTheme theme, boolean animateHero) {
+        activeTheme = theme;
+        int stroke1 = UiUtils.dpToPx(this, 1);
+
+        // 1. Top-to-bottom sunlit botanical canvas gradient
+        if (rootWeather != null) {
+            GradientDrawable canvas = new GradientDrawable(
+                    GradientDrawable.Orientation.TOP_BOTTOM,
+                    new int[]{theme.canvasStart, theme.canvasCenter, theme.canvasEnd}
+            );
+            rootWeather.setBackground(canvas);
+        }
+
+        // 2. Hero botanical crop illustration with smooth tactile crossfade
+        if (ivHeroCropArtwork != null) {
+            if (animateHero) {
+                ivHeroCropArtwork.animate().cancel();
+                ivHeroCropArtwork.animate()
+                        .alpha(0f)
+                        .scaleX(0.92f)
+                        .scaleY(0.92f)
+                        .setDuration(120L)
+                        .withEndAction(() -> {
+                            ivHeroCropArtwork.setImageResource(theme.heroImageRes);
+                            ivHeroCropArtwork.animate()
+                                    .alpha(1f)
+                                    .scaleX(1f)
+                                    .scaleY(1f)
+                                    .setDuration(240L)
+                                    .setInterpolator(new FastOutSlowInInterpolator())
+                                    .start();
+                        })
+                        .start();
+            } else {
+                ivHeroCropArtwork.setImageResource(theme.heroImageRes);
+                ivHeroCropArtwork.setAlpha(1f);
+                ivHeroCropArtwork.setScaleX(1f);
+                ivHeroCropArtwork.setScaleY(1f);
+            }
+        }
+
+        // 3. Top circular buttons & progress indicators
+        applyCircleButtonBg(btnBack, theme.cardStroke, stroke1);
+        applyCircleButtonBg(btnRefresh, theme.cardStroke, stroke1);
+
+        if (progressWeather != null) {
+            progressWeather.setIndicatorColor(theme.accentPrimary);
+            progressWeather.setTrackColor(theme.progressTrack);
+        }
+        if (progressWeatherCircular != null) {
+            progressWeatherCircular.setIndicatorColor(theme.accentPrimary);
+            progressWeatherCircular.setTrackColor(theme.progressTrack);
+        }
+
+        // 4. 2x2 metric capsules & icon circles
+        int pillRadius = UiUtils.dpToPx(this, 32);
+        if (metricPills != null) {
+            for (View pill : metricPills) {
+                if (pill == null) continue;
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(theme.pillBg);
+                bg.setCornerRadius(pillRadius);
+                bg.setStroke(stroke1, theme.cardStroke);
+                pill.setBackground(bg);
+            }
+        }
+        if (metricIconCircles != null) {
+            for (View circle : metricIconCircles) {
+                if (circle == null) continue;
+                GradientDrawable bg = new GradientDrawable();
+                bg.setShape(GradientDrawable.OVAL);
+                bg.setColor(theme.iconCircleBg);
+                circle.setBackground(bg);
+            }
+        }
+
+        // 5. Crop medallions ring & highlights
+        refreshCropMedallionStyles();
+
+        // 6. Advisory card, selected hour strip, 2x2 field cards, and empty error card
+        int cardRadius = UiUtils.dpToPx(this, 26);
+        applyCardSurface(cardFieldAdvisory, theme.cardBg, theme.cardStroke, cardRadius, stroke1);
+        applyCardSurface(cardHourDetail, theme.cardBg, theme.cardStroke, cardRadius, stroke1);
+        applyCardSurface(cardEmptyError, theme.cardBg, theme.cardStroke, cardRadius, stroke1);
+        if (agroCards != null) {
+            for (View card : agroCards) {
+                applyCardSurface(card, theme.cardBg, theme.cardStroke, cardRadius, stroke1);
+            }
+        }
+        if (viewAdvisoryDivider != null) {
+            viewAdvisoryDivider.setBackgroundColor(theme.dividerColor);
+        }
+
+        // 7. Accent typography
+        if (tvCropParamsMeta != null) tvCropParamsMeta.setTextColor(theme.accentDeep);
+        if (tvHeroDeltaT != null) tvHeroDeltaT.setTextColor(theme.accentDeep);
+        if (tvSelectedHourTitle != null) tvSelectedHourTitle.setTextColor(theme.accentDeep);
+        if (tvHourlySpraySummary != null) tvHourlySpraySummary.setTextColor(theme.mutedText);
+        if (tvAgroSelectedDate != null) tvAgroSelectedDate.setTextColor(theme.mutedText);
+        if (tvHeroConditionAndHl != null) tvHeroConditionAndHl.setTextColor(theme.mutedText);
+
+        // 8. Refresh hourly, 7-day forecast cards, and right-half crop drawer surface
+        if (hourlyAdapter != null) hourlyAdapter.notifyDataSetChanged();
+        if (dailyAdapter != null) dailyAdapter.notifyDataSetChanged();
+        styleDrawerSurface();
+        if (cropDrawerAdapter != null) cropDrawerAdapter.notifyDataSetChanged();
+    }
+
+    private void applyCircleButtonBg(@Nullable View view, int strokeColor, int strokePx) {
+        if (view == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setShape(GradientDrawable.OVAL);
+        bg.setColor(Color.WHITE);
+        bg.setStroke(strokePx, strokeColor);
+        view.setBackground(bg);
+    }
+
+    private void applyCardSurface(@Nullable View view, int fillColor, int strokeColor, int radiusPx, int strokePx) {
+        if (view == null) return;
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(fillColor);
+        bg.setCornerRadius(radiusPx);
+        bg.setStroke(strokePx, strokeColor);
+        view.setBackground(bg);
+    }
+
+    private void refreshCropMedallionStyles() {
+        int activeStroke = UiUtils.dpToPx(this, 2);
+        int idleStroke = UiUtils.dpToPx(this, 1);
+
+        for (int i = 0; i < cropMedallions.size(); i++) {
+            CropMedallionHolder h = cropMedallions.get(i);
+            boolean active = h.cropKey.equalsIgnoreCase(selectedCrop);
+            GradientDrawable bg = new GradientDrawable();
+            bg.setShape(GradientDrawable.OVAL);
+            if (active) {
+                bg.setColor(activeTheme.iconCircleBg);
+                bg.setStroke(activeStroke, activeTheme.accentPrimary);
+                h.label.setTextColor(Color.parseColor("#111827"));
+                h.label.setTypeface(null, Typeface.BOLD);
+                h.circle.animate().scaleX(1.06f).scaleY(1.06f).setDuration(180L).start();
+            } else {
+                bg.setColor(activeTheme.cardBg);
+                bg.setStroke(idleStroke, activeTheme.cardStroke);
+                h.label.setTextColor(activeTheme.mutedText);
+                h.label.setTypeface(null, Typeface.NORMAL);
+                h.circle.animate().scaleX(1f).scaleY(1f).setDuration(180L).start();
+            }
+            h.circle.setBackground(bg);
+        }
+
+        if (seeMoreCircleView != null) {
+            GradientDrawable moreBg = new GradientDrawable();
+            moreBg.setShape(GradientDrawable.OVAL);
+            moreBg.setColor(activeTheme.cardSelectedBg);
+            moreBg.setStroke(
+                    UiUtils.dpToPx(this, 2),
+                    activeTheme.accentPrimary,
+                    UiUtils.dpToPx(this, 5),
+                    UiUtils.dpToPx(this, 3)
+            );
+            seeMoreCircleView.setBackground(moreBg);
+        }
+        if (seeMoreIconView != null) {
+            seeMoreIconView.setTextColor(activeTheme.accentDeep);
+        }
+        if (seeMoreLabelView != null) {
+            seeMoreLabelView.setTextColor(activeTheme.accentDeep);
         }
     }
 
     private void scrollActiveCropIntoView() {
         if (scrollCropChips == null) return;
-        for (int i = 0; i < CROP_KEYS.length && i < cropChipViews.size(); i++) {
-            if (CROP_KEYS[i].equalsIgnoreCase(selectedCrop)) {
-                final View chip = cropChipViews.get(i);
+        for (int i = 0; i < cropMedallions.size(); i++) {
+            if (cropMedallions.get(i).cropKey.equalsIgnoreCase(selectedCrop)) {
+                final View chip = cropMedallions.get(i).root;
                 scrollCropChips.post(() -> {
-                    int targetX = Math.max(0, chip.getLeft() - UiUtils.dpToPx(this, 18));
+                    int containerWidth = scrollCropChips.getWidth();
+                    if (containerWidth <= 0) return;
+                    int chipCenter = chip.getLeft() + (chip.getWidth() / 2);
+                    int targetX = Math.max(0, chipCenter - (containerWidth / 2));
                     scrollCropChips.smoothScrollTo(targetX, 0);
                 });
                 break;
@@ -584,11 +1154,9 @@ public class WeatherActivity extends AppCompatActivity {
         }
         hasRevealedContent = true;
 
-        // Sync crop preset and real crop parameters
-        if (data.crop != null && !TextUtils.isEmpty(data.crop.name)) {
-            selectedCrop = data.crop.name.toLowerCase(Locale.US).trim();
-            refreshCropChipStyles();
-            scrollActiveCropIntoView();
+        // Crop model metadata — always honor the user's selectedCrop and never jump back to wheat
+        if (data.crop != null) {
+            refreshCropMedallionStyles();
             if (tvCropParamsMeta != null) {
                 tvCropParamsMeta.setText(String.format(
                         Locale.US,
@@ -600,7 +1168,7 @@ public class WeatherActivity extends AppCompatActivity {
             }
         }
 
-        // Top Bar Location Header
+        // Top Bar Location & Hero Region
         boolean isManual = weatherRepository.isUsingManualLocation();
         if (ivLocationModeIcon != null) {
             ivLocationModeIcon.setImageResource(isManual ? R.drawable.ic_location_pin : R.drawable.ic_my_location);
@@ -613,24 +1181,17 @@ public class WeatherActivity extends AppCompatActivity {
             String subtitle = WeatherFormatter.formatLocationSubtitle(data.location);
 
             if (tvTitle != null) tvTitle.setText(city);
-            if (tvSubtitle != null) {
+            if (tvHeroRegion != null) {
                 if (!TextUtils.isEmpty(subtitle)) {
-                    tvSubtitle.setText(subtitle);
-                    tvSubtitle.setVisibility(View.VISIBLE);
+                    tvHeroRegion.setText(subtitle);
+                    tvHeroRegion.setVisibility(View.VISIBLE);
                 } else {
-                    tvSubtitle.setVisibility(View.GONE);
+                    tvHeroRegion.setVisibility(View.GONE);
                 }
-            }
-            if (tvHeroLocalTime != null) {
-                String localTime = WeatherFormatter.extractShortTime(data.location.localtime);
-                String modeTag = isManual ? "Pinned" : "Live GPS";
-                tvHeroLocalTime.setText(!TextUtils.isEmpty(localTime)
-                        ? "Local " + localTime + " · " + modeTag
-                        : modeTag);
             }
         }
 
-        // Hero Current Conditions
+        // Hero Current Conditions + 2x2 Capsule Metrics
         WeatherApiModels.HourPoint currentHour = WeatherFormatter.findCurrentHour(data);
         WeatherApiModels.ForecastDay today = (data.forecast != null
                 && data.forecast.forecastday != null
@@ -644,11 +1205,16 @@ public class WeatherActivity extends AppCompatActivity {
             if (tvHeroTemp != null) {
                 tvHeroTemp.setText(String.format(Locale.US, "%d°", Math.round(currentHour.tempC)));
             }
-            if (tvHeroCondition != null) {
-                String cond = currentHour.gustKph >= currentHour.windKph + 6.0
-                        ? String.format(Locale.US, "%s · Gusts %.0f km/h", visual.label, currentHour.gustKph)
-                        : visual.label;
-                tvHeroCondition.setText(cond);
+            if (tvHeroConditionAndHl != null) {
+                String hl = (today != null && today.day != null)
+                        ? String.format(Locale.US, " · H %.0f° L %.0f°", today.day.maxTempC, today.day.minTempC)
+                        : "";
+                String localTime = data.location != null ? WeatherFormatter.extractShortTime(data.location.localtime) : "";
+                String timePart = !TextUtils.isEmpty(localTime) ? " · " + localTime : "";
+                tvHeroConditionAndHl.setText(visual.label + hl + timePart);
+            }
+            if (tvHeroDewpoint != null) {
+                tvHeroDewpoint.setText(String.format(Locale.US, "%.1f°C", currentHour.dewpointC));
             }
             if (tvHeroHumidity != null) {
                 tvHeroHumidity.setText(String.format(Locale.US, "%.0f%%", currentHour.humidity));
@@ -656,43 +1222,29 @@ public class WeatherActivity extends AppCompatActivity {
             if (tvHeroWind != null) {
                 tvHeroWind.setText(String.format(Locale.US, "%.0f km/h", currentHour.windKph));
             }
-            if (tvHeroDewpoint != null) {
-                tvHeroDewpoint.setText(String.format(Locale.US, "%.1f°", currentHour.dewpointC));
-            }
             if (tvHeroDeltaT != null) {
-                tvHeroDeltaT.setText(String.format(Locale.US, "%.1f°", currentHour.deltaT));
+                tvHeroDeltaT.setText(String.format(
+                        Locale.US,
+                        "ΔT %.1f° · %s",
+                        currentHour.deltaT,
+                        WeatherFormatter.formatDeltaTStatus(currentHour.deltaT)
+                ));
             }
-            if (tvHeroDeltaTStatus != null) {
-                tvHeroDeltaTStatus.setText(WeatherFormatter.formatDeltaTStatus(currentHour.deltaT));
-            }
-
             if (tvHeroSprayBadge != null) {
                 String status = WeatherFormatter.formatSprayStatus(currentHour.spray);
-                String label = "Poor".equalsIgnoreCase(status) ? "Hold spray" : status + " spray";
+                String label = "Poor".equalsIgnoreCase(status) ? "Hold spray" : status;
                 tvHeroSprayBadge.setText(label);
                 stylePill(
                         tvHeroSprayBadge,
                         WeatherFormatter.resolveSprayBgColor(currentHour.spray),
                         WeatherFormatter.resolveSprayTextColor(currentHour.spray),
-                        12
+                        14
                 );
             }
         }
 
-        if (today != null && today.day != null) {
-            if (tvHeroHighLow != null) {
-                tvHeroHighLow.setText(String.format(
-                        Locale.US,
-                        "H %.0f°  L %.0f°",
-                        today.day.maxTempC,
-                        today.day.minTempC
-                ));
-            }
-            if (tvHeroRainToday != null) {
-                tvHeroRainToday.setText(today.day.rainMm >= 0.1
-                        ? String.format(Locale.US, "%.1f mm rain", today.day.rainMm)
-                        : "Dry today");
-            }
+        if (today != null && today.day != null && tvHeroRainToday != null) {
+            tvHeroRainToday.setText(String.format(Locale.US, "%.1f mm", today.day.rainMm));
         }
 
         // 7-Day List & Selected Day Details
@@ -713,7 +1265,6 @@ public class WeatherActivity extends AppCompatActivity {
                 ? WeatherFormatter.extractHourOfDay(currentResponse.location.localtime)
                 : -1;
 
-        // Actionable Spray & Field Advisory
         WeatherFormatter.SprayAdvisory advisory = WeatherFormatter.buildSprayAdvisory(
                 forecastDay,
                 dayIndex == 0,
@@ -818,7 +1369,6 @@ public class WeatherActivity extends AppCompatActivity {
             }
         }
 
-        // Bind hourly timeline, default-select Now (today) or first good/morning hour (future day)
         List<WeatherApiModels.HourPoint> hours = forecastDay.hour != null ? forecastDay.hour : new ArrayList<>();
         int currentHourPosition = -1;
         if (dayIndex == 0 && localHour >= 0) {
@@ -1096,7 +1646,7 @@ public class WeatherActivity extends AppCompatActivity {
             boolean isSelected = position == selectedPos;
 
             holder.tvTime.setText(isNow ? "Now" : WeatherFormatter.extractShortTime(h.time));
-            holder.tvTime.setTextColor(isNow || isSelected ? Color.parseColor("#059669") : Color.parseColor("#64748B"));
+            holder.tvTime.setTextColor(isNow || isSelected ? activeTheme.accentDeep : activeTheme.mutedText);
 
             WeatherFormatter.WeatherVisual visual = WeatherFormatter.resolveHourVisual(h);
             holder.tvEmoji.setText(visual.emoji);
@@ -1107,7 +1657,7 @@ public class WeatherActivity extends AppCompatActivity {
                 holder.tvWindRain.setTextColor(Color.parseColor("#0369A1"));
             } else {
                 holder.tvWindRain.setText(String.format(Locale.US, "%.0f km/h", h.windKph));
-                holder.tvWindRain.setTextColor(Color.parseColor("#64748B"));
+                holder.tvWindRain.setTextColor(Color.parseColor("#7A7267"));
             }
 
             holder.tvDeltaT.setText(String.format(Locale.US, "ΔT %.1f°", h.deltaT));
@@ -1118,12 +1668,13 @@ public class WeatherActivity extends AppCompatActivity {
                     holder.tvSprayBadge,
                     WeatherFormatter.resolveSprayBgColor(h.spray),
                     WeatherFormatter.resolveSprayTextColor(h.spray),
-                    9
+                    10
             );
 
-            holder.card.setStrokeColor(Color.parseColor(isSelected ? "#059669" : (isNow ? "#6EE7B7" : "#E2E8F0")));
+            holder.card.setStrokeColor(isSelected ? activeTheme.accentPrimary : (isNow ? activeTheme.accentDeep : activeTheme.cardStroke));
             holder.card.setStrokeWidth(UiUtils.dpToPx(WeatherActivity.this, isSelected ? 2 : 1));
-            holder.card.setCardBackgroundColor(Color.parseColor(isSelected ? "#F0FDF4" : "#FFFFFF"));
+            holder.card.setCardBackgroundColor(isSelected ? activeTheme.cardSelectedBg : activeTheme.cardBg);
+            holder.card.setRippleColor(ColorStateList.valueOf(activeTheme.rippleColor));
 
             holder.card.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1233,28 +1784,30 @@ public class WeatherActivity extends AppCompatActivity {
                     holder.tvRain.setTextColor(Color.parseColor("#0369A1"));
                 } else {
                     holder.tvRain.setText("Dry");
-                    holder.tvRain.setTextColor(Color.parseColor("#94A3B8"));
+                    holder.tvRain.setTextColor(Color.parseColor("#9C9286"));
                 }
 
                 holder.tvHigh.setText(String.format(Locale.US, "%.0f°", day.maxTempC));
                 holder.tvLow.setText(String.format(Locale.US, "%.0f°", day.minTempC));
+                holder.tempRangeBar.setThemeColors(activeTheme.dividerColor, activeTheme.accentPrimary, activeTheme.accentDeep);
                 holder.tempRangeBar.setRange(day.minTempC, day.maxTempC, weekMinTemp, weekMaxTemp);
 
                 if (day.sprayGoodHours > 0) {
                     holder.tvSprayPill.setText(String.format(Locale.US, "%.0fh good", day.sprayGoodHours));
-                    stylePill(holder.tvSprayPill, Color.parseColor("#ECFDF5"), Color.parseColor("#047857"), 9);
+                    stylePill(holder.tvSprayPill, Color.parseColor("#ECFDF5"), Color.parseColor("#047857"), 10);
                 } else if (day.sprayMarginalHours > 0) {
                     holder.tvSprayPill.setText(String.format(Locale.US, "%.0fh marg.", day.sprayMarginalHours));
-                    stylePill(holder.tvSprayPill, Color.parseColor("#FFFBEB"), Color.parseColor("#B45309"), 9);
+                    stylePill(holder.tvSprayPill, Color.parseColor("#FFFBEB"), Color.parseColor("#B45309"), 10);
                 } else {
                     holder.tvSprayPill.setText("Hold");
-                    stylePill(holder.tvSprayPill, Color.parseColor("#FFF1F2"), Color.parseColor("#BE123C"), 9);
+                    stylePill(holder.tvSprayPill, Color.parseColor("#FFF1F2"), Color.parseColor("#BE123C"), 10);
                 }
             }
 
-            holder.card.setStrokeColor(Color.parseColor(selected ? "#059669" : "#E2E8F0"));
+            holder.card.setStrokeColor(selected ? activeTheme.accentPrimary : activeTheme.cardStroke);
             holder.card.setStrokeWidth(UiUtils.dpToPx(WeatherActivity.this, selected ? 2 : 1));
-            holder.card.setCardBackgroundColor(Color.parseColor(selected ? "#F0FDF4" : "#FFFFFF"));
+            holder.card.setCardBackgroundColor(selected ? activeTheme.cardSelectedBg : activeTheme.cardBg);
+            holder.card.setRippleColor(ColorStateList.valueOf(activeTheme.rippleColor));
 
             holder.card.setOnClickListener(v -> {
                 v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
@@ -1292,6 +1845,123 @@ public class WeatherActivity extends AppCompatActivity {
                 tempRangeBar = itemView.findViewById(R.id.tempRangeBar);
                 tvHigh = itemView.findViewById(R.id.tvDayHighTemp);
                 tvLow = itemView.findViewById(R.id.tvDayLowTemp);
+            }
+        }
+    }
+
+    // ── Right-Half Crop Catalog & Editor Adapter ──────────────────────────────────────
+
+    private interface OnDrawerCropSelectListener {
+        void onSelect(@NonNull CropWeatherTheme theme);
+    }
+
+    private interface OnDrawerCropToggleListener {
+        void onToggle(@NonNull CropWeatherTheme theme);
+    }
+
+    private class CropDrawerAdapter extends RecyclerView.Adapter<CropDrawerAdapter.DrawerCropVH> {
+        private final List<CropWeatherTheme> items = new ArrayList<>();
+        private final OnDrawerCropSelectListener selectListener;
+        private final OnDrawerCropToggleListener toggleListener;
+
+        CropDrawerAdapter(
+                @NonNull OnDrawerCropSelectListener selectListener,
+                @NonNull OnDrawerCropToggleListener toggleListener
+        ) {
+            this.selectListener = selectListener;
+            this.toggleListener = toggleListener;
+        }
+
+        void submitList(@NonNull List<CropWeatherTheme> list) {
+            items.clear();
+            items.addAll(list);
+            notifyDataSetChanged();
+        }
+
+        @NonNull
+        @Override
+        public DrawerCropVH onCreateViewHolder(@NonNull ViewGroup parent, int viewType) {
+            View v = LayoutInflater.from(parent.getContext())
+                    .inflate(R.layout.item_weather_crop_drawer, parent, false);
+            return new DrawerCropVH(v);
+        }
+
+        @Override
+        public void onBindViewHolder(@NonNull DrawerCropVH holder, int position) {
+            CropWeatherTheme item = items.get(position);
+            boolean isAdded = activeCropKeys.contains(item.key);
+            boolean isSelected = item.key.equalsIgnoreCase(selectedCrop);
+            int stroke1 = UiUtils.dpToPx(WeatherActivity.this, 1);
+
+            // Row surface highlight when currently active on the weather screen
+            GradientDrawable rowBg = new GradientDrawable();
+            rowBg.setCornerRadius(UiUtils.dpToPx(WeatherActivity.this, 16));
+            if (isSelected) {
+                rowBg.setColor(item.cardSelectedBg);
+                rowBg.setStroke(UiUtils.dpToPx(WeatherActivity.this, 2), item.accentPrimary);
+            } else {
+                rowBg.setColor(Color.WHITE);
+                rowBg.setStroke(stroke1, activeTheme.cardStroke);
+            }
+            holder.row.setBackground(rowBg);
+
+            // Bespoke tinted circular emoji badge for each crop
+            GradientDrawable iconBg = new GradientDrawable();
+            iconBg.setShape(GradientDrawable.OVAL);
+            iconBg.setColor(item.iconCircleBg);
+            iconBg.setStroke(stroke1, item.cardStroke);
+            holder.iconFrame.setBackground(iconBg);
+
+            holder.tvEmoji.setText(item.catalogEmoji);
+            holder.tvName.setText(item.label);
+            holder.tvName.setTextColor(isSelected ? item.accentDeep : Color.parseColor("#111827"));
+            holder.tvMeta.setText(String.format(Locale.US, "Base %.0f° · Heat %.0f°", item.gddBase, item.heatThreshold));
+
+            // Add (+) / Remove (−) toggle button
+            GradientDrawable toggleBg = new GradientDrawable();
+            toggleBg.setShape(GradientDrawable.OVAL);
+            if (isAdded) {
+                holder.btnToggle.setText("−");
+                toggleBg.setColor(Color.parseColor("#FEE2E2"));
+                holder.btnToggle.setTextColor(Color.parseColor("#DC2626"));
+            } else {
+                holder.btnToggle.setText("+");
+                toggleBg.setColor(item.iconCircleBg);
+                holder.btnToggle.setTextColor(item.accentDeep);
+            }
+            holder.btnToggle.setBackground(toggleBg);
+
+            holder.row.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                selectListener.onSelect(item);
+            });
+            holder.btnToggle.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                toggleListener.onToggle(item);
+            });
+        }
+
+        @Override
+        public int getItemCount() {
+            return items.size();
+        }
+
+        class DrawerCropVH extends RecyclerView.ViewHolder {
+            final View row;
+            final View iconFrame;
+            final TextView tvEmoji;
+            final TextView tvName;
+            final TextView tvMeta;
+            final TextView btnToggle;
+
+            DrawerCropVH(@NonNull View itemView) {
+                super(itemView);
+                row = itemView.findViewById(R.id.rowDrawerCrop);
+                iconFrame = itemView.findViewById(R.id.frameDrawerCropIcon);
+                tvEmoji = itemView.findViewById(R.id.tvDrawerCropEmoji);
+                tvName = itemView.findViewById(R.id.tvDrawerCropName);
+                tvMeta = itemView.findViewById(R.id.tvDrawerCropMeta);
+                btnToggle = itemView.findViewById(R.id.btnDrawerCropToggle);
             }
         }
     }

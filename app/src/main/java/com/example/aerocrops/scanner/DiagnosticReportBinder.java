@@ -378,6 +378,7 @@ public final class DiagnosticReportBinder {
         attachTactileSpring(btnBack, actions != null ? actions::onBack : null);
         attachTactileSpring(btnShare, actions != null ? actions::onShare : null);
 
+        View ivAiSparkle = rootView.findViewById(R.id.ivAiBarSparkle);
         EditText etAiPrompt = rootView.findViewById(R.id.etAiAgronomistPrompt);
         View btnAiMic = rootView.findViewById(R.id.btnAiMic);
         View btnAiSend = rootView.findViewById(R.id.btnAiSend);
@@ -386,14 +387,18 @@ public final class DiagnosticReportBinder {
             attachTactileSpring(btnAiMic, actions != null ? actions::onOpenAiAgronomistVoice : null);
         }
 
+        if (ivAiSparkle != null) {
+            attachTactileSpring(ivAiSparkle, () -> {
+                if (actions != null) actions.onSendAiAgronomistQuery("");
+            });
+        }
+
         Runnable submitQueryAction = () -> {
             if (etAiPrompt != null) {
                 String query = etAiPrompt.getText() != null ? etAiPrompt.getText().toString().trim() : "";
-                if (!TextUtils.isEmpty(query)) {
-                    etAiPrompt.setText("");
-                    etAiPrompt.clearFocus();
-                    if (actions != null) actions.onSendAiAgronomistQuery(query);
-                }
+                etAiPrompt.setText("");
+                etAiPrompt.clearFocus();
+                if (actions != null) actions.onSendAiAgronomistQuery(query);
             }
         };
 
@@ -784,12 +789,12 @@ public final class DiagnosticReportBinder {
         StringBuilder speech = new StringBuilder();
         String plant = resolvePlantName(scan);
 
-        // Natural, warm spoken opening using exact identified flower/plant name
+        // Crisp, fast opening sentence so chunk 0 synthesizes quickly and starts speaking right away
         if (!TextUtils.isEmpty(plant)) {
             String noun = resolveSpecimenNoun(scan);
-            speech.append("Looking at your ").append(plant).append(" ").append(noun);
+            speech.append("Your ").append(plant).append(" ").append(noun);
             if (!TextUtils.isEmpty(r.condition)) {
-                speech.append(", it shows ").append(r.condition);
+                speech.append(" shows ").append(r.condition);
             }
         } else if (!TextUtils.isEmpty(r.condition)) {
             speech.append(r.condition);
@@ -800,30 +805,38 @@ public final class DiagnosticReportBinder {
         if (speech.length() > 0) speech.append(". ");
 
         if (!TextUtils.isEmpty(r.verdict)) {
-            speech.append(r.verdict);
-            if (!r.verdict.endsWith(".") && !r.verdict.endsWith("!")) speech.append(".");
-            speech.append(" ");
+            appendCleanSentence(speech, r.verdict);
         } else if (!TextUtils.isEmpty(r.visualFindings)) {
-            speech.append(r.visualFindings).append(" ");
+            appendCleanSentence(speech, r.visualFindings);
         }
 
-        // Concise, natural spoken care plan (Chunk 1+ — pipelined while opening plays)
+        // Direct, flowing spoken care plan read straight through without pauses
         if (!r.actionSteps.isEmpty()) {
-            String[] transitions = {"First, ", "Next, ", "Then, ", "Finally, "};
+            String[] transitions = {"First, ", "Next, ", "Finally, "};
             int maxSpokenSteps = Math.min(r.actionSteps.size(), 3);
             for (int i = 0; i < maxSpokenSteps; i++) {
                 DashboardModels.ActionStep s = r.actionSteps.get(i);
+                if (TextUtils.isEmpty(s.detail)) continue;
                 String lead = transitions[Math.min(i, transitions.length - 1)];
-                speech.append(lead).append(s.detail);
-                if (!s.detail.endsWith(".") && !s.detail.endsWith("!")) speech.append(".");
-                speech.append(" ");
+                appendCleanSentence(speech, lead + s.detail.trim());
             }
         }
 
         if (!TextUtils.isEmpty(r.preventionNote)) {
-            speech.append(r.preventionNote);
+            appendCleanSentence(speech, r.preventionNote);
         }
-        return speech.toString().trim();
+        return speech.toString().replaceAll("\\s+", " ").trim();
+    }
+
+    private static void appendCleanSentence(@NonNull StringBuilder sb, @NonNull String raw) {
+        String cleaned = raw.replaceAll("[\\r\\n]+", " ").replaceAll("\\s+", " ").trim();
+        if (cleaned.isEmpty()) return;
+        sb.append(cleaned);
+        char last = cleaned.charAt(cleaned.length() - 1);
+        if (last != '.' && last != '!' && last != '?') {
+            sb.append('.');
+        }
+        sb.append(' ');
     }
 
     @Nullable

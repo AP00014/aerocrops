@@ -12,9 +12,9 @@ import androidx.core.view.ViewCompat;
 import androidx.core.view.WindowInsetsCompat;
 
 /**
- * Ensures bottom input docks stay flush above the soft keyboard across Android 9 (API 28)
- * through Android 15 (API 35+), both in EdgeToEdge Activities and BottomSheetDialogs,
- * without ever double-padding when the window itself resizes.
+ * Keeps bottom input docks flush above the soft keyboard across all screen sizes and
+ * Android versions (API 24 through API 36+), in both Edge-to-Edge Activities and
+ * BottomSheetDialogs, without ever double-padding when adjustResize already shrunk the window.
  */
 public final class KeyboardInsetsHelper {
 
@@ -42,6 +42,7 @@ public final class KeyboardInsetsHelper {
         final int[] latestImeInset = {0};
         final int[] latestNavInset = {0};
         final boolean[] lastImeVisible = {false};
+        final int[] lastVisibleHeight = {-1};
 
         Runnable applyOverlap = () -> {
             if (!rootContainer.isAttachedToWindow()) return;
@@ -50,28 +51,36 @@ public final class KeyboardInsetsHelper {
             rootContainer.getLocationOnScreen(location);
 
             int rootHeight = rootContainer.getHeight();
+            if (rootHeight <= 0 || visibleRect.bottom <= 0) return;
+
             int rootBottomOnScreen = location[1] + rootHeight;
 
-            // Exact pixels of rootContainer currently covered at the bottom (nav bar + IME if window didn't resize)
-            int measuredOverlap = (rootHeight > 0 && visibleRect.bottom > 0)
-                    ? Math.max(0, rootBottomOnScreen - visibleRect.bottom)
-                    : 0;
+            // Exact pixel overlap between the bottom of rootContainer and the top of the IME / nav bar.
+            // When adjustResize has already shrunk the window above the keyboard, measuredOverlap is 0.
+            int measuredOverlap = Math.max(0, rootBottomOnScreen - visibleRect.bottom);
+
+            int screenHeight = rootContainer.getResources().getDisplayMetrics().heightPixels;
+            boolean imeVisible = latestImeInset[0] > 0
+                    || (screenHeight - visibleRect.bottom) > Math.round(screenHeight * 0.15f);
 
             int desiredExtraBottom;
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-                int insetBottom = Math.max(latestImeInset[0], latestNavInset[0]);
-                // If window already shrunk (measuredOverlap == 0), avoid double-padding on top of adjustResize
-                if (latestImeInset[0] > 0 && measuredOverlap == 0) {
+            if (imeVisible) {
+                if (measuredOverlap == 0) {
+                    // Window already resized cleanly above the soft keyboard -> never double-pad!
                     desiredExtraBottom = 0;
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && latestImeInset[0] > 0) {
+                    // Edge-to-Edge on API 30+: take exact overlap (clamped cleanly to IME inset if close)
+                    desiredExtraBottom = Math.min(Math.max(measuredOverlap, latestNavInset[0]),
+                            Math.max(latestImeInset[0], measuredOverlap));
                 } else {
-                    desiredExtraBottom = Math.max(insetBottom, measuredOverlap);
+                    desiredExtraBottom = measuredOverlap;
                 }
             } else {
-                // On API 21-29 (e.g., Android 9/10), visible display frame overlap is exact for both
-                // EdgeToEdge Activities and non-floating/floating BottomSheetDialogs.
-                desiredExtraBottom = Math.max(measuredOverlap, latestImeInset[0]);
-                if (desiredExtraBottom == 0 && latestNavInset[0] > 0 && measuredOverlap > 0) {
-                    desiredExtraBottom = latestNavInset[0];
+                // Keyboard closed: only pad if system navigation bar actually overlaps rootContainer
+                if (measuredOverlap > 0) {
+                    desiredExtraBottom = Math.max(measuredOverlap, latestNavInset[0]);
+                } else {
+                    desiredExtraBottom = 0;
                 }
             }
 
@@ -86,12 +95,10 @@ public final class KeyboardInsetsHelper {
             }
 
             if (listener != null && visibleRect.height() > 0) {
-                int screenHeight = rootContainer.getResources().getDisplayMetrics().heightPixels;
-                boolean imeVisible = latestImeInset[0] > 0
-                        || (screenHeight - visibleRect.bottom) > Math.round(screenHeight * 0.15f);
-                boolean windowResizedForIme = imeVisible && desiredExtraBottom == 0;
-                if (imeVisible != lastImeVisible[0] || imeVisible) {
+                boolean windowResizedForIme = imeVisible && measuredOverlap == 0;
+                if (imeVisible != lastImeVisible[0] || visibleRect.height() != lastVisibleHeight[0]) {
                     lastImeVisible[0] = imeVisible;
+                    lastVisibleHeight[0] = visibleRect.height();
                     listener.onKeyboardLayout(imeVisible, visibleRect.height(), windowResizedForIme);
                 }
             }
@@ -107,11 +114,18 @@ public final class KeyboardInsetsHelper {
         });
 
         final ViewTreeObserver.OnGlobalLayoutListener globalLayoutListener = applyOverlap::run;
+        final View.OnLayoutChangeListener layoutChangeListener =
+                (v, left, top, right, bottom, oldLeft, oldTop, oldRight, oldBottom) -> {
+                    if (bottom != oldBottom || top != oldTop) {
+                        v.post(applyOverlap);
+                    }
+                };
 
         rootContainer.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener() {
             @Override
             public void onViewAttachedToWindow(@NonNull View v) {
                 v.getViewTreeObserver().addOnGlobalLayoutListener(globalLayoutListener);
+                v.addOnLayoutChangeListener(layoutChangeListener);
                 ViewCompat.requestApplyInsets(v);
                 v.post(applyOverlap);
             }
@@ -121,11 +135,13 @@ public final class KeyboardInsetsHelper {
                 if (v.getViewTreeObserver().isAlive()) {
                     v.getViewTreeObserver().removeOnGlobalLayoutListener(globalLayoutListener);
                 }
+                v.removeOnLayoutChangeListener(layoutChangeListener);
             }
         });
 
         if (rootContainer.isAttachedToWindow()) {
             rootContainer.getViewTreeObserver().addOnGlobalLayoutListener(globalLayoutListener);
+            rootContainer.addOnLayoutChangeListener(layoutChangeListener);
             ViewCompat.requestApplyInsets(rootContainer);
             rootContainer.post(applyOverlap);
         }

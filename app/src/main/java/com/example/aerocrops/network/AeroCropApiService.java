@@ -107,4 +107,9 @@ public interface AeroCropApiService {
 
     @POST("agronomist/speak")
     Call<ResponseBody> speakAgronomist(@Body DashboardModels.AgronomistSpeakRequest body);
+
+    @POST("agronomist/calculate")
+    Call<ApiResponse<DashboardModels.FarmCalculateResponse>> calculateWithAgronomist(
+            @Body DashboardModels.FarmCalculateRequest body
+    );
 }

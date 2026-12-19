@@ -26,6 +26,10 @@ public class TempRangeBarView extends View {
 
     private float startFraction = 0f;
     private float endFraction = 1f;
+    private int trackColor = Color.parseColor("#E2E8F0");
+    private int fillStartColor = Color.parseColor("#38BDF8");
+    private int fillMidColor = Color.parseColor("#10B981");
+    private int fillEndColor = Color.parseColor("#F59E0B");
 
     public TempRangeBarView(Context context) {
         super(context);
@@ -43,9 +47,18 @@ public class TempRangeBarView extends View {
     }
 
     private void init() {
-        trackPaint.setColor(Color.parseColor("#E2E8F0"));
+        trackPaint.setColor(trackColor);
         trackPaint.setStyle(Paint.Style.FILL);
         fillPaint.setStyle(Paint.Style.FILL);
+    }
+
+    public void setThemeColors(int trackColor, int accentPrimary, int accentDeep) {
+        this.trackColor = trackColor;
+        this.fillStartColor = accentPrimary;
+        this.fillMidColor = accentPrimary;
+        this.fillEndColor = accentDeep;
+        trackPaint.setColor(trackColor);
+        invalidate();
     }
 
     public void setRange(double dayMin, double dayMax, double weekMin, double weekMax) {
@@ -85,9 +98,9 @@ public class TempRangeBarView extends View {
         fillPaint.setShader(new LinearGradient(
                 0f, 0f, w, 0f,
                 new int[]{
-                        Color.parseColor("#38BDF8"),
-                        Color.parseColor("#10B981"),
-                        Color.parseColor("#F59E0B")
+                        fillStartColor,
+                        fillMidColor,
+                        fillEndColor
                 },
                 null,
                 Shader.TileMode.CLAMP

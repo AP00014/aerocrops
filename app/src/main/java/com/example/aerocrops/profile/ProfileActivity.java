@@ -1,11 +1,18 @@
 package com.example.aerocrops.profile;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
+import android.graphics.Color;
 import android.os.Bundle;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.text.TextUtils;
+import android.view.HapticFeedbackConstants;
 import android.view.View;
 import android.widget.EditText;
+import android.widget.FrameLayout;
 import android.widget.TextView;
 import android.widget.Toast;
 
@@ -22,21 +29,24 @@ import androidx.core.view.WindowInsetsControllerCompat;
 
 import com.example.aerocrops.R;
 import com.example.aerocrops.auth.loginPage;
-import com.example.aerocrops.fields.FieldsActivity;
+import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.SessionManager;
 import com.example.aerocrops.network.models.ApiResponse;
 import com.example.aerocrops.network.models.AuthModels;
 import com.example.aerocrops.scanner.DiagnosticReportBinder;
-import com.example.aerocrops.scanner.RecentScansActivity;
-import com.example.aerocrops.scanner.ui.AgronomistVoicePlayer;
+import com.google.android.material.progressindicator.LinearProgressIndicator;
 
 import retrofit2.Call;
 import retrofit2.Callback;
 import retrofit2.Response;
 
 public class ProfileActivity extends AppCompatActivity {
+
+    private static final int COLOR_VALUE_PRIMARY = Color.parseColor("#0F172A");
+    private static final int COLOR_VALUE_ACTION = Color.parseColor("#059669");
+    private static final int COLOR_VALUE_MUTED = Color.parseColor("#94A3B8");
 
     public static void launch(@NonNull Context context) {
         context.startActivity(new Intent(context, ProfileActivity.class));
@@ -45,27 +55,13 @@ public class ProfileActivity extends AppCompatActivity {
     private AeroCropApiService apiService;
     private SessionManager sessionManager;
 
-    private static final String[] VOICE_IDS = {"Aoede", "Sulafat", "Charon", "Kore", "Zephyr"};
-    private static final String[] VOICE_LABELS = {
-            "Aoede — Natural & Conversational (Default)",
-            "Sulafat — Warm & Gentle",
-            "Charon — Calm & Informative (Male)",
-            "Kore — Clear & Professional",
-            "Zephyr — Bright & Upbeat"
-    };
+    private LinearProgressIndicator progressProfile;
+    private TextView tvDisplayFullName;
+    private TextView tvDisplayEmail;
+    private TextView tvDisplayFarmName;
+    private TextView tvDisplayPhone;
 
-    private TextView tvInitials;
-    private TextView tvHeaderName;
-    private TextView tvEmail;
-    private TextView tvRole;
-    private TextView tvSelectedAiVoice;
-    private EditText etFullName;
-    private EditText etFarmName;
-    private EditText etPhone;
-    private View btnSave;
-    private TextView tvSaveLabel;
-    private AgronomistVoicePlayer previewPlayer;
-    private boolean isSaving = false;
+    private boolean isUpdating = false;
 
     @Override
     protected void onCreate(@Nullable Bundle savedInstanceState) {
@@ -92,113 +88,201 @@ public class ProfileActivity extends AppCompatActivity {
         apiService = ApiClient.getService(this);
         sessionManager = ApiClient.getSessionManager(this);
 
-        tvInitials = findViewById(R.id.tvProfileInitials);
-        tvHeaderName = findViewById(R.id.tvProfileHeaderName);
-        tvEmail = findViewById(R.id.tvProfileEmail);
-        tvRole = findViewById(R.id.tvProfileRole);
-        tvSelectedAiVoice = findViewById(R.id.tvSelectedAiVoice);
-        etFullName = findViewById(R.id.etProfileFullName);
-        etFarmName = findViewById(R.id.etProfileFarmName);
-        etPhone = findViewById(R.id.etProfilePhone);
-        btnSave = findViewById(R.id.btnSaveProfile);
-        tvSaveLabel = findViewById(R.id.tvSaveProfileLabel);
-        previewPlayer = new AgronomistVoicePlayer(this, new AgronomistVoicePlayer.PlaybackListener() {
-            @Override
-            public void onLoading(@NonNull String voiceName) {}
+        if (!sessionManager.isLoggedIn()) {
+            redirectToLogin();
+            return;
+        }
 
-            @Override
-            public void onPlaying(@NonNull String voiceLabel) {}
-
-            @Override
-            public void onCompleted() {}
-
-            @Override
-            public void onStopped() {}
-
-            @Override
-            public void onError(@NonNull String message) {
-                if (!isFinishing() && !isDestroyed()) {
-                    Toast.makeText(ProfileActivity.this, message, Toast.LENGTH_SHORT).show();
-                }
-            }
-        });
+        progressProfile = findViewById(R.id.progressProfile);
+        tvDisplayFullName = findViewById(R.id.tvDisplayFullName);
+        tvDisplayEmail = findViewById(R.id.tvDisplayEmail);
+        tvDisplayFarmName = findViewById(R.id.tvDisplayFarmName);
+        tvDisplayPhone = findViewById(R.id.tvDisplayPhone);
 
         populateFromCache();
+        wireRowActions();
         fetchProfile();
 
         DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileBack), this::finish);
-        DiagnosticReportBinder.attachTactileSpring(btnSave, this::saveProfileChanges);
-        DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileOpenLibrary),
-                () -> RecentScansActivity.launch(this));
-        DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileOpenFields),
-                () -> FieldsActivity.launch(this));
-        DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileSelectVoice),
-                this::showVoiceSelectorDialog);
         DiagnosticReportBinder.attachTactileSpring(findViewById(R.id.btnProfileSignOut), this::confirmSignOut);
     }
 
-    private void populateFromCache() {
-        String name = sessionManager.getFullName();
-        String initials = sessionManager.getInitials();
-        String email = sessionManager.getEmail();
-        String farm = sessionManager.getFarmName();
-        String phone = sessionManager.getPhone();
-        String role = sessionManager.getRole();
-
-        if (!TextUtils.isEmpty(initials) && tvInitials != null) tvInitials.setText(initials);
-        if (!TextUtils.isEmpty(name)) {
-            if (tvHeaderName != null) tvHeaderName.setText(name);
-            if (etFullName != null) etFullName.setText(name);
+    private void wireRowActions() {
+        View rowFullName = findViewById(R.id.rowProfileFullName);
+        if (rowFullName != null) {
+            rowFullName.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                showEditFieldDialog(
+                        "Full Name",
+                        sessionManager.getFullName(),
+                        "Enter your full name",
+                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_PERSON_NAME | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                        100,
+                        false,
+                        newValue -> submitProfileUpdate(new AuthModels.UpdateProfileRequest(newValue, null, null, null))
+                );
+            });
         }
-        if (!TextUtils.isEmpty(email) && tvEmail != null) tvEmail.setText(email);
-        if (!TextUtils.isEmpty(farm) && etFarmName != null) etFarmName.setText(farm);
-        if (!TextUtils.isEmpty(phone) && etPhone != null) etPhone.setText(phone);
-        if (!TextUtils.isEmpty(role) && tvRole != null) tvRole.setText(role);
-        if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(sessionManager.getPreferredAiVoice());
-    }
 
-    private void showVoiceSelectorDialog() {
-        String current = sessionManager.getPreferredAiVoice();
-        int checked = 0;
-        for (int i = 0; i < VOICE_IDS.length; i++) {
-            if (VOICE_IDS[i].equalsIgnoreCase(current)) {
-                checked = i;
-                break;
-            }
-        }
-        final int[] picked = {checked};
-        new AlertDialog.Builder(this)
-                .setTitle("Choose AI Agronomist Voice")
-                .setSingleChoiceItems(VOICE_LABELS, checked, (dialog, which) -> picked[0] = which)
-                .setNeutralButton("Preview", (dialog, which) -> {
-                    String chosen = VOICE_IDS[picked[0]];
-                    sessionManager.setPreferredAiVoice(chosen);
-                    if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(chosen);
-                    Toast.makeText(this, "Previewing " + chosen + " voice...", Toast.LENGTH_SHORT).show();
-                    if (previewPlayer != null) {
-                        previewPlayer.speak("Hello! I am your Cropvix agronomist assistant. Your foliage looks vibrant and healthy.");
+        View rowEmail = findViewById(R.id.rowProfileEmail);
+        if (rowEmail != null) {
+            rowEmail.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                String email = sessionManager.getEmail();
+                if (!TextUtils.isEmpty(email)) {
+                    ClipboardManager cm = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Email", email));
+                        Toast.makeText(this, "Email copied", Toast.LENGTH_SHORT).show();
                     }
-                })
-                .setNegativeButton("Cancel", null)
-                .setPositiveButton("Use Voice", (dialog, which) -> {
-                    String chosen = VOICE_IDS[picked[0]];
-                    sessionManager.setPreferredAiVoice(chosen);
-                    if (tvSelectedAiVoice != null) tvSelectedAiVoice.setText(chosen);
-                    Toast.makeText(this, "AI voice set to " + chosen, Toast.LENGTH_SHORT).show();
-                })
-                .show();
+                }
+            });
+        }
+
+        View rowFarmName = findViewById(R.id.rowProfileFarmName);
+        if (rowFarmName != null) {
+            rowFarmName.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                showEditFieldDialog(
+                        "Farm / Organization",
+                        sessionManager.getFarmName(),
+                        "Enter farm or organization name",
+                        InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS,
+                        120,
+                        false,
+                        newValue -> submitProfileUpdate(new AuthModels.UpdateProfileRequest(null, newValue, null, null))
+                );
+            });
+        }
+
+        View rowPhone = findViewById(R.id.rowProfilePhone);
+        if (rowPhone != null) {
+            rowPhone.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                showEditFieldDialog(
+                        "Phone",
+                        sessionManager.getPhone(),
+                        "Enter phone number",
+                        InputType.TYPE_CLASS_PHONE,
+                        30,
+                        true,
+                        newValue -> submitProfileUpdate(new AuthModels.UpdateProfileRequest(null, null, newValue, null))
+                );
+            });
+        }
     }
 
-    @Override
-    protected void onDestroy() {
-        if (previewPlayer != null) {
-            previewPlayer.release();
-            previewPlayer = null;
+    private interface OnValueConfirmed {
+        void onConfirmed(@NonNull String value);
+    }
+
+    private void showEditFieldDialog(
+            @NonNull String title,
+            @Nullable String currentValue,
+            @NonNull String hint,
+            int inputType,
+            int maxLength,
+            boolean allowEmpty,
+            @NonNull OnValueConfirmed listener
+    ) {
+        if (isUpdating) return;
+
+        EditText input = new EditText(this);
+        input.setInputType(inputType);
+        input.setHint(hint);
+        input.setSingleLine(true);
+        input.setFilters(new InputFilter[]{new InputFilter.LengthFilter(maxLength)});
+        if (!TextUtils.isEmpty(currentValue)) {
+            input.setText(currentValue);
+            input.setSelection(currentValue.length());
         }
-        super.onDestroy();
+
+        FrameLayout container = new FrameLayout(this);
+        int padH = UiUtils.dpToPx(this, 22);
+        int padV = UiUtils.dpToPx(this, 8);
+        container.setPadding(padH, padV, padH, 0);
+        container.addView(input);
+
+        AlertDialog dialog = new AlertDialog.Builder(this)
+                .setTitle(title)
+                .setView(container)
+                .setNegativeButton("Cancel", null)
+                .setPositiveButton("Save", null)
+                .create();
+
+        dialog.setOnShowListener(d -> dialog.getButton(AlertDialog.BUTTON_POSITIVE).setOnClickListener(btn -> {
+            String value = input.getText() != null ? input.getText().toString().trim() : "";
+            if (!allowEmpty && value.length() < 2) {
+                input.setError("Must be at least 2 characters");
+                return;
+            }
+            if (currentValue != null && value.equals(currentValue.trim())) {
+                dialog.dismiss();
+                return;
+            }
+            dialog.dismiss();
+            listener.onConfirmed(value);
+        }));
+
+        dialog.show();
+    }
+
+    private void submitProfileUpdate(@NonNull AuthModels.UpdateProfileRequest request) {
+        if (isUpdating) return;
+        setLoading(true);
+        isUpdating = true;
+
+        apiService.updateProfile(request).enqueue(new Callback<ApiResponse<AuthModels.UserProfile>>() {
+            @Override
+            public void onResponse(
+                    @NonNull Call<ApiResponse<AuthModels.UserProfile>> call,
+                    @NonNull Response<ApiResponse<AuthModels.UserProfile>> response
+            ) {
+                if (isFinishing() || isDestroyed()) return;
+                isUpdating = false;
+                setLoading(false);
+
+                if (response.code() == 401) {
+                    handleSessionExpired();
+                    return;
+                }
+
+                if (response.isSuccessful()
+                        && response.body() != null
+                        && response.body().success
+                        && response.body().data != null) {
+                    applyProfile(response.body().data);
+                    Toast.makeText(ProfileActivity.this, "Profile updated", Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(
+                            ProfileActivity.this,
+                            ApiResponse.extractErrorMessage(response, "Could not update profile"),
+                            Toast.LENGTH_SHORT
+                    ).show();
+                }
+            }
+
+            @Override
+            public void onFailure(@NonNull Call<ApiResponse<AuthModels.UserProfile>> call, @NonNull Throwable t) {
+                if (isFinishing() || isDestroyed()) return;
+                isUpdating = false;
+                setLoading(false);
+                Toast.makeText(ProfileActivity.this, "Check your connection and try again", Toast.LENGTH_SHORT).show();
+            }
+        });
+    }
+
+    private void populateFromCache() {
+        bindFields(
+                sessionManager.getFullName(),
+                sessionManager.getEmail(),
+                sessionManager.getFarmName(),
+                sessionManager.getPhone()
+        );
     }
 
     private void fetchProfile() {
+        setLoading(true);
         apiService.getProfile().enqueue(new Callback<ApiResponse<AuthModels.UserProfile>>() {
             @Override
             public void onResponse(
@@ -206,6 +290,13 @@ public class ProfileActivity extends AppCompatActivity {
                     @NonNull Response<ApiResponse<AuthModels.UserProfile>> response
             ) {
                 if (isFinishing() || isDestroyed()) return;
+                setLoading(false);
+
+                if (response.code() == 401) {
+                    handleSessionExpired();
+                    return;
+                }
+
                 if (response.isSuccessful()
                         && response.body() != null
                         && response.body().success
@@ -216,107 +307,74 @@ public class ProfileActivity extends AppCompatActivity {
 
             @Override
             public void onFailure(@NonNull Call<ApiResponse<AuthModels.UserProfile>> call, @NonNull Throwable t) {
-                // Keep cached values when offline
+                if (isFinishing() || isDestroyed()) return;
+                setLoading(false);
             }
         });
     }
 
     private void applyProfile(@NonNull AuthModels.UserProfile user) {
         sessionManager.saveProfile(user);
-        if (!TextUtils.isEmpty(user.initials) && tvInitials != null) tvInitials.setText(user.initials);
-        if (!TextUtils.isEmpty(user.fullName)) {
-            if (tvHeaderName != null) tvHeaderName.setText(user.fullName);
-            if (etFullName != null) etFullName.setText(user.fullName);
-        }
-        if (!TextUtils.isEmpty(user.email) && tvEmail != null) tvEmail.setText(user.email);
-        if (!TextUtils.isEmpty(user.farmName) && etFarmName != null) etFarmName.setText(user.farmName);
-        if (etPhone != null) etPhone.setText(user.phone != null ? user.phone : "");
-        if (!TextUtils.isEmpty(user.role) && tvRole != null) tvRole.setText(user.role);
+        bindFields(user.fullName, user.email, user.farmName, user.phone);
     }
 
-    private void saveProfileChanges() {
-        if (isSaving) return;
-
-        String fullName = etFullName != null && etFullName.getText() != null
-                ? etFullName.getText().toString().trim()
-                : "";
-        String farmName = etFarmName != null && etFarmName.getText() != null
-                ? etFarmName.getText().toString().trim()
-                : "";
-        String phone = etPhone != null && etPhone.getText() != null
-                ? etPhone.getText().toString().trim()
-                : "";
-
-        if (fullName.length() < 2) {
-            if (etFullName != null) etFullName.setError("Name must be at least 2 characters");
-            return;
-        }
-        if (farmName.length() < 2) {
-            if (etFarmName != null) etFarmName.setError("Farm name must be at least 2 characters");
-            return;
-        }
-
-        setSaving(true);
-        AuthModels.UpdateProfileRequest req = new AuthModels.UpdateProfileRequest(
-                fullName,
-                farmName,
-                TextUtils.isEmpty(phone) ? null : phone,
-                "leaf_camera"
-        );
-
-        apiService.updateProfile(req).enqueue(new Callback<ApiResponse<AuthModels.UserProfile>>() {
-            @Override
-            public void onResponse(
-                    @NonNull Call<ApiResponse<AuthModels.UserProfile>> call,
-                    @NonNull Response<ApiResponse<AuthModels.UserProfile>> response
-            ) {
-                if (isFinishing() || isDestroyed()) return;
-                setSaving(false);
-                if (response.isSuccessful()
-                        && response.body() != null
-                        && response.body().success
-                        && response.body().data != null) {
-                    applyProfile(response.body().data);
-                    Toast.makeText(ProfileActivity.this, "Profile saved", Toast.LENGTH_SHORT).show();
-                } else {
-                    Toast.makeText(ProfileActivity.this,
-                            ApiResponse.extractErrorMessage(response, "Could not update profile"),
-                            Toast.LENGTH_LONG).show();
-                }
-            }
-
-            @Override
-            public void onFailure(@NonNull Call<ApiResponse<AuthModels.UserProfile>> call, @NonNull Throwable t) {
-                if (isFinishing() || isDestroyed()) return;
-                setSaving(false);
-                Toast.makeText(ProfileActivity.this, "Network error saving profile", Toast.LENGTH_SHORT).show();
-            }
-        });
+    private void bindFields(
+            @Nullable String fullName,
+            @Nullable String email,
+            @Nullable String farmName,
+            @Nullable String phone
+    ) {
+        bindTextValue(tvDisplayFullName, fullName, "Add name", COLOR_VALUE_ACTION);
+        bindTextValue(tvDisplayEmail, email, "—", COLOR_VALUE_MUTED);
+        bindTextValue(tvDisplayFarmName, farmName, "Add farm", COLOR_VALUE_ACTION);
+        bindTextValue(tvDisplayPhone, phone, "Add phone", COLOR_VALUE_ACTION);
     }
 
-    private void setSaving(boolean saving) {
-        isSaving = saving;
-        if (btnSave != null) {
-            btnSave.setEnabled(!saving);
-            btnSave.setAlpha(saving ? 0.65f : 1f);
+    private void bindTextValue(
+            @Nullable TextView view,
+            @Nullable String value,
+            @NonNull String emptyLabel,
+            int emptyColor
+    ) {
+        if (view == null) return;
+        String trimmed = value != null ? value.trim() : "";
+        if (!trimmed.isEmpty()) {
+            view.setText(trimmed);
+            view.setTextColor(COLOR_VALUE_PRIMARY);
+        } else {
+            view.setText(emptyLabel);
+            view.setTextColor(emptyColor);
         }
-        if (tvSaveLabel != null) {
-            tvSaveLabel.setText(saving ? "Saving..." : "Save Profile");
+    }
+
+    private void setLoading(boolean loading) {
+        if (progressProfile != null) {
+            progressProfile.setVisibility(loading ? View.VISIBLE : View.GONE);
         }
+    }
+
+    private void handleSessionExpired() {
+        sessionManager.clear();
+        Toast.makeText(this, "Session expired. Please sign in again.", Toast.LENGTH_SHORT).show();
+        redirectToLogin();
     }
 
     private void confirmSignOut() {
         new AlertDialog.Builder(this)
                 .setTitle("Sign Out?")
-                .setMessage("You will need to sign in again to sync leaf scans with Cropvix Cloud.")
+                .setMessage("You will need to sign in again to sync leaf scans with Cropvix.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Sign Out", (dialog, which) -> {
                     sessionManager.clear();
-                    Intent intent = new Intent(this, loginPage.class);
-                    intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
-                    startActivity(intent);
-                    finish();
+                    redirectToLogin();
                 })
                 .show();
+    }
+
+    private void redirectToLogin() {
+        Intent intent = new Intent(this, loginPage.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK);
+        startActivity(intent);
+        finish();
     }
 }

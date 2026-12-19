@@ -603,4 +603,79 @@ public final class DashboardModels {
             this.voice = voice;
         }
     }
+
+    public static class FarmCalculateRequest {
+        @SerializedName("tool")
+        public final String tool;
+
+        @SerializedName("prompt")
+        public final String prompt;
+
+        @SerializedName("weatherContext")
+        public final WeatherContextSnapshot weatherContext;
+
+        @SerializedName("history")
+        public final List<AgronomistHistoryItem> history;
+
+        public FarmCalculateRequest(
+                String tool,
+                String prompt,
+                WeatherContextSnapshot weatherContext,
+                List<AgronomistHistoryItem> history
+        ) {
+            this.tool = tool;
+            this.prompt = prompt;
+            this.weatherContext = weatherContext;
+            this.history = history;
+        }
+    }
+
+    public static class FarmCalculateBreakdownItem {
+        @SerializedName("label")
+        public String label;
+
+        @SerializedName("value")
+        public String value;
+    }
+
+    public static class FarmCalculateResponse {
+        @SerializedName("tool")
+        public String tool;
+
+        @SerializedName("prompt")
+        public String prompt;
+
+        @SerializedName("title")
+        public String title;
+
+        @SerializedName("headlineValue")
+        public String headlineValue;
+
+        @SerializedName("headlineSubtitle")
+        public String headlineSubtitle;
+
+        @SerializedName("summary")
+        public String summary;
+
+        @SerializedName("breakdown")
+        public List<FarmCalculateBreakdownItem> breakdown;
+
+        @SerializedName("applicationTip")
+        public String applicationTip;
+
+        @SerializedName("working")
+        public List<String> working;
+
+        @SerializedName("assumptions")
+        public String assumptions;
+
+        @SerializedName("suggestedFollowUps")
+        public List<String> suggestedFollowUps;
+
+        @SerializedName("source")
+        public String source;
+
+        @SerializedName("model")
+        public String model;
+    }
 }

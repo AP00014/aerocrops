@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/itemCropMedallion"
+    android:layout_width="70dp"
+    android:layout_height="wrap_content"
+    android:layout_marginEnd="10dp"
+    android:clickable="true"
+    android:focusable="true"
+    android:gravity="center_horizontal"
+    android:orientation="vertical">
+
+    <FrameLayout
+        android:id="@+id/frameCropMedallionCircle"
+        android:layout_width="58dp"
+        android:layout_height="58dp"
+        android:background="@drawable/bg_crop_medallion_glow">
+
+        <TextView
+            android:id="@+id/tvCropMedallionEmoji"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_gravity="center"
+            android:gravity="center"
+            android:includeFontPadding="false"
+            android:textSize="26sp"
+            tools:text="🌾" />
+    </FrameLayout>
+
+    <TextView
+        android:id="@+id/tvCropMedallionLabel"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="7dp"
+        android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
+        android:maxLines="1"
+        android:textColor="#3B352D"
+        android:textSize="12sp"
+        tools:text="Wheat" />
+</LinearLayout>

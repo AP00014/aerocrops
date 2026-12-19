@@ -3,16 +3,16 @@
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/cardWeatherHour"
-    android:layout_width="92dp"
+    android:layout_width="90dp"
     android:layout_height="wrap_content"
     android:layout_marginEnd="10dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="#FFFFFF"
-    app:cardCornerRadius="18dp"
+    app:cardBackgroundColor="#FFFDF9"
+    app:cardCornerRadius="22dp"
     app:cardElevation="0dp"
-    app:rippleColor="#1410B981"
-    app:strokeColor="#E2E8F0"
+    app:rippleColor="#1AD97706"
+    app:strokeColor="#F2E4CC"
     app:strokeWidth="1dp">
 
     <LinearLayout
@@ -28,7 +28,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:fontFamily="sans-serif-medium"
-            android:textColor="#64748B"
+            android:textColor="#7A7267"
             android:textSize="11.5sp"
             android:textStyle="bold"
             tools:text="Now" />
@@ -48,7 +48,7 @@
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
             android:fontFamily="sans-serif-medium"
-            android:textColor="#0F172A"
+            android:textColor="#111827"
             android:textSize="15.5sp"
             android:textStyle="bold"
             tools:text="17°" />
@@ -60,7 +60,7 @@
             android:layout_marginTop="3dp"
             android:ellipsize="end"
             android:maxLines="1"
-            android:textColor="#64748B"
+            android:textColor="#7A7267"
             android:textSize="10.5sp"
             tools:text="13 km/h" />
 
@@ -69,7 +69,7 @@
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="2dp"
-            android:textColor="#94A3B8"
+            android:textColor="#9C9286"
             android:textSize="9.5sp"
             tools:text="ΔT 0.5°" />
 

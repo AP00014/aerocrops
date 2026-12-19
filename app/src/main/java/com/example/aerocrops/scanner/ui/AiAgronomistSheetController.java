@@ -10,7 +10,10 @@ import android.content.ClipboardManager;
 import android.content.Context;
 import android.content.Intent;
 import android.content.pm.PackageManager;
+import android.content.res.ColorStateList;
 import android.graphics.Color;
+import android.graphics.Typeface;
+import android.graphics.drawable.GradientDrawable;
 import android.os.Bundle;
 import android.speech.RecognitionListener;
 import android.speech.RecognizerIntent;
@@ -49,6 +52,7 @@ import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.models.ApiResponse;
 import com.example.aerocrops.network.models.DashboardModels;
+import com.example.aerocrops.scanner.ScannerActivity;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
 
@@ -56,6 +60,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 import retrofit2.Call;
 import retrofit2.Callback;
@@ -106,11 +111,14 @@ public final class AiAgronomistSheetController {
         dialog.setContentView(sheet);
 
         if (dialog.getWindow() != null) {
-            dialog.getWindow().setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE);
+            dialog.getWindow().setSoftInputMode(
+                    WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE
+                            | WindowManager.LayoutParams.SOFT_INPUT_STATE_HIDDEN
+            );
         }
 
-        // Size sheet cleanly to 86% of screen height when keyboard is closed, shrinking gracefully when IME opens
-        final int targetHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.86f);
+        // Size sheet cleanly to 88% of screen height when keyboard is closed, adapting cleanly on every phone size when IME opens
+        final int targetHeight = Math.round(context.getResources().getDisplayMetrics().heightPixels * 0.88f);
         final View[] bottomSheetHolder = {null};
         dialog.setOnShowListener(di -> {
             View bottomSheet = dialog.findViewById(com.google.android.material.R.id.design_bottom_sheet);
@@ -126,10 +134,13 @@ public final class AiAgronomistSheetController {
                 behavior.setPeekHeight(targetHeight);
                 behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
                 behavior.setSkipCollapsed(true);
+                behavior.setDraggable(true);
             }
         });
 
         // Header & Context Views
+        View viewWelcomeGlow = sheet.findViewById(R.id.viewAiWelcomeGlow);
+        View ivWelcomeSparkle = sheet.findViewById(R.id.ivAiWelcomeSparkle);
         TextView tvStatusLine = sheet.findViewById(R.id.tvAiStatusLine);
         View btnSpeakToggle = sheet.findViewById(R.id.btnAiSpeakToggle);
         ImageView ivSpeakToggleIcon = sheet.findViewById(R.id.ivSpeakToggleIcon);
@@ -145,7 +156,7 @@ public final class AiAgronomistSheetController {
         // Conversation Views
         NestedScrollView scrollMessages = sheet.findViewById(R.id.scrollChatMessages);
 
-        // Keep input dock flush above the keyboard on Android 9 through Android 15+
+        // Keep input dock flush right on top of the keyboard on every screen size & Android version
         View inputDock = sheet.findViewById(R.id.layoutAiChatInputDock);
         if (inputDock != null) {
             KeyboardInsetsHelper.bind(sheet, inputDock, (imeVisible, visibleFrameHeight, windowResizedForIme) -> {
@@ -156,14 +167,22 @@ public final class AiAgronomistSheetController {
                     if (!imeVisible) {
                         desiredHeight = targetHeight;
                     } else if (windowResizedForIme) {
+                        // Window already shrunk above the keyboard: fill available height cleanly so nothing squishes
                         desiredHeight = Math.min(targetHeight, visibleFrameHeight);
                     } else {
+                        // Edge-to-Edge overlay: expand sheet to full height while inputDock's bottom padding sits flush on IME
                         desiredHeight = ViewGroup.LayoutParams.MATCH_PARENT;
                     }
                     if (lp != null && lp.height != desiredHeight) {
                         lp.height = desiredHeight;
                         bottomSheet.setLayoutParams(lp);
                     }
+                    BottomSheetBehavior<View> behavior = BottomSheetBehavior.from(bottomSheet);
+                    behavior.setState(BottomSheetBehavior.STATE_EXPANDED);
+                }
+                // Compact welcome ornament while keyboard is open so small screens stay roomy
+                if (ivWelcomeSparkle != null) {
+                    ivWelcomeSparkle.setVisibility(imeVisible ? View.GONE : View.VISIBLE);
                 }
                 if (imeVisible && scrollMessages != null) {
                     scrollMessages.post(() -> scrollMessages.fullScroll(View.FOCUS_DOWN));
@@ -212,21 +231,16 @@ public final class AiAgronomistSheetController {
             btnCollapse.setOnClickListener(v -> dialog.dismiss());
         }
 
-        // Track active audio button state so the right message shows "Stop" while playing
-        final TextView[] activePlayLabelRef = {null};
+        // Track active audio icon state so the right reply tints emerald / shows Stop while playing
         final ImageView[] activePlayIconRef = {null};
         final String[] activePlayingTextRef = {null};
 
         Runnable resetActiveMessagePlayButton = () -> {
-            if (activePlayLabelRef[0] != null) {
-                activePlayLabelRef[0].setText("Listen");
-                activePlayLabelRef[0].setTextColor(Color.parseColor("#475569"));
-            }
             if (activePlayIconRef[0] != null) {
-                activePlayIconRef[0].setImageResource(R.drawable.ic_play_triangle);
-                activePlayIconRef[0].setColorFilter(Color.parseColor("#475569"));
+                activePlayIconRef[0].setImageResource(R.drawable.ic_listen);
+                activePlayIconRef[0].setImageTintList(ColorStateList.valueOf(Color.parseColor("#475569")));
+                activePlayIconRef[0].setAlpha(1f);
             }
-            activePlayLabelRef[0] = null;
             activePlayIconRef[0] = null;
             activePlayingTextRef[0] = null;
         };
@@ -237,27 +251,28 @@ public final class AiAgronomistSheetController {
             public void onLoading(@NonNull String voiceName) {
                 if (!dialog.isShowing()) return;
                 if (tvStatusLine != null) tvStatusLine.setText("Preparing " + voiceName + " voice...");
-                if (activePlayLabelRef[0] != null) activePlayLabelRef[0].setText("Loading...");
+                if (activePlayIconRef[0] != null) {
+                    activePlayIconRef[0].setImageResource(R.drawable.ic_listen);
+                    activePlayIconRef[0].setImageTintList(ColorStateList.valueOf(Color.parseColor("#059669")));
+                    activePlayIconRef[0].setAlpha(0.55f);
+                }
             }
 
             @Override
             public void onPlaying(@NonNull String voiceLabel) {
                 if (!dialog.isShowing()) return;
                 if (tvStatusLine != null) tvStatusLine.setText("Speaking • " + voiceLabel);
-                if (activePlayLabelRef[0] != null) {
-                    activePlayLabelRef[0].setText("Stop");
-                    activePlayLabelRef[0].setTextColor(Color.parseColor("#059669"));
-                }
                 if (activePlayIconRef[0] != null) {
                     activePlayIconRef[0].setImageResource(R.drawable.ic_chat_stop);
-                    activePlayIconRef[0].setColorFilter(Color.parseColor("#059669"));
+                    activePlayIconRef[0].setImageTintList(ColorStateList.valueOf(Color.parseColor("#059669")));
+                    activePlayIconRef[0].setAlpha(1f);
                 }
             }
 
             @Override
             public void onCompleted() {
                 if (!dialog.isShowing()) return;
-                if (tvStatusLine != null) tvStatusLine.setText("Plant, flower & crop care advisor");
+                if (tvStatusLine != null) tvStatusLine.setText("Plant & crop care advisor");
                 resetActiveMessagePlayButton.run();
             }
 
@@ -327,14 +342,15 @@ public final class AiAgronomistSheetController {
         final String[] latestPartialTranscript = {""};
 
         // Forward reference for sending a message
-        final java.util.function.Consumer<String>[] sendMessageRef = new java.util.function.Consumer[1];
+        final Consumer<String>[] sendMessageRef = new Consumer[1];
 
-        // Populate spacious zero-state starter prompt rows
+        // Populate quiet centered translucent starter pills (Matches Farm Tools Welcome State)
         List<String> starterQuestions = buildInitialFollowUps(scanContext);
         if (layoutStarterPrompts != null) {
             layoutStarterPrompts.removeAllViews();
-            for (String prompt : starterQuestions) {
-                layoutStarterPrompts.addView(buildStarterPromptRow(context, prompt, () -> {
+            for (int i = 0; i < starterQuestions.size(); i++) {
+                String prompt = starterQuestions.get(i);
+                layoutStarterPrompts.addView(buildStarterPromptChip(context, prompt, i > 0, () -> {
                     if (sendMessageRef[0] != null && !isRequestInFlight[0]) {
                         sendMessageRef[0].accept(prompt);
                     }
@@ -342,7 +358,7 @@ public final class AiAgronomistSheetController {
             }
         }
 
-        java.util.function.Consumer<List<String>> renderFollowUpChips = (chips) -> {
+        Consumer<List<String>> renderFollowUpChips = (chips) -> {
             if (scrollSuggested == null || layoutSuggested == null) return;
             layoutSuggested.removeAllViews();
             if (chips == null || chips.isEmpty()) {
@@ -350,16 +366,25 @@ public final class AiAgronomistSheetController {
                 return;
             }
             scrollSuggested.setVisibility(View.VISIBLE);
-            int padH = UiUtils.dpToPx(context, 13);
+            int padH = UiUtils.dpToPx(context, 14);
             int padV = UiUtils.dpToPx(context, 8);
             int marginEnd = UiUtils.dpToPx(context, 8);
+            int radius = UiUtils.dpToPx(context, 18);
+            int stroke = UiUtils.dpToPx(context, 1);
             for (String chipText : chips) {
                 if (TextUtils.isEmpty(chipText)) continue;
                 TextView chip = new TextView(context);
                 chip.setText(chipText.trim());
-                chip.setTextColor(Color.parseColor("#334155"));
+                chip.setTextColor(Color.parseColor("#065F46"));
                 chip.setTextSize(12.5f);
-                chip.setBackgroundResource(R.drawable.bg_chat_action_pill);
+                chip.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+                chip.setClickable(true);
+                chip.setFocusable(true);
+                GradientDrawable bg = new GradientDrawable();
+                bg.setColor(Color.parseColor("#ECFDF5"));
+                bg.setCornerRadius(radius);
+                bg.setStroke(stroke, Color.parseColor("#A7F3D0"));
+                chip.setBackground(bg);
                 chip.setPadding(padH, padV, padH, padV);
                 LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
@@ -385,7 +410,7 @@ public final class AiAgronomistSheetController {
             }
             if (layoutVoiceComposer != null) layoutVoiceComposer.setVisibility(View.GONE);
             if (layoutTextComposer != null) layoutTextComposer.setVisibility(View.VISIBLE);
-            if (tvStatusLine != null) tvStatusLine.setText("Plant, flower & crop care advisor");
+            if (tvStatusLine != null) tvStatusLine.setText("Plant & crop care advisor");
             for (View bar : voiceBars) {
                 if (bar != null) bar.setScaleY(1f);
             }
@@ -400,6 +425,13 @@ public final class AiAgronomistSheetController {
 
             if (layoutEmptyWelcome != null && layoutEmptyWelcome.getVisibility() == View.VISIBLE) {
                 layoutEmptyWelcome.setVisibility(View.GONE);
+                if (viewWelcomeGlow != null) {
+                    viewWelcomeGlow.animate()
+                            .alpha(0f)
+                            .setDuration(280L)
+                            .setInterpolator(EASE)
+                            .start();
+                }
             }
             if (scrollSuggested != null) {
                 scrollSuggested.setVisibility(View.GONE);
@@ -429,7 +461,7 @@ public final class AiAgronomistSheetController {
                     typing.remove(layoutMessages);
                     typingAnimHolder[0] = null;
                     if (!dialog.isShowing()) return;
-                    if (tvStatusLine != null) tvStatusLine.setText("Plant, flower & crop care advisor");
+                    if (tvStatusLine != null) tvStatusLine.setText("Plant & crop care advisor");
 
                     if (response.isSuccessful()
                             && response.body() != null
@@ -440,19 +472,18 @@ public final class AiAgronomistSheetController {
                         String reply = data.reply.trim();
                         history.add(new DashboardModels.AgronomistHistoryItem("assistant", reply));
 
-                        ReplyAudioControls controls = addEditorialReply(
+                        ImageView speakBtn = addEditorialReply(
                                 context,
                                 layoutMessages,
                                 scrollMessages,
                                 reply,
                                 false,
-                                (clickedLabel, clickedIcon) -> {
+                                (clickedIcon) -> {
                                     if (voicePlayer.isBusy() && reply.equals(activePlayingTextRef[0])) {
                                         voicePlayer.stop();
                                         return;
                                     }
                                     resetActiveMessagePlayButton.run();
-                                    activePlayLabelRef[0] = clickedLabel;
                                     activePlayIconRef[0] = clickedIcon;
                                     activePlayingTextRef[0] = reply;
                                     voicePlayer.speak(reply);
@@ -463,14 +494,13 @@ public final class AiAgronomistSheetController {
                             renderFollowUpChips.accept(data.suggestedFollowUps);
                         }
 
-                        if (autoSpeakEnabled[0] && controls != null) {
+                        if (autoSpeakEnabled[0] && speakBtn != null) {
                             resetActiveMessagePlayButton.run();
-                            activePlayLabelRef[0] = controls.playLabel;
-                            activePlayIconRef[0] = controls.playIcon;
+                            activePlayIconRef[0] = speakBtn;
                             activePlayingTextRef[0] = reply;
                             voicePlayer.speak(reply);
                         } else {
-                            // Pre-fetch in background so tapping "Listen" starts speaking immediately
+                            // Pre-fetch in background so tapping Speaker starts speaking immediately
                             voicePlayer.prefetch(reply);
                         }
                     } else {
@@ -740,51 +770,44 @@ public final class AiAgronomistSheetController {
         }
     }
 
-    private static View buildStarterPromptRow(
+    private static View buildStarterPromptChip(
             @NonNull Context context,
             @NonNull String promptText,
+            boolean addTopMargin,
             @NonNull Runnable onClick
     ) {
-        LinearLayout row = new LinearLayout(context);
-        row.setOrientation(LinearLayout.HORIZONTAL);
-        row.setGravity(Gravity.CENTER_VERTICAL);
-        row.setBackgroundResource(R.drawable.bg_chat_starter_row);
-        row.setClickable(true);
-        row.setFocusable(true);
-        int padH = UiUtils.dpToPx(context, 14);
-        int padV = UiUtils.dpToPx(context, 13);
-        row.setPadding(padH, padV, padH, padV);
+        int padH = UiUtils.dpToPx(context, 16);
+        int padV = UiUtils.dpToPx(context, 10);
+        int radius = UiUtils.dpToPx(context, 20);
+        int stroke = UiUtils.dpToPx(context, 1);
+
+        TextView chip = new TextView(context);
+        chip.setText(promptText);
+        chip.setTextColor(Color.parseColor("#334155"));
+        chip.setTextSize(13f);
+        chip.setGravity(Gravity.CENTER);
+        chip.setPadding(padH, padV, padH, padV);
+        chip.setClickable(true);
+        chip.setFocusable(true);
+
+        GradientDrawable bg = new GradientDrawable();
+        bg.setColor(Color.parseColor("#CCFFFFFF"));
+        bg.setCornerRadius(radius);
+        bg.setStroke(stroke, Color.parseColor("#E2E8F0"));
+        chip.setBackground(bg);
+
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        lp.bottomMargin = UiUtils.dpToPx(context, 8);
-        row.setLayoutParams(lp);
-
-        TextView tvText = new TextView(context);
-        tvText.setText(promptText);
-        tvText.setTextColor(Color.parseColor("#0F172A"));
-        tvText.setTextSize(14f);
-        tvText.setLayoutParams(new LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f));
-
-        TextView tvArrow = new TextView(context);
-        tvArrow.setText("→");
-        tvArrow.setTextColor(Color.parseColor("#64748B"));
-        tvArrow.setTextSize(14f);
-        LinearLayout.LayoutParams arrowLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        arrowLp.leftMargin = UiUtils.dpToPx(context, 10);
-        tvArrow.setLayoutParams(arrowLp);
+        if (addTopMargin) lp.topMargin = UiUtils.dpToPx(context, 8);
+        chip.setLayoutParams(lp);
 
-        row.addView(tvText);
-        row.addView(tvArrow);
-        row.setOnClickListener(v -> {
+        chip.setOnClickListener(v -> {
             v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
             onClick.run();
         });
-        return row;
+        return chip;
     }
 
     private static void addUserBubble(
@@ -802,26 +825,27 @@ public final class AiAgronomistSheetController {
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        wp.bottomMargin = UiUtils.dpToPx(context, 16);
+        wp.topMargin = container.getChildCount() > 0 ? UiUtils.dpToPx(context, 6) : 0;
+        wp.bottomMargin = UiUtils.dpToPx(context, 8);
         wrapper.setLayoutParams(wp);
 
         TextView bubble = new TextView(context);
         bubble.setText(text);
-        bubble.setTextColor(Color.parseColor("#FFFFFF"));
+        bubble.setTextColor(Color.parseColor("#111827"));
         bubble.setTextSize(14.5f);
         bubble.setLineSpacing(UiUtils.dpToPx(context, 2), 1f);
-        bubble.setBackgroundResource(R.drawable.bg_chat_user_bubble);
+        bubble.setBackgroundResource(R.drawable.bg_calc_user_bubble);
         bubble.setPadding(
                 UiUtils.dpToPx(context, 16),
                 UiUtils.dpToPx(context, 11),
                 UiUtils.dpToPx(context, 16),
                 UiUtils.dpToPx(context, 11)
         );
+        bubble.setMaxWidth((int) (context.getResources().getDisplayMetrics().widthPixels * 0.80f));
         LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        bp.leftMargin = UiUtils.dpToPx(context, 56);
         bubble.setLayoutParams(bp);
 
         wrapper.addView(bubble);
@@ -831,21 +855,11 @@ public final class AiAgronomistSheetController {
     }
 
     private interface PlayToggleCallback {
-        void onToggle(@NonNull TextView labelView, @NonNull ImageView iconView);
-    }
-
-    private static final class ReplyAudioControls {
-        final TextView playLabel;
-        final ImageView playIcon;
-
-        ReplyAudioControls(TextView playLabel, ImageView playIcon) {
-            this.playLabel = playLabel;
-            this.playIcon = playIcon;
-        }
+        void onToggle(@NonNull ImageView iconView);
     }
 
     @Nullable
-    private static ReplyAudioControls addEditorialReply(
+    private static ImageView addEditorialReply(
             @NonNull Context context,
             @Nullable LinearLayout container,
             @Nullable NestedScrollView scrollView,
@@ -855,136 +869,61 @@ public final class AiAgronomistSheetController {
     ) {
         if (container == null) return null;
 
-        LinearLayout block = new LinearLayout(context);
-        block.setOrientation(LinearLayout.VERTICAL);
-        LinearLayout.LayoutParams bp = new LinearLayout.LayoutParams(
-                LinearLayout.LayoutParams.MATCH_PARENT,
-                LinearLayout.LayoutParams.WRAP_CONTENT
-        );
-        bp.bottomMargin = UiUtils.dpToPx(context, 20);
-        bp.rightMargin = UiUtils.dpToPx(context, 10);
-        block.setLayoutParams(bp);
+        View item = LayoutInflater.from(context).inflate(R.layout.item_agronomist_ai_reply, container, false);
+        ImageView ivSparkle = item.findViewById(R.id.ivReplySparkle);
+        ImageView btnSpeak = item.findViewById(R.id.btnReplySpeak);
+        TextView tvBody = item.findViewById(R.id.tvReplyBody);
+        View layoutActions = item.findViewById(R.id.layoutReplyActions);
+        ImageView btnCopy = item.findViewById(R.id.btnReplyCopy);
+        ImageView btnShare = item.findViewById(R.id.btnReplyShare);
 
-        TextView body = new TextView(context);
-        body.setText(text);
-        body.setTextSize(15f);
-        body.setLineSpacing(UiUtils.dpToPx(context, 4), 1.05f);
-        body.setTextColor(Color.parseColor(isError ? "#DC2626" : "#0F172A"));
-        block.addView(body);
+        tvBody.setText(text);
+        tvBody.setTextColor(Color.parseColor(isError ? "#DC2626" : "#1F2937"));
 
-        ReplyAudioControls controls = null;
-        if (!isError && onPlayToggle != null) {
-            LinearLayout actionsRow = new LinearLayout(context);
-            actionsRow.setOrientation(LinearLayout.HORIZONTAL);
-            actionsRow.setGravity(Gravity.CENTER_VERTICAL);
-            LinearLayout.LayoutParams ap = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            ap.topMargin = UiUtils.dpToPx(context, 10);
-            actionsRow.setLayoutParams(ap);
-
-            // Listen / Stop pill
-            LinearLayout playPill = new LinearLayout(context);
-            playPill.setOrientation(LinearLayout.HORIZONTAL);
-            playPill.setGravity(Gravity.CENTER_VERTICAL);
-            playPill.setBackgroundResource(R.drawable.bg_chat_action_pill);
-            playPill.setClickable(true);
-            playPill.setFocusable(true);
-            playPill.setPadding(
-                    UiUtils.dpToPx(context, 11),
-                    UiUtils.dpToPx(context, 6),
-                    UiUtils.dpToPx(context, 12),
-                    UiUtils.dpToPx(context, 6)
-            );
-
-            ImageView ivPlay = new ImageView(context);
-            ivPlay.setImageResource(R.drawable.ic_play_triangle);
-            ivPlay.setColorFilter(Color.parseColor("#475569"));
-            int iconSize = UiUtils.dpToPx(context, 12);
-            ivPlay.setLayoutParams(new LinearLayout.LayoutParams(iconSize, iconSize));
-
-            TextView tvPlay = new TextView(context);
-            tvPlay.setText("Listen");
-            tvPlay.setTextSize(12f);
-            tvPlay.setTextColor(Color.parseColor("#475569"));
-            LinearLayout.LayoutParams lpPlay = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            lpPlay.leftMargin = UiUtils.dpToPx(context, 6);
-            tvPlay.setLayoutParams(lpPlay);
-
-            playPill.addView(ivPlay);
-            playPill.addView(tvPlay);
-            playPill.setOnClickListener(v -> {
-                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                onPlayToggle.onToggle(tvPlay, ivPlay);
-            });
-            actionsRow.addView(playPill);
-
-            // Copy pill
-            LinearLayout copyPill = new LinearLayout(context);
-            copyPill.setOrientation(LinearLayout.HORIZONTAL);
-            copyPill.setGravity(Gravity.CENTER_VERTICAL);
-            copyPill.setBackgroundResource(R.drawable.bg_chat_action_pill);
-            copyPill.setClickable(true);
-            copyPill.setFocusable(true);
-            copyPill.setPadding(
-                    UiUtils.dpToPx(context, 11),
-                    UiUtils.dpToPx(context, 6),
-                    UiUtils.dpToPx(context, 12),
-                    UiUtils.dpToPx(context, 6)
-            );
-            LinearLayout.LayoutParams cpLp = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            cpLp.leftMargin = UiUtils.dpToPx(context, 8);
-            copyPill.setLayoutParams(cpLp);
-
-            ImageView ivCopy = new ImageView(context);
-            ivCopy.setImageResource(R.drawable.ic_chat_copy);
-            ivCopy.setColorFilter(Color.parseColor("#475569"));
-            int copySize = UiUtils.dpToPx(context, 13);
-            ivCopy.setLayoutParams(new LinearLayout.LayoutParams(copySize, copySize));
-
-            TextView tvCopy = new TextView(context);
-            tvCopy.setText("Copy");
-            tvCopy.setTextSize(12f);
-            tvCopy.setTextColor(Color.parseColor("#475569"));
-            LinearLayout.LayoutParams lpCopy = new LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-            );
-            lpCopy.leftMargin = UiUtils.dpToPx(context, 6);
-            tvCopy.setLayoutParams(lpCopy);
-
-            copyPill.addView(ivCopy);
-            copyPill.addView(tvCopy);
-            copyPill.setOnClickListener(v -> {
-                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
-                ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
-                if (cm != null) {
-                    cm.setPrimaryClip(ClipData.newPlainText("Agronomist Advice", text));
-                    tvCopy.setText("Copied");
-                    tvCopy.setTextColor(Color.parseColor("#059669"));
-                    copyPill.postDelayed(() -> {
-                        tvCopy.setText("Copy");
-                        tvCopy.setTextColor(Color.parseColor("#475569"));
-                    }, 1400L);
-                }
-            });
-            actionsRow.addView(copyPill);
-
-            block.addView(actionsRow);
-            controls = new ReplyAudioControls(tvPlay, ivPlay);
+        if (isError || onPlayToggle == null) {
+            if (ivSparkle != null && isError) {
+                ivSparkle.setImageTintList(ColorStateList.valueOf(Color.parseColor("#DC2626")));
+            }
+            if (btnSpeak != null) btnSpeak.setVisibility(View.GONE);
+            if (layoutActions != null) layoutActions.setVisibility(View.GONE);
+        } else {
+            if (btnSpeak != null) {
+                btnSpeak.setVisibility(View.VISIBLE);
+                btnSpeak.setOnClickListener(v -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    onPlayToggle.onToggle(btnSpeak);
+                });
+            }
+            if (btnCopy != null) {
+                btnCopy.setOnClickListener(v -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    ClipboardManager cm = (ClipboardManager) context.getSystemService(Context.CLIPBOARD_SERVICE);
+                    if (cm != null) {
+                        cm.setPrimaryClip(ClipData.newPlainText("Agronomist Advice", text));
+                        btnCopy.setImageTintList(ColorStateList.valueOf(Color.parseColor("#059669")));
+                        Toast.makeText(context, "Copied advice", Toast.LENGTH_SHORT).show();
+                        btnCopy.postDelayed(() ->
+                                btnCopy.setImageTintList(ColorStateList.valueOf(Color.parseColor("#64748B"))),
+                                1200L);
+                    }
+                });
+            }
+            if (btnShare != null) {
+                btnShare.setOnClickListener(v -> {
+                    v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                    Intent shareIntent = new Intent(Intent.ACTION_SEND);
+                    shareIntent.setType("text/plain");
+                    shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Field Agronomist Advice");
+                    shareIntent.putExtra(Intent.EXTRA_TEXT, text);
+                    context.startActivity(Intent.createChooser(shareIntent, "Share advice"));
+                });
+            }
         }
 
-        animateMessageIn(block);
-        container.addView(block);
+        animateMessageIn(item);
+        container.addView(item);
         scrollToBottom(scrollView);
-        return controls;
+        return (!isError && onPlayToggle != null) ? btnSpeak : null;
     }
 
     private static final class TypingIndicatorHandle {
@@ -1011,36 +950,39 @@ public final class AiAgronomistSheetController {
         row.setOrientation(LinearLayout.HORIZONTAL);
         row.setGravity(Gravity.CENTER_VERTICAL);
         LinearLayout.LayoutParams rp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        rp.topMargin = UiUtils.dpToPx(context, 14);
+        rp.bottomMargin = UiUtils.dpToPx(context, 16);
+        row.setLayoutParams(rp);
+
+        ImageView sparkle = new ImageView(context);
+        sparkle.setImageResource(R.drawable.ic_ai_sparkle);
+        sparkle.setImageTintList(ColorStateList.valueOf(Color.parseColor("#059669")));
+        int size = UiUtils.dpToPx(context, 20);
+        sparkle.setLayoutParams(new LinearLayout.LayoutParams(size, size));
+
+        TextView label = new TextView(context);
+        label.setText("Thinking...");
+        label.setTextColor(Color.parseColor("#64748B"));
+        label.setTextSize(14f);
+        LinearLayout.LayoutParams labelLp = new LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.WRAP_CONTENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
         );
-        rp.topMargin = UiUtils.dpToPx(context, 4);
-        rp.bottomMargin = UiUtils.dpToPx(context, 18);
-        row.setLayoutParams(rp);
+        labelLp.setMarginStart(UiUtils.dpToPx(context, 10));
+        label.setLayoutParams(labelLp);
 
-        int dotSize = UiUtils.dpToPx(context, 7);
-        int dotGap = UiUtils.dpToPx(context, 5);
+        row.addView(sparkle);
+        row.addView(label);
+
+        ObjectAnimator pulse = ObjectAnimator.ofFloat(sparkle, View.ALPHA, 1f, 0.25f);
+        pulse.setDuration(650L);
+        pulse.setRepeatCount(ValueAnimator.INFINITE);
+        pulse.setRepeatMode(ValueAnimator.REVERSE);
         AnimatorSet set = new AnimatorSet();
-        List<android.animation.Animator> anims = new ArrayList<>();
-
-        for (int i = 0; i < 3; i++) {
-            View dot = new View(context);
-            dot.setBackgroundResource(R.drawable.ic_status_dot_emerald);
-            dot.setAlpha(0.3f);
-            LinearLayout.LayoutParams dp = new LinearLayout.LayoutParams(dotSize, dotSize);
-            if (i > 0) dp.leftMargin = dotGap;
-            dot.setLayoutParams(dp);
-            row.addView(dot);
-
-            ObjectAnimator alpha = ObjectAnimator.ofFloat(dot, "alpha", 0.25f, 1f);
-            alpha.setDuration(480L);
-            alpha.setStartDelay(i * 150L);
-            alpha.setRepeatCount(ValueAnimator.INFINITE);
-            alpha.setRepeatMode(ValueAnimator.REVERSE);
-            anims.add(alpha);
-        }
-
-        set.playTogether(anims);
+        set.play(pulse);
         set.start();
 
         if (container != null) {

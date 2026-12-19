@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/rootAgronomistReply"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:layout_marginTop="12dp"
+    android:layout_marginBottom="20dp"
+    android:orientation="vertical">
+
+    <!-- Top Editorial Row: AI Sparkle on Left + Speaker Read-Aloud on Right (Matches Farm Tools UI) -->
+    <LinearLayout
+        android:id="@+id/layoutReplyHeader"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/ivReplySparkle"
+            android:layout_width="20dp"
+            android:layout_height="20dp"
+            android:importantForAccessibility="no"
+            android:src="@drawable/ic_ai_sparkle"
+            app:tint="#059669" />
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <ImageView
+            android:id="@+id/btnReplySpeak"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="Read aloud"
+            android:focusable="true"
+            android:padding="7dp"
+            android:src="@drawable/ic_listen"
+            app:tint="#475569" />
+    </LinearLayout>
+
+    <!-- Crisp Editorial Reply Text -->
+    <TextView
+        android:id="@+id/tvReplyBody"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:lineSpacingExtra="4dp"
+        android:textColor="#1F2937"
+        android:textSize="15sp"
+        tools:text="Prune the heavily spotted lower leaves first using clean shears, then spray a copper fungicide in the early morning when wind is calm." />
+
+    <!-- Quiet Icon Action Bar (Copy / Share) -->
+    <LinearLayout
+        android:id="@+id/layoutReplyActions"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <ImageView
+            android:id="@+id/btnReplyCopy"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="Copy reply"
+            android:focusable="true"
+            android:padding="8dp"
+            android:src="@drawable/ic_chat_copy"
+            app:tint="#64748B" />
+
+        <ImageView
+            android:id="@+id/btnReplyShare"
+            android:layout_width="34dp"
+            android:layout_height="34dp"
+            android:layout_marginStart="4dp"
+            android:background="?attr/selectableItemBackgroundBorderless"
+            android:clickable="true"
+            android:contentDescription="Share reply"
+            android:focusable="true"
+            android:padding="8dp"
+            android:src="@drawable/ic_share"
+            app:tint="#64748B" />
+    </LinearLayout>
+
+</LinearLayout>

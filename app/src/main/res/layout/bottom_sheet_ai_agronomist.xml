@@ -1,472 +1,490 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/rootAiAgronomistSheet"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/bg_chat_sheet_surface"
-    android:orientation="vertical">
+    android:background="@drawable/bg_chat_sheet_surface">
 
-    <!-- SECTION 1: Top Handle & Calm Editorial Header -->
+    <!-- Atmospheric Emerald Pastel Bottom Glow (Matches Farm Tools Welcome State; fades out once chat starts) -->
     <View
-        android:layout_width="36dp"
-        android:layout_height="4dp"
-        android:layout_gravity="center_horizontal"
-        android:layout_marginTop="10dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_drag_handle_pill" />
+        android:id="@+id/viewAiWelcomeGlow"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_agronomist_welcome_glow" />
 
+    <!-- Main Sheet Column -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="20dp"
-        android:paddingBottom="12dp">
+        android:layout_height="match_parent"
+        android:orientation="vertical">
 
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:letterSpacing="-0.02"
-                android:text="Field Agronomist"
-                android:textColor="#0F172A"
-                android:textSize="18sp"
-                android:textStyle="bold" />
-
-            <TextView
-                android:id="@+id/tvAiStatusLine"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
-                android:fontFamily="sans-serif"
-                android:text="Plant, flower &amp; crop care advisor"
-                android:textColor="#64748B"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- Auto-Read Voice Toggle Pill -->
-        <LinearLayout
-            android:id="@+id/btnAiSpeakToggle"
-            android:layout_width="wrap_content"
-            android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_chat_action_pill"
-            android:clickable="true"
-            android:contentDescription="Toggle spoken replies"
-            android:focusable="true"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="12dp">
-
-            <ImageView
-                android:id="@+id/ivSpeakToggleIcon"
-                android:layout_width="15dp"
-                android:layout_height="15dp"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_listen"
-                app:tint="#64748B" />
-
-            <TextView
-                android:id="@+id/tvSpeakToggleLabel"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="Voice"
-                android:textColor="#475569"
-                android:textSize="12sp" />
-        </LinearLayout>
-
-        <!-- Clean Close Button -->
-        <ImageView
-            android:id="@+id/btnAiCollapse"
+        <!-- SECTION 1: Top Handle & Minimal Editorial Header -->
+        <View
             android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="@drawable/bg_action_btn_circle"
-            android:clickable="true"
-            android:contentDescription="Close"
-            android:focusable="true"
-            android:padding="9dp"
-            android:src="@drawable/ic_close"
-            app:tint="#475569" />
-    </LinearLayout>
-
-    <!-- SECTION 2: Pinned Leaf Specimen Context Strip -->
-    <LinearLayout
-        android:id="@+id/layoutScanContextBar"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginHorizontal="20dp"
-        android:layout_marginBottom="10dp"
-        android:background="@drawable/bg_chat_context_bar"
-        android:gravity="center_vertical"
-        android:orientation="horizontal"
-        android:paddingHorizontal="10dp"
-        android:paddingVertical="8dp">
-
-        <com.google.android.material.card.MaterialCardView
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            app:cardBackgroundColor="#ECFDF5"
-            app:cardCornerRadius="10dp"
-            app:cardElevation="0dp"
-            app:strokeWidth="0dp">
-
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:layout_gravity="center"
-                android:alpha="0.55"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_hud_leaf"
-                app:tint="#10B981" />
-
-            <ImageView
-                android:id="@+id/ivContextThumb"
-                android:layout_width="match_parent"
-                android:layout_height="match_parent"
-                android:contentDescription="Scanned leaf thumbnail"
-                android:scaleType="centerCrop" />
-        </com.google.android.material.card.MaterialCardView>
-
-        <LinearLayout
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
-            android:layout_weight="1"
-            android:orientation="vertical">
-
-            <TextView
-                android:id="@+id/tvAiContextSubtitle"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:fontFamily="sans-serif-medium"
-                android:maxLines="1"
-                android:textColor="#0F172A"
-                android:textSize="13sp"
-                tools:text="Tomato • Early Blight" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/dotContextSeverity"
-                    android:layout_width="6dp"
-                    android:layout_height="6dp"
-                    android:layout_marginEnd="5dp"
-                    android:background="@drawable/ic_status_dot_emerald" />
-
-                <TextView
-                    android:id="@+id/tvContextMeta"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:maxLines="1"
-                    android:textColor="#64748B"
-                    android:textSize="11.5sp"
-                    tools:text="Moderate • NDVI 0.62" />
-            </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
-
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="#E2E8F0" />
-
-    <!-- SECTION 3: Fluid Conversation Stream (Fills all available height) -->
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/scrollChatMessages"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_weight="1"
-        android:clipToPadding="false"
-        android:fillViewport="true"
-        android:overScrollMode="never"
-        android:paddingHorizontal="20dp"
-        android:paddingTop="16dp"
-        android:paddingBottom="12dp">
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_drag_handle_pill" />
 
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical">
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="10dp">
 
-            <!-- Clean Zero-State Starter Block (Hidden once conversation starts) -->
             <LinearLayout
-                android:id="@+id/layoutEmptyWelcome"
-                android:layout_width="match_parent"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:orientation="vertical"
-                android:paddingTop="8dp"
-                android:paddingBottom="16dp">
+                android:layout_weight="1"
+                android:orientation="vertical">
 
                 <TextView
-                    android:id="@+id/tvWelcomeHeadline"
-                    android:layout_width="match_parent"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="-0.02"
-                    android:text="How can I help with this plant?"
-                    android:textColor="#0F172A"
-                    android:textSize="20sp"
-                    android:textStyle="bold" />
+                    android:text="Field Agronomist"
+                    android:textColor="#111827"
+                    android:textSize="17.5sp" />
 
                 <TextView
-                    android:id="@+id/tvWelcomeSubtext"
-                    android:layout_width="match_parent"
+                    android:id="@+id/tvAiStatusLine"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="5dp"
-                    android:lineSpacingMultiplier="1.35"
-                    android:text="Ask about treatment timing, organic options, pruning, or how to keep nearby plants protected."
+                    android:layout_marginTop="1dp"
+                    android:fontFamily="sans-serif"
+                    android:text="Plant &amp; crop care advisor"
                     android:textColor="#64748B"
-                    android:textSize="13.5sp" />
-
-                <LinearLayout
-                    android:id="@+id/layoutStarterPrompts"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="16dp"
-                    android:orientation="vertical" />
+                    android:textSize="12sp" />
             </LinearLayout>
 
-            <!-- Live Conversation Thread -->
+            <!-- Auto-Read Voice Toggle Pill -->
             <LinearLayout
-                android:id="@+id/layoutChatMessages"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:orientation="vertical" />
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-
-    <!-- SECTION 4 & 5: Bottom Follow-Up Strip + Multi-Line Composer / Live Voice Bar -->
-    <LinearLayout
-        android:id="@+id/layoutAiChatInputDock"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:background="#FFFFFF"
-        android:orientation="vertical"
-        android:paddingTop="6dp"
-        android:paddingBottom="14dp">
-
-        <View
-            android:layout_width="match_parent"
-            android:layout_height="1dp"
-            android:background="#E2E8F0" />
-
-        <!-- Post-Reply Follow-Up Suggestions -->
-        <HorizontalScrollView
-            android:id="@+id/scrollSuggestedChips"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
-            android:overScrollMode="never"
-            android:scrollbars="none"
-            android:visibility="gone">
-
-            <LinearLayout
-                android:id="@+id/layoutSuggestedChips"
+                android:id="@+id/btnAiSpeakToggle"
                 android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_chat_action_pill"
+                android:clickable="true"
+                android:contentDescription="Toggle spoken replies"
+                android:focusable="true"
+                android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="20dp" />
-        </HorizontalScrollView>
-
-        <!-- Text Composer (Multi-Line Expanding, Clean Neutral Surface) -->
-        <LinearLayout
-            android:id="@+id/layoutTextComposer"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_chat_composer"
-            android:gravity="bottom"
-            android:minHeight="52dp"
-            android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingTop="6dp"
-            android:paddingEnd="7dp"
-            android:paddingBottom="6dp">
-
-            <EditText
-                android:id="@+id/etAiInput"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_gravity="center_vertical"
-                android:layout_weight="1"
-                android:autofillHints="none"
-                android:background="@null"
-                android:fontFamily="sans-serif"
-                android:hint="Ask a follow-up..."
-                android:imeOptions="actionSend"
-                android:inputType="textCapSentences|textMultiLine"
-                android:maxLines="4"
-                android:minHeight="38dp"
-                android:paddingVertical="6dp"
-                android:textColor="#0F172A"
-                android:textColorHint="#94A3B8"
-                android:textSize="14.5sp" />
-
-            <!-- Mic Button -->
-            <FrameLayout
-                android:id="@+id/btnMicFab"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:background="?attr/selectableItemBackgroundBorderless"
-                android:clickable="true"
-                android:focusable="true">
+                android:paddingHorizontal="12dp">
 
                 <ImageView
-                    android:id="@+id/ivMicIcon"
-                    android:layout_width="20dp"
-                    android:layout_height="20dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="Speak question"
-                    android:src="@drawable/ic_mic"
+                    android:id="@+id/ivSpeakToggleIcon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_listen"
                     app:tint="#64748B" />
-            </FrameLayout>
 
-            <!-- Smart Up-Arrow Send Button -->
-            <FrameLayout
-                android:id="@+id/btnAiSendMsg"
-                android:layout_width="38dp"
-                android:layout_height="38dp"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/bg_chat_send_inactive"
-                android:clickable="true"
-                android:focusable="true">
+                <TextView
+                    android:id="@+id/tvSpeakToggleLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="6dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:text="Voice"
+                    android:textColor="#475569"
+                    android:textSize="12sp" />
+            </LinearLayout>
 
-                <ImageView
-                    android:id="@+id/ivSendIcon"
-                    android:layout_width="18dp"
-                    android:layout_height="18dp"
-                    android:layout_gravity="center"
-                    android:contentDescription="Send message"
-                    android:src="@drawable/ic_chat_arrow_up"
-                    app:tint="#94A3B8" />
-            </FrameLayout>
-        </LinearLayout>
-
-        <!-- Dedicated Live Voice Capture Bar (Shown smoothly when listening) -->
-        <LinearLayout
-            android:id="@+id/layoutVoiceComposer"
-            android:layout_width="match_parent"
-            android:layout_height="54dp"
-            android:layout_marginHorizontal="16dp"
-            android:layout_marginTop="10dp"
-            android:background="@drawable/bg_chat_composer"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingHorizontal="10dp"
-            android:visibility="gone">
-
+            <!-- Clean Close Button -->
             <ImageView
-                android:id="@+id/btnVoiceCancel"
+                android:id="@+id/btnAiCollapse"
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="@drawable/bg_action_btn_circle"
+                android:background="?attr/selectableItemBackgroundBorderless"
                 android:clickable="true"
-                android:contentDescription="Cancel voice input"
+                android:contentDescription="Close"
                 android:focusable="true"
                 android:padding="9dp"
                 android:src="@drawable/ic_close"
-                app:tint="#475569" />
+                app:tint="#111827" />
+        </LinearLayout>
 
-            <View
-                android:id="@+id/dotRecordingPulse"
-                android:layout_width="8dp"
-                android:layout_height="8dp"
-                android:layout_marginStart="10dp"
-                android:background="@drawable/ic_status_dot_red" />
+        <!-- SECTION 2: Soft Floating Leaf Specimen Context Pill -->
+        <LinearLayout
+            android:id="@+id/layoutScanContextBar"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginHorizontal="18dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_chat_context_bar"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="10dp"
+            android:paddingVertical="8dp">
 
-            <TextView
-                android:id="@+id/tvLiveTranscript"
-                android:layout_width="0dp"
-                android:layout_height="wrap_content"
-                android:layout_marginHorizontal="10dp"
-                android:layout_weight="1"
-                android:ellipsize="start"
-                android:fontFamily="sans-serif"
-                android:maxLines="1"
-                android:text="Listening..."
-                android:textColor="#0F172A"
-                android:textSize="14sp" />
-
-            <!-- Live RMS Audio Bars -->
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="22dp"
-                android:layout_marginEnd="10dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <View
-                    android:id="@+id/voiceBar1"
-                    android:layout_width="3dp"
-                    android:layout_height="10dp"
-                    android:layout_marginHorizontal="1.5dp"
-                    android:background="@drawable/bg_eq_bar" />
-
-                <View
-                    android:id="@+id/voiceBar2"
-                    android:layout_width="3dp"
-                    android:layout_height="18dp"
-                    android:layout_marginHorizontal="1.5dp"
-                    android:background="@drawable/bg_eq_bar" />
-
-                <View
-                    android:id="@+id/voiceBar3"
-                    android:layout_width="3dp"
-                    android:layout_height="14dp"
-                    android:layout_marginHorizontal="1.5dp"
-                    android:background="@drawable/bg_eq_bar" />
-
-                <View
-                    android:id="@+id/voiceBar4"
-                    android:layout_width="3dp"
-                    android:layout_height="16dp"
-                    android:layout_marginHorizontal="1.5dp"
-                    android:background="@drawable/bg_eq_bar" />
-
-                <View
-                    android:id="@+id/voiceBar5"
-                    android:layout_width="3dp"
-                    android:layout_height="9dp"
-                    android:layout_marginHorizontal="1.5dp"
-                    android:background="@drawable/bg_eq_bar" />
-            </LinearLayout>
-
-            <FrameLayout
-                android:id="@+id/btnVoiceDone"
+            <com.google.android.material.card.MaterialCardView
                 android:layout_width="36dp"
                 android:layout_height="36dp"
-                android:background="@drawable/bg_chat_send_active"
-                android:clickable="true"
-                android:focusable="true">
+                app:cardBackgroundColor="#ECFDF5"
+                app:cardCornerRadius="11dp"
+                app:cardElevation="0dp"
+                app:strokeWidth="0dp">
 
                 <ImageView
                     android:layout_width="16dp"
                     android:layout_height="16dp"
                     android:layout_gravity="center"
-                    android:contentDescription="Finish speaking"
-                    android:src="@drawable/ic_check_mark"
-                    app:tint="#FFFFFF" />
-            </FrameLayout>
+                    android:alpha="0.55"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_hud_leaf"
+                    app:tint="#10B981" />
+
+                <ImageView
+                    android:id="@+id/ivContextThumb"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:contentDescription="Scanned leaf thumbnail"
+                    android:scaleType="centerCrop" />
+            </com.google.android.material.card.MaterialCardView>
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="10dp"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvAiContextSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="#111827"
+                    android:textSize="13sp"
+                    tools:text="Tomato • Early Blight" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <View
+                        android:id="@+id/dotContextSeverity"
+                        android:layout_width="6dp"
+                        android:layout_height="6dp"
+                        android:layout_marginEnd="5dp"
+                        android:background="@drawable/ic_status_dot_emerald" />
+
+                    <TextView
+                        android:id="@+id/tvContextMeta"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:maxLines="1"
+                        android:textColor="#64748B"
+                        android:textSize="11.5sp"
+                        tools:text="Moderate • NDVI 0.62" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- SECTION 3: Centered Welcome State / Fluid Editorial Conversation Stream -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollChatMessages"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:fillViewport="true"
+            android:overScrollMode="never"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="8dp"
+            android:paddingBottom="12dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <!-- Serene Centered Welcome State (Matches Farm Tools Screens; Hidden Once Chat Starts) -->
+                <LinearLayout
+                    android:id="@+id/layoutEmptyWelcome"
+                    android:layout_width="match_parent"
+                    android:layout_height="0dp"
+                    android:layout_weight="1"
+                    android:gravity="center"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="10dp"
+                    android:paddingTop="12dp"
+                    android:paddingBottom="24dp">
+
+                    <ImageView
+                        android:id="@+id/ivAiWelcomeSparkle"
+                        android:layout_width="44dp"
+                        android:layout_height="44dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_ai_sparkle" />
+
+                    <TextView
+                        android:id="@+id/tvWelcomeHeadline"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="16dp"
+                        android:fontFamily="sans-serif-medium"
+                        android:gravity="center"
+                        android:letterSpacing="-0.02"
+                        android:lineSpacingExtra="2dp"
+                        android:text="What should we\nfocus on?"
+                        android:textColor="#111827"
+                        android:textSize="25sp" />
+
+                    <!-- Translucent Pill Starter Prompts (Matches Farm Tools Starter Chips) -->
+                    <LinearLayout
+                        android:id="@+id/layoutStarterPrompts"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="24dp"
+                        android:gravity="center_horizontal"
+                        android:orientation="vertical" />
+                </LinearLayout>
+
+                <!-- Live Editorial Conversation Thread -->
+                <LinearLayout
+                    android:id="@+id/layoutChatMessages"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+
+        <!-- SECTION 4 & 5: Tinted Follow-Up Chips + Clean Spacious Floating Pill Composer -->
+        <LinearLayout
+            android:id="@+id/layoutAiChatInputDock"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            android:orientation="vertical"
+            android:paddingTop="6dp"
+            android:paddingBottom="12dp">
+
+            <!-- Post-Reply Smart Follow-Up Chips -->
+            <HorizontalScrollView
+                android:id="@+id/scrollSuggestedChips"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="8dp"
+                android:clipToPadding="false"
+                android:overScrollMode="never"
+                android:scrollbars="none"
+                android:visibility="gone">
+
+                <LinearLayout
+                    android:id="@+id/layoutSuggestedChips"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:orientation="horizontal"
+                    android:paddingHorizontal="18dp" />
+            </HorizontalScrollView>
+
+            <!-- Full-Width Floating White Pill Composer (Always sits flush above keyboard, never squished) -->
+            <com.google.android.material.card.MaterialCardView
+                android:id="@+id/cardAiComposer"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="16dp"
+                app:cardBackgroundColor="#FFFFFF"
+                app:cardCornerRadius="28dp"
+                app:cardElevation="3dp"
+                app:strokeColor="#E5ECF3"
+                app:strokeWidth="1dp">
+
+                <FrameLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content">
+
+                    <!-- Text Composer -->
+                    <LinearLayout
+                        android:id="@+id/layoutTextComposer"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:minHeight="56dp"
+                        android:orientation="horizontal"
+                        android:paddingStart="18dp"
+                        android:paddingTop="6dp"
+                        android:paddingEnd="8dp"
+                        android:paddingBottom="6dp">
+
+                        <EditText
+                            android:id="@+id/etAiInput"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:autofillHints="none"
+                            android:background="@null"
+                            android:fontFamily="sans-serif"
+                            android:hint="Ask Field Agronomist"
+                            android:imeOptions="actionSend"
+                            android:inputType="textCapSentences|textMultiLine"
+                            android:maxLines="4"
+                            android:minHeight="42dp"
+                            android:paddingVertical="8dp"
+                            android:textColor="#111827"
+                            android:textColorHint="#94A3B8"
+                            android:textSize="15sp" />
+
+                        <!-- Mic Button -->
+                        <FrameLayout
+                            android:id="@+id/btnMicFab"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="4dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <ImageView
+                                android:id="@+id/ivMicIcon"
+                                android:layout_width="20dp"
+                                android:layout_height="20dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Speak question"
+                                android:src="@drawable/ic_mic"
+                                app:tint="#64748B" />
+                        </FrameLayout>
+
+                        <!-- Smart Up-Arrow Send Button -->
+                        <FrameLayout
+                            android:id="@+id/btnAiSendMsg"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:layout_marginStart="4dp"
+                            android:background="@drawable/bg_chat_send_inactive"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <ImageView
+                                android:id="@+id/ivSendIcon"
+                                android:layout_width="18dp"
+                                android:layout_height="18dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Send message"
+                                android:src="@drawable/ic_chat_arrow_up"
+                                app:tint="#94A3B8" />
+                        </FrameLayout>
+                    </LinearLayout>
+
+                    <!-- Dedicated Live Voice Capture Bar (Morphs smoothly inside the same floating pill) -->
+                    <LinearLayout
+                        android:id="@+id/layoutVoiceComposer"
+                        android:layout_width="match_parent"
+                        android:layout_height="56dp"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="10dp"
+                        android:visibility="gone">
+
+                        <ImageView
+                            android:id="@+id/btnVoiceCancel"
+                            android:layout_width="38dp"
+                            android:layout_height="38dp"
+                            android:background="@drawable/bg_action_btn_circle"
+                            android:clickable="true"
+                            android:contentDescription="Cancel voice input"
+                            android:focusable="true"
+                            android:padding="10dp"
+                            android:src="@drawable/ic_close"
+                            app:tint="#475569" />
+
+                        <View
+                            android:id="@+id/dotRecordingPulse"
+                            android:layout_width="8dp"
+                            android:layout_height="8dp"
+                            android:layout_marginStart="10dp"
+                            android:background="@drawable/ic_status_dot_red" />
+
+                        <TextView
+                            android:id="@+id/tvLiveTranscript"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginHorizontal="10dp"
+                            android:layout_weight="1"
+                            android:ellipsize="start"
+                            android:fontFamily="sans-serif"
+                            android:maxLines="1"
+                            android:text="Listening..."
+                            android:textColor="#111827"
+                            android:textSize="14.5sp" />
+
+                        <!-- Live RMS Audio Bars -->
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="22dp"
+                            android:layout_marginEnd="10dp"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal">
+
+                            <View
+                                android:id="@+id/voiceBar1"
+                                android:layout_width="3dp"
+                                android:layout_height="10dp"
+                                android:layout_marginHorizontal="1.5dp"
+                                android:background="@drawable/bg_eq_bar" />
+
+                            <View
+                                android:id="@+id/voiceBar2"
+                                android:layout_width="3dp"
+                                android:layout_height="18dp"
+                                android:layout_marginHorizontal="1.5dp"
+                                android:background="@drawable/bg_eq_bar" />
+
+                            <View
+                                android:id="@+id/voiceBar3"
+                                android:layout_width="3dp"
+                                android:layout_height="14dp"
+                                android:layout_marginHorizontal="1.5dp"
+                                android:background="@drawable/bg_eq_bar" />
+
+                            <View
+                                android:id="@+id/voiceBar4"
+                                android:layout_width="3dp"
+                                android:layout_height="16dp"
+                                android:layout_marginHorizontal="1.5dp"
+                                android:background="@drawable/bg_eq_bar" />
+
+                            <View
+                                android:id="@+id/voiceBar5"
+                                android:layout_width="3dp"
+                                android:layout_height="9dp"
+                                android:layout_marginHorizontal="1.5dp"
+                                android:background="@drawable/bg_eq_bar" />
+                        </LinearLayout>
+
+                        <FrameLayout
+                            android:id="@+id/btnVoiceDone"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_chat_send_active"
+                            android:clickable="true"
+                            android:focusable="true">
+
+                            <ImageView
+                                android:layout_width="17dp"
+                                android:layout_height="17dp"
+                                android:layout_gravity="center"
+                                android:contentDescription="Finish speaking"
+                                android:src="@drawable/ic_check_mark"
+                                app:tint="#FFFFFF" />
+                        </FrameLayout>
+                    </LinearLayout>
+                </FrameLayout>
+            </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
     </LinearLayout>
 
-</LinearLayout>
+</FrameLayout>

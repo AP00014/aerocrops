@@ -81,7 +81,11 @@ public class SessionManager {
         if (user.email != null) editor.putString(KEY_EMAIL, user.email);
         if (user.farmName != null) editor.putString(KEY_FARM_NAME, user.farmName);
         if (user.primaryFarmId != null) editor.putString(KEY_PRIMARY_FARM_ID, user.primaryFarmId);
-        if (user.phone != null) editor.putString(KEY_PHONE, user.phone);
+        if (!TextUtils.isEmpty(user.phone)) {
+            editor.putString(KEY_PHONE, user.phone);
+        } else {
+            editor.remove(KEY_PHONE);
+        }
         if (user.role != null) editor.putString(KEY_ROLE, user.role);
     }
 
