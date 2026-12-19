@@ -362,7 +362,7 @@ public class ProfileActivity extends AppCompatActivity {
     private void confirmSignOut() {
         new AlertDialog.Builder(this)
                 .setTitle("Sign Out?")
-                .setMessage("You will need to sign in again to sync leaf scans with Cropvix.")
+                .setMessage("You will need to sign in again to sync leaf scans with Farmvix.")
                 .setNegativeButton("Cancel", null)
                 .setPositiveButton("Sign Out", (dialog, which) -> {
                     sessionManager.clear();

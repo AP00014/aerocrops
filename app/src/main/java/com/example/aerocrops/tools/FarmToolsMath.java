@@ -5,7 +5,7 @@ import androidx.annotation.NonNull;
 import com.example.aerocrops.home.FarmCalculatorMath.AreaUnit;
 
 /**
- * High-precision agronomic mathematics engine for Cropvix Farm Tools:
+ * High-precision agronomic mathematics engine for Farmvix Farm Tools:
  * 1. Fertilizer NPK Linear Algebra Solver (FAO P -> K -> N sequence, compound blend solver,
  *    elemental P/K oxide conversions, split basal/top-dress schedule, 50 kg bag & cost math).
  * 2. Pesticide Sprayer Calibration & Tank-Mix Solver (SI nozzle calibration L/ha = 600*Q/(v*w),

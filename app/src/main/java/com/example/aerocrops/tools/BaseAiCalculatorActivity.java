@@ -54,6 +54,7 @@ import com.example.aerocrops.weather.WeatherFormatter;
 import com.example.aerocrops.weather.WeatherRepository;
 import com.google.android.material.button.MaterialButton;
 
+import java.net.SocketTimeoutException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
@@ -505,7 +506,11 @@ public abstract class BaseAiCalculatorActivity extends AppCompatActivity {
                 isCalculating = false;
                 removeThinkingRow();
                 updateSubmitButtonState();
-                appendErrorRow("Check your internet connection and try again.", prompt);
+                boolean isTimeout = t instanceof SocketTimeoutException;
+                String msg = isTimeout
+                        ? "The AI server took too long to respond. Tap Retry to try again."
+                        : "Check your internet connection and tap Retry.";
+                appendErrorRow(msg, prompt);
                 scrollToBottom();
             }
         });

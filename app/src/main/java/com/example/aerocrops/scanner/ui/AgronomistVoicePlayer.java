@@ -437,7 +437,7 @@ public final class AgronomistVoicePlayer {
                         }
                         File target = cacheFile != null
                                 ? cacheFile
-                                : new File(appContext.getCacheDir(), "cropvix_voice_tmp_" + System.currentTimeMillis() + ".wav");
+                                : new File(appContext.getCacheDir(), "farmvix_voice_tmp_" + System.currentTimeMillis() + ".wav");
                         File tmp = new File(target.getParentFile(), target.getName() + ".part");
                         try (FileOutputStream fos = new FileOutputStream(tmp)) {
                             fos.write(bytes);
@@ -604,7 +604,7 @@ public final class AgronomistVoicePlayer {
                     if (!TextUtils.isEmpty(pendingFallbackText)) {
                         String toSpeak = pendingFallbackText;
                         pendingFallbackText = null;
-                        fallbackTts.speak(toSpeak, TextToSpeech.QUEUE_FLUSH, null, "cropvix_fallback_tts");
+                        fallbackTts.speak(toSpeak, TextToSpeech.QUEUE_FLUSH, null, "farmvix_fallback_tts");
                     }
                 } else if (listener != null) {
                     listener.onError("Voice playback unavailable");
@@ -614,7 +614,7 @@ public final class AgronomistVoicePlayer {
         }
 
         if (fallbackTtsReady) {
-            fallbackTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "cropvix_fallback_tts");
+            fallbackTts.speak(text, TextToSpeech.QUEUE_FLUSH, null, "farmvix_fallback_tts");
         } else {
             pendingFallbackText = text;
         }
@@ -659,7 +659,7 @@ public final class AgronomistVoicePlayer {
             for (int i = 0; i < 12; i++) {
                 hex.append(String.format(Locale.US, "%02x", digest[i]));
             }
-            return new File(appContext.getCacheDir(), "cropvix_voice_" + hex + ".wav");
+            return new File(appContext.getCacheDir(), "farmvix_voice_" + hex + ".wav");
         } catch (Exception e) {
             return null;
         }

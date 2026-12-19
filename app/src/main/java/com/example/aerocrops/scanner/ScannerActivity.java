@@ -475,7 +475,7 @@ public class ScannerActivity extends AppCompatActivity {
         beginScanPipeline(targetCropLocked && !TextUtils.isEmpty(selectedCropType)
                 ? "Capturing " + selectedCropType + " specimen..."
                 : "Capturing optical specimen...");
-        File rawFile = new File(getCacheDir(), "cropvix_raw_" + System.currentTimeMillis() + ".jpg");
+        File rawFile = new File(getCacheDir(), "farmvix_raw_" + System.currentTimeMillis() + ".jpg");
 
         cameraController.capturePhoto(rawFile, new CameraController.CaptureCallback() {
             @Override
@@ -538,7 +538,7 @@ public class ScannerActivity extends AppCompatActivity {
                 lastPreviewBitmap = processed.previewBitmap;
                 hudController.showFrozenPreview(processed.previewBitmap);
                 long kb = Math.max(1, processed.sizeBytes / 1024);
-                hudController.updateAnalyzingStage("Uploading (" + kb + " KB) to Cropvix Cloud...");
+                hudController.updateAnalyzingStage("Uploading (" + kb + " KB) to Farmvix Cloud...");
 
                 ScanRepository.ScanMetadata meta = new ScanRepository.ScanMetadata(
                         selectedScanType,
@@ -704,7 +704,7 @@ public class ScannerActivity extends AppCompatActivity {
                     public void onShare() {
                         Intent shareIntent = new Intent(Intent.ACTION_SEND);
                         shareIntent.setType("text/plain");
-                        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Cropvix Diagnostic Report");
+                        shareIntent.putExtra(Intent.EXTRA_SUBJECT, "Farmvix Diagnostic Report");
                         shareIntent.putExtra(Intent.EXTRA_TEXT, DiagnosticReportBinder.buildShareText(scan));
                         startActivity(Intent.createChooser(shareIntent, "Share Diagnostic Report"));
                     }

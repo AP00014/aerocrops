@@ -44,22 +44,61 @@
                 android:orientation="vertical">
 
                 <TextView
+                    android:id="@+id/tvAiHeaderTitle"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:letterSpacing="-0.02"
+                    android:maxLines="1"
                     android:text="Field Agronomist"
                     android:textColor="#111827"
-                    android:textSize="17.5sp" />
+                    android:textSize="17sp" />
 
                 <TextView
                     android:id="@+id/tvAiStatusLine"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:layout_marginTop="1dp"
+                    android:ellipsize="end"
                     android:fontFamily="sans-serif"
+                    android:maxLines="1"
                     android:text="Plant &amp; crop care advisor"
                     android:textColor="#64748B"
+                    android:textSize="12sp" />
+            </LinearLayout>
+
+            <!-- Saved Plant Chats Switcher Pill -->
+            <LinearLayout
+                android:id="@+id/btnAiHistory"
+                android:layout_width="wrap_content"
+                android:layout_height="34dp"
+                android:layout_marginEnd="6dp"
+                android:background="@drawable/bg_chat_action_pill"
+                android:clickable="true"
+                android:contentDescription="Saved plant chats"
+                android:focusable="true"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:paddingHorizontal="11dp">
+
+                <ImageView
+                    android:id="@+id/ivHistoryIcon"
+                    android:layout_width="15dp"
+                    android:layout_height="15dp"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_chat_history"
+                    app:tint="#475569" />
+
+                <TextView
+                    android:id="@+id/tvHistoryLabel"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginStart="5dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
+                    android:text="Saved"
+                    android:textColor="#475569"
                     android:textSize="12sp" />
             </LinearLayout>
 
@@ -68,14 +107,14 @@
                 android:id="@+id/btnAiSpeakToggle"
                 android:layout_width="wrap_content"
                 android:layout_height="34dp"
-                android:layout_marginEnd="8dp"
+                android:layout_marginEnd="6dp"
                 android:background="@drawable/bg_chat_action_pill"
                 android:clickable="true"
                 android:contentDescription="Toggle spoken replies"
                 android:focusable="true"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
-                android:paddingHorizontal="12dp">
+                android:paddingHorizontal="11dp">
 
                 <ImageView
                     android:id="@+id/ivSpeakToggleIcon"
@@ -191,6 +230,22 @@
                         tools:text="Moderate • NDVI 0.62" />
                 </LinearLayout>
             </LinearLayout>
+
+            <TextView
+                android:id="@+id/tvContextSavedBadge"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="8dp"
+                android:background="@drawable/bg_pill_emerald_risk"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3.5dp"
+                android:textColor="#059669"
+                android:textSize="11sp"
+                android:visibility="gone"
+                tools:text="4 saved"
+                tools:visibility="visible" />
         </LinearLayout>
 
         <!-- SECTION 3: Centered Welcome State / Fluid Editorial Conversation Stream -->
@@ -485,6 +540,114 @@
                 </FrameLayout>
             </com.google.android.material.card.MaterialCardView>
         </LinearLayout>
+    </LinearLayout>
+
+    <!-- In-Sheet Saved Plant & Crop Chats Overlay Panel -->
+    <LinearLayout
+        android:id="@+id/layoutAiHistoryPanel"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/bg_chat_sheet_surface"
+        android:clickable="true"
+        android:focusable="true"
+        android:orientation="vertical"
+        android:visibility="gone">
+
+        <View
+            android:layout_width="36dp"
+            android:layout_height="4dp"
+            android:layout_gravity="center_horizontal"
+            android:layout_marginTop="10dp"
+            android:layout_marginBottom="8dp"
+            android:background="@drawable/bg_drag_handle_pill" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingHorizontal="20dp"
+            android:paddingBottom="12dp">
+
+            <ImageView
+                android:id="@+id/btnCloseHistoryPanel"
+                android:layout_width="36dp"
+                android:layout_height="36dp"
+                android:layout_marginEnd="8dp"
+                android:background="@drawable/bg_action_btn_circle"
+                android:clickable="true"
+                android:contentDescription="Back to chat"
+                android:focusable="true"
+                android:padding="9dp"
+                android:src="@drawable/ic_arrow_back"
+                app:tint="#111827" />
+
+            <LinearLayout
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:orientation="vertical">
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.02"
+                    android:text="Saved Plant Chats"
+                    android:textColor="#111827"
+                    android:textSize="17sp" />
+
+                <TextView
+                    android:id="@+id/tvHistoryPanelSubtitle"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="1dp"
+                    android:text="Tap any plant or crop to open its saved Q&amp;A"
+                    android:textColor="#64748B"
+                    android:textSize="12sp" />
+            </LinearLayout>
+        </LinearLayout>
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:background="#F1F5F9" />
+
+        <androidx.core.widget.NestedScrollView
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingHorizontal="18dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="24dp">
+
+            <LinearLayout
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:orientation="vertical">
+
+                <TextView
+                    android:id="@+id/tvSavedThreadsEmpty"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center"
+                    android:lineSpacingExtra="3dp"
+                    android:paddingHorizontal="20dp"
+                    android:paddingVertical="48dp"
+                    android:text="No saved plant chats yet.\nAsk the Field Agronomist any question and it will automatically be saved under that plant."
+                    android:textColor="#64748B"
+                    android:textSize="13.5sp"
+                    android:visibility="gone" />
+
+                <LinearLayout
+                    android:id="@+id/layoutSavedThreadsList"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:orientation="vertical" />
+            </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
     </LinearLayout>
 
 </FrameLayout>

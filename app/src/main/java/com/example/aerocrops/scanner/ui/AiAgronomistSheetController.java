@@ -36,6 +36,7 @@ import android.widget.Toast;
 
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
+import androidx.appcompat.app.AlertDialog;
 import androidx.core.app.ActivityCompat;
 import androidx.core.content.ContextCompat;
 import androidx.core.graphics.Insets;
@@ -47,17 +48,24 @@ import androidx.interpolator.view.animation.FastOutSlowInInterpolator;
 import com.example.aerocrops.R;
 import com.example.aerocrops.common.KeyboardInsetsHelper;
 import com.example.aerocrops.common.RemoteImageLoader;
+import com.example.aerocrops.common.TimeFormatUtils;
 import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.AeroCropApiService;
 import com.example.aerocrops.network.ApiClient;
 import com.example.aerocrops.network.models.ApiResponse;
 import com.example.aerocrops.network.models.DashboardModels;
 import com.example.aerocrops.scanner.ScannerActivity;
+import com.example.aerocrops.scanner.data.AgronomistChatStore;
 import com.google.android.material.bottomsheet.BottomSheetBehavior;
 import com.google.android.material.bottomsheet.BottomSheetDialog;
+import com.google.android.material.card.MaterialCardView;
 
+import java.net.SocketTimeoutException;
+import java.text.SimpleDateFormat;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Calendar;
+import java.util.Date;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.Consumer;
@@ -96,13 +104,15 @@ public final class AiAgronomistSheetController {
     ) {
         DashboardModels.AgronomistScanContext scanContext = buildScanContext(scan);
         String thumbUrl = scan != null ? scan.imageUrl : null;
-        showInternal(context, scanContext, thumbUrl, initialQuery, autoStartVoice);
+        String scanId = scan != null ? scan.id : null;
+        showInternal(context, scanContext, thumbUrl, scanId, initialQuery, autoStartVoice);
     }
 
     private static void showInternal(
             @NonNull Context context,
-            @NonNull DashboardModels.AgronomistScanContext scanContext,
-            @Nullable String thumbUrl,
+            @NonNull DashboardModels.AgronomistScanContext initialScanContext,
+            @Nullable String initialThumbUrl,
+            @Nullable String initialScanId,
             @Nullable String initialQuery,
             boolean autoStartVoice
     ) {
@@ -141,7 +151,11 @@ public final class AiAgronomistSheetController {
         // Header & Context Views
         View viewWelcomeGlow = sheet.findViewById(R.id.viewAiWelcomeGlow);
         View ivWelcomeSparkle = sheet.findViewById(R.id.ivAiWelcomeSparkle);
+        TextView tvHeaderTitle = sheet.findViewById(R.id.tvAiHeaderTitle);
         TextView tvStatusLine = sheet.findViewById(R.id.tvAiStatusLine);
+        TextView tvWelcomeHeadline = sheet.findViewById(R.id.tvWelcomeHeadline);
+        View btnHistory = sheet.findViewById(R.id.btnAiHistory);
+        TextView tvHistoryLabel = sheet.findViewById(R.id.tvHistoryLabel);
         View btnSpeakToggle = sheet.findViewById(R.id.btnAiSpeakToggle);
         ImageView ivSpeakToggleIcon = sheet.findViewById(R.id.ivSpeakToggleIcon);
         TextView tvSpeakToggleLabel = sheet.findViewById(R.id.tvSpeakToggleLabel);
@@ -152,6 +166,14 @@ public final class AiAgronomistSheetController {
         TextView tvContextSubtitle = sheet.findViewById(R.id.tvAiContextSubtitle);
         View dotContextSeverity = sheet.findViewById(R.id.dotContextSeverity);
         TextView tvContextMeta = sheet.findViewById(R.id.tvContextMeta);
+        TextView tvContextSavedBadge = sheet.findViewById(R.id.tvContextSavedBadge);
+
+        // Saved Plant Chats Overlay Panel
+        View layoutHistoryPanel = sheet.findViewById(R.id.layoutAiHistoryPanel);
+        View btnCloseHistoryPanel = sheet.findViewById(R.id.btnCloseHistoryPanel);
+        TextView tvHistoryPanelSubtitle = sheet.findViewById(R.id.tvHistoryPanelSubtitle);
+        TextView tvSavedThreadsEmpty = sheet.findViewById(R.id.tvSavedThreadsEmpty);
+        LinearLayout layoutSavedThreadsList = sheet.findViewById(R.id.layoutSavedThreadsList);
 
         // Conversation Views
         NestedScrollView scrollMessages = sheet.findViewById(R.id.scrollChatMessages);
@@ -216,6 +238,12 @@ public final class AiAgronomistSheetController {
                 sheet.findViewById(R.id.voiceBar5)
         };
 
+        // Active Plant Thread State (auto-persisted per crop/plant so growers can refer back anytime)
+        final DashboardModels.AgronomistScanContext[] activeScanContext = {initialScanContext};
+        final String[] activeThumbUrl = {initialThumbUrl};
+        final String[] activeThreadKey = {AgronomistChatStore.resolveThreadKey(initialScanContext, initialScanId)};
+        final long[] lastRenderedMsgTs = {0L};
+
         // Bind Pinned Leaf Context Bar
         bindContextBar(
                 layoutScanContextBar,
@@ -223,8 +251,8 @@ public final class AiAgronomistSheetController {
                 tvContextSubtitle,
                 dotContextSeverity,
                 tvContextMeta,
-                scanContext,
-                thumbUrl
+                activeScanContext[0],
+                activeThumbUrl[0]
         );
 
         if (btnCollapse != null) {
@@ -344,19 +372,52 @@ public final class AiAgronomistSheetController {
         // Forward reference for sending a message
         final Consumer<String>[] sendMessageRef = new Consumer[1];
 
-        // Populate quiet centered translucent starter pills (Matches Farm Tools Welcome State)
-        List<String> starterQuestions = buildInitialFollowUps(scanContext);
-        if (layoutStarterPrompts != null) {
-            layoutStarterPrompts.removeAllViews();
-            for (int i = 0; i < starterQuestions.size(); i++) {
-                String prompt = starterQuestions.get(i);
-                layoutStarterPrompts.addView(buildStarterPromptChip(context, prompt, i > 0, () -> {
-                    if (sendMessageRef[0] != null && !isRequestInFlight[0]) {
-                        sendMessageRef[0].accept(prompt);
-                    }
-                }));
+        Runnable updateSavedBadges = () -> {
+            List<AgronomistChatStore.CropChatThread> allSaved = AgronomistChatStore.listAllThreads(context);
+            if (tvHistoryLabel != null) {
+                tvHistoryLabel.setText(allSaved.isEmpty() ? "Saved" : "Saved (" + allSaved.size() + ")");
             }
-        }
+            int currentCount = AgronomistChatStore.getMessageCount(context, activeThreadKey[0]);
+            if (tvContextSavedBadge != null) {
+                if (currentCount > 0) {
+                    tvContextSavedBadge.setText(currentCount + " saved");
+                    tvContextSavedBadge.setVisibility(View.VISIBLE);
+                } else {
+                    tvContextSavedBadge.setVisibility(View.GONE);
+                }
+            }
+            if (tvHeaderTitle != null) {
+                String plantName = AgronomistChatStore.extractCleanPlantName(activeScanContext[0].cropType);
+                tvHeaderTitle.setText(!plantName.isEmpty() ? plantName + " Agronomist" : "Field Agronomist");
+            }
+            if (tvStatusLine != null && !isRequestInFlight[0] && !isListening[0]) {
+                tvStatusLine.setText(currentCount > 0
+                        ? "Saved chat • " + currentCount + (currentCount == 1 ? " message" : " messages")
+                        : "Plant & crop care advisor");
+            }
+        };
+
+        Runnable populateStarterPrompts = () -> {
+            if (tvWelcomeHeadline != null) {
+                String plantName = AgronomistChatStore.extractCleanPlantName(activeScanContext[0].cropType);
+                tvWelcomeHeadline.setText(!plantName.isEmpty()
+                        ? "What should we\nfocus on for " + plantName + "?"
+                        : "What should we\nfocus on?");
+            }
+            List<String> starterQuestions = buildInitialFollowUps(activeScanContext[0]);
+            if (layoutStarterPrompts != null) {
+                layoutStarterPrompts.removeAllViews();
+                for (int i = 0; i < starterQuestions.size(); i++) {
+                    String prompt = starterQuestions.get(i);
+                    layoutStarterPrompts.addView(buildStarterPromptChip(context, prompt, i > 0, () -> {
+                        if (sendMessageRef[0] != null && !isRequestInFlight[0]) {
+                            sendMessageRef[0].accept(prompt);
+                        }
+                    }));
+                }
+            }
+        };
+        populateStarterPrompts.run();
 
         Consumer<List<String>> renderFollowUpChips = (chips) -> {
             if (scrollSuggested == null || layoutSuggested == null) return;
@@ -416,9 +477,219 @@ public final class AiAgronomistSheetController {
             }
         };
 
+        Runnable restoreActiveThreadUi = () -> {
+            voicePlayer.stop();
+            resetActiveMessagePlayButton.run();
+            history.clear();
+            lastRenderedMsgTs[0] = 0L;
+            if (layoutMessages != null) layoutMessages.removeAllViews();
+
+            bindContextBar(
+                    layoutScanContextBar,
+                    ivContextThumb,
+                    tvContextSubtitle,
+                    dotContextSeverity,
+                    tvContextMeta,
+                    activeScanContext[0],
+                    activeThumbUrl[0]
+            );
+            populateStarterPrompts.run();
+
+            AgronomistChatStore.CropChatThread saved = AgronomistChatStore.getThread(context, activeThreadKey[0]);
+            if (saved != null && saved.messages != null && !saved.messages.isEmpty()) {
+                if (layoutEmptyWelcome != null) layoutEmptyWelcome.setVisibility(View.GONE);
+                if (viewWelcomeGlow != null) viewWelcomeGlow.setAlpha(0f);
+
+                for (AgronomistChatStore.SavedMessage msg : saved.messages) {
+                    if (msg == null || TextUtils.isEmpty(msg.text)) continue;
+                    if (shouldShowTimeSeparator(lastRenderedMsgTs[0], msg.timestampMs)) {
+                        addTimestampDivider(context, layoutMessages, formatTimestampHeader(msg.timestampMs));
+                    }
+                    lastRenderedMsgTs[0] = msg.timestampMs;
+
+                    if ("user".equalsIgnoreCase(msg.role)) {
+                        history.add(new DashboardModels.AgronomistHistoryItem("user", msg.text));
+                        addUserBubble(context, layoutMessages, null, msg.text, false);
+                    } else {
+                        final String replyText = msg.text;
+                        history.add(new DashboardModels.AgronomistHistoryItem("assistant", replyText));
+                        addEditorialReply(
+                                context,
+                                layoutMessages,
+                                null,
+                                replyText,
+                                false,
+                                false,
+                                (clickedIcon) -> {
+                                    if (voicePlayer.isBusy() && replyText.equals(activePlayingTextRef[0])) {
+                                        voicePlayer.stop();
+                                        return;
+                                    }
+                                    resetActiveMessagePlayButton.run();
+                                    activePlayIconRef[0] = clickedIcon;
+                                    activePlayingTextRef[0] = replyText;
+                                    voicePlayer.speak(replyText);
+                                }
+                        );
+                    }
+                }
+                List<String> chips = (saved.savedFollowUps != null && !saved.savedFollowUps.isEmpty())
+                        ? saved.savedFollowUps
+                        : buildInitialFollowUps(activeScanContext[0]);
+                renderFollowUpChips.accept(chips);
+                scrollToBottom(scrollMessages);
+            } else {
+                if (layoutEmptyWelcome != null) layoutEmptyWelcome.setVisibility(View.VISIBLE);
+                if (viewWelcomeGlow != null) viewWelcomeGlow.setAlpha(1f);
+                if (scrollSuggested != null) scrollSuggested.setVisibility(View.GONE);
+            }
+            updateSavedBadges.run();
+        };
+
+        final Runnable[] renderHistoryListRef = new Runnable[1];
+        Runnable closeHistoryPanel = () -> {
+            if (layoutHistoryPanel == null || layoutHistoryPanel.getVisibility() != View.VISIBLE) return;
+            layoutHistoryPanel.animate().cancel();
+            layoutHistoryPanel.animate()
+                    .alpha(0f)
+                    .translationX(UiUtils.dpToPx(context, 24))
+                    .setDuration(180L)
+                    .setInterpolator(EASE)
+                    .withEndAction(() -> layoutHistoryPanel.setVisibility(View.GONE))
+                    .start();
+        };
+
+        Runnable openHistoryPanel = () -> {
+            if (layoutHistoryPanel == null) return;
+            if (renderHistoryListRef[0] != null) renderHistoryListRef[0].run();
+            layoutHistoryPanel.animate().cancel();
+            layoutHistoryPanel.setAlpha(0f);
+            layoutHistoryPanel.setTranslationX(UiUtils.dpToPx(context, 24));
+            layoutHistoryPanel.setVisibility(View.VISIBLE);
+            layoutHistoryPanel.animate()
+                    .alpha(1f)
+                    .translationX(0f)
+                    .setDuration(220L)
+                    .setInterpolator(EASE)
+                    .start();
+        };
+
+        renderHistoryListRef[0] = () -> {
+            if (layoutSavedThreadsList == null) return;
+            layoutSavedThreadsList.removeAllViews();
+            List<AgronomistChatStore.CropChatThread> threads = AgronomistChatStore.listAllThreads(context);
+            if (tvHistoryPanelSubtitle != null) {
+                tvHistoryPanelSubtitle.setText(threads.isEmpty()
+                        ? "Conversations auto-save per plant or crop"
+                        : threads.size() + (threads.size() == 1 ? " plant conversation saved" : " plant conversations saved"));
+            }
+            if (threads.isEmpty()) {
+                if (tvSavedThreadsEmpty != null) tvSavedThreadsEmpty.setVisibility(View.VISIBLE);
+                return;
+            }
+            if (tvSavedThreadsEmpty != null) tvSavedThreadsEmpty.setVisibility(View.GONE);
+
+            LayoutInflater inflater = LayoutInflater.from(context);
+            for (AgronomistChatStore.CropChatThread thread : threads) {
+                View row = inflater.inflate(R.layout.item_agronomist_saved_thread, layoutSavedThreadsList, false);
+                MaterialCardView card = row.findViewById(R.id.cardSavedThread);
+                ImageView ivThumb = row.findViewById(R.id.ivThreadThumb);
+                TextView tvName = row.findViewById(R.id.tvThreadPlantName);
+                TextView tvActive = row.findViewById(R.id.tvThreadActiveBadge);
+                TextView tvPreview = row.findViewById(R.id.tvThreadPreview);
+                TextView tvMeta = row.findViewById(R.id.tvThreadMeta);
+                View btnDelete = row.findViewById(R.id.btnDeleteThread);
+
+                boolean isCurrent = thread.threadKey != null && thread.threadKey.equals(activeThreadKey[0]);
+                if (card != null) {
+                    card.setStrokeColor(Color.parseColor(isCurrent ? "#10B981" : "#E2E8F0"));
+                    card.setStrokeWidth(UiUtils.dpToPx(context, isCurrent ? 2 : 1));
+                    card.setCardBackgroundColor(Color.parseColor(isCurrent ? "#F7FEFA" : "#FFFFFF"));
+                }
+                if (tvActive != null) {
+                    tvActive.setVisibility(isCurrent ? View.VISIBLE : View.GONE);
+                }
+                if (ivThumb != null && !TextUtils.isEmpty(thread.lastThumbUrl)) {
+                    RemoteImageLoader.load(ivThumb, thread.lastThumbUrl, 160, 0);
+                }
+                if (tvName != null) {
+                    tvName.setText(!TextUtils.isEmpty(thread.plantName) ? thread.plantName : "Field Chat");
+                }
+                if (tvPreview != null && thread.messages != null && !thread.messages.isEmpty()) {
+                    AgronomistChatStore.SavedMessage last = thread.messages.get(thread.messages.size() - 1);
+                    String prefix = "user".equalsIgnoreCase(last.role) ? "You: " : "";
+                    tvPreview.setText(prefix + last.text);
+                }
+                if (tvMeta != null) {
+                    int count = thread.messages != null ? thread.messages.size() : 0;
+                    String rel = formatRelativeMillis(thread.updatedAtMs);
+                    String condPart = !TextUtils.isEmpty(thread.lastCondition) ? thread.lastCondition + " • " : "";
+                    tvMeta.setText(condPart + count + (count == 1 ? " msg" : " msgs") + " • " + rel);
+                }
+
+                if (card != null) {
+                    card.setOnClickListener(v -> {
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        activeThreadKey[0] = thread.threadKey;
+                        activeScanContext[0] = thread.toScanContext();
+                        activeThumbUrl[0] = thread.lastThumbUrl;
+                        restoreActiveThreadUi.run();
+                        closeHistoryPanel.run();
+                    });
+                }
+                if (btnDelete != null) {
+                    btnDelete.setOnClickListener(v -> {
+                        v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                        String title = !TextUtils.isEmpty(thread.plantName) ? thread.plantName : "this plant";
+                        new AlertDialog.Builder(context)
+                                .setTitle("Clear " + title + " chat?")
+                                .setMessage("All saved questions and Agronomist advice for " + title + " will be removed from this device.")
+                                .setNegativeButton("Cancel", null)
+                                .setPositiveButton("Clear", (d, which) -> {
+                                    AgronomistChatStore.clearThread(context, thread.threadKey);
+                                    if (isCurrent) {
+                                        restoreActiveThreadUi.run();
+                                    } else {
+                                        updateSavedBadges.run();
+                                    }
+                                    if (renderHistoryListRef[0] != null) renderHistoryListRef[0].run();
+                                })
+                                .show();
+                    });
+                }
+                layoutSavedThreadsList.addView(row);
+            }
+        };
+
+        if (btnHistory != null) {
+            btnHistory.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                openHistoryPanel.run();
+            });
+        }
+        if (tvContextSavedBadge != null) {
+            tvContextSavedBadge.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                openHistoryPanel.run();
+            });
+        }
+        if (btnCloseHistoryPanel != null) {
+            btnCloseHistoryPanel.setOnClickListener(v -> {
+                v.performHapticFeedback(HapticFeedbackConstants.VIRTUAL_KEY);
+                closeHistoryPanel.run();
+            });
+        }
+
+        // Restore any previously saved conversation for this plant/crop immediately on open
+        restoreActiveThreadUi.run();
+
         sendMessageRef[0] = (query) -> {
             String trimmed = query != null ? query.trim() : "";
             if (TextUtils.isEmpty(trimmed) || isRequestInFlight[0]) return;
+
+            final String reqThreadKey = activeThreadKey[0];
+            final DashboardModels.AgronomistScanContext reqScanContext = activeScanContext[0];
+            final String reqThumbUrl = activeThumbUrl[0];
 
             isRequestInFlight[0] = true;
             voicePlayer.stop();
@@ -438,16 +709,34 @@ public final class AiAgronomistSheetController {
             }
             if (tvStatusLine != null) tvStatusLine.setText("Thinking...");
 
-            addUserBubble(context, layoutMessages, scrollMessages, trimmed);
+            long nowMs = System.currentTimeMillis();
+            if (shouldShowTimeSeparator(lastRenderedMsgTs[0], nowMs)) {
+                addTimestampDivider(context, layoutMessages, formatTimestampHeader(nowMs));
+            }
+            lastRenderedMsgTs[0] = nowMs;
+
+            addUserBubble(context, layoutMessages, scrollMessages, trimmed, true);
             TypingIndicatorHandle typing = addTypingIndicator(context, layoutMessages, scrollMessages);
             typingAnimHolder[0] = typing.animator;
 
             List<DashboardModels.AgronomistHistoryItem> snapshotHistory = new ArrayList<>(history);
             history.add(new DashboardModels.AgronomistHistoryItem("user", trimmed));
 
+            // Persist user's prompt immediately under this plant/crop thread
+            AgronomistChatStore.appendMessage(
+                    context,
+                    reqThreadKey,
+                    reqScanContext,
+                    reqThumbUrl,
+                    "user",
+                    trimmed,
+                    null
+            );
+            updateSavedBadges.run();
+
             DashboardModels.AgronomistChatRequest req = new DashboardModels.AgronomistChatRequest(
                     trimmed,
-                    scanContext,
+                    reqScanContext,
                     snapshotHistory
             );
 
@@ -460,8 +749,6 @@ public final class AiAgronomistSheetController {
                     isRequestInFlight[0] = false;
                     typing.remove(layoutMessages);
                     typingAnimHolder[0] = null;
-                    if (!dialog.isShowing()) return;
-                    if (tvStatusLine != null) tvStatusLine.setText("Plant & crop care advisor");
 
                     if (response.isSuccessful()
                             && response.body() != null
@@ -470,7 +757,26 @@ public final class AiAgronomistSheetController {
                             && !TextUtils.isEmpty(response.body().data.reply)) {
                         DashboardModels.AgronomistChatResponse data = response.body().data;
                         String reply = data.reply.trim();
+
+                        // Always persist answer even if user closed the sheet or switched plants
+                        AgronomistChatStore.appendMessage(
+                                context,
+                                reqThreadKey,
+                                reqScanContext,
+                                reqThumbUrl,
+                                "assistant",
+                                reply,
+                                data.suggestedFollowUps
+                        );
+
+                        if (!dialog.isShowing() || !reqThreadKey.equals(activeThreadKey[0])) {
+                            updateSavedBadges.run();
+                            return;
+                        }
+
                         history.add(new DashboardModels.AgronomistHistoryItem("assistant", reply));
+                        lastRenderedMsgTs[0] = System.currentTimeMillis();
+                        updateSavedBadges.run();
 
                         ImageView speakBtn = addEditorialReply(
                                 context,
@@ -478,6 +784,7 @@ public final class AiAgronomistSheetController {
                                 scrollMessages,
                                 reply,
                                 false,
+                                true,
                                 (clickedIcon) -> {
                                     if (voicePlayer.isBusy() && reply.equals(activePlayingTextRef[0])) {
                                         voicePlayer.stop();
@@ -504,8 +811,10 @@ public final class AiAgronomistSheetController {
                             voicePlayer.prefetch(reply);
                         }
                     } else {
+                        if (!dialog.isShowing() || !reqThreadKey.equals(activeThreadKey[0])) return;
+                        updateSavedBadges.run();
                         String err = ApiResponse.extractErrorMessage(response, "Could not get a response right now.");
-                        addEditorialReply(context, layoutMessages, scrollMessages, err, true, null);
+                        addEditorialReply(context, layoutMessages, scrollMessages, err, true, true, null);
                     }
                 }
 
@@ -517,15 +826,49 @@ public final class AiAgronomistSheetController {
                     isRequestInFlight[0] = false;
                     typing.remove(layoutMessages);
                     typingAnimHolder[0] = null;
-                    if (!dialog.isShowing()) return;
-                    if (tvStatusLine != null) tvStatusLine.setText("Offline");
+
+                    boolean isTimeout = t instanceof SocketTimeoutException;
+                    String fallbackReply = buildLocalAgronomistFallback(trimmed, reqScanContext, isTimeout);
+
+                    // Save local fallback guidance under this plant thread as well so the Q&A stays complete
+                    AgronomistChatStore.appendMessage(
+                            context,
+                            reqThreadKey,
+                            reqScanContext,
+                            reqThumbUrl,
+                            "assistant",
+                            fallbackReply,
+                            null
+                    );
+
+                    if (!dialog.isShowing() || !reqThreadKey.equals(activeThreadKey[0])) {
+                        updateSavedBadges.run();
+                        return;
+                    }
+                    if (tvStatusLine != null) {
+                        tvStatusLine.setText(isTimeout ? "AI busy · Local guidance" : "Offline · Local guidance");
+                    }
+
+                    history.add(new DashboardModels.AgronomistHistoryItem("assistant", fallbackReply));
+                    lastRenderedMsgTs[0] = System.currentTimeMillis();
+                    updateSavedBadges.run();
                     addEditorialReply(
                             context,
                             layoutMessages,
                             scrollMessages,
-                            "Unable to reach the server right now. Check your connection and try again.",
+                            fallbackReply,
+                            false,
                             true,
-                            null
+                            (clickedIcon) -> {
+                                if (voicePlayer.isBusy() && fallbackReply.equals(activePlayingTextRef[0])) {
+                                    voicePlayer.stop();
+                                    return;
+                                }
+                                resetActiveMessagePlayButton.run();
+                                activePlayIconRef[0] = clickedIcon;
+                                activePlayingTextRef[0] = fallbackReply;
+                                voicePlayer.speak(fallbackReply);
+                            }
                     );
                 }
             });
@@ -810,11 +1153,80 @@ public final class AiAgronomistSheetController {
         return chip;
     }
 
+    private static boolean shouldShowTimeSeparator(long prevTsMs, long nextTsMs) {
+        if (nextTsMs <= 0L) return false;
+        if (prevTsMs <= 0L) return true;
+        if (Math.abs(nextTsMs - prevTsMs) >= 30L * 60L * 1000L) return true;
+        Calendar c1 = Calendar.getInstance();
+        c1.setTimeInMillis(prevTsMs);
+        Calendar c2 = Calendar.getInstance();
+        c2.setTimeInMillis(nextTsMs);
+        return c1.get(Calendar.YEAR) != c2.get(Calendar.YEAR)
+                || c1.get(Calendar.DAY_OF_YEAR) != c2.get(Calendar.DAY_OF_YEAR);
+    }
+
+    @NonNull
+    private static String formatTimestampHeader(long tsMs) {
+        Calendar now = Calendar.getInstance();
+        Calendar target = Calendar.getInstance();
+        target.setTimeInMillis(tsMs);
+        String timeStr = new SimpleDateFormat("HH:mm", Locale.US).format(new Date(tsMs));
+        boolean sameYear = now.get(Calendar.YEAR) == target.get(Calendar.YEAR);
+        int dayDiff = now.get(Calendar.DAY_OF_YEAR) - target.get(Calendar.DAY_OF_YEAR);
+        if (sameYear && dayDiff == 0) {
+            return "Today · " + timeStr;
+        }
+        if (sameYear && dayDiff == 1) {
+            return "Yesterday · " + timeStr;
+        }
+        String dateStr = new SimpleDateFormat("MMM d", Locale.US).format(new Date(tsMs));
+        return dateStr + " · " + timeStr;
+    }
+
+    @NonNull
+    private static String formatRelativeMillis(long tsMs) {
+        if (tsMs <= 0L) return "Saved";
+        long diffMs = Math.max(0L, System.currentTimeMillis() - tsMs);
+        long mins = diffMs / 60_000L;
+        if (mins < 1) return "Just now";
+        if (mins < 60) return mins + "m ago";
+        long hrs = mins / 60L;
+        if (hrs < 24) return hrs + "h ago";
+        long days = hrs / 24L;
+        if (days == 1) return "Yesterday";
+        if (days < 7) return days + "d ago";
+        return new SimpleDateFormat("MMM d", Locale.US).format(new Date(tsMs));
+    }
+
+    private static void addTimestampDivider(
+            @NonNull Context context,
+            @Nullable LinearLayout container,
+            @NonNull String label
+    ) {
+        if (container == null) return;
+        TextView tv = new TextView(context);
+        tv.setText(label);
+        tv.setTextColor(Color.parseColor("#94A3B8"));
+        tv.setTextSize(11f);
+        tv.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        tv.setFontFeatureSettings("tnum");
+        tv.setGravity(Gravity.CENTER);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+        );
+        lp.topMargin = container.getChildCount() > 0 ? UiUtils.dpToPx(context, 14) : UiUtils.dpToPx(context, 2);
+        lp.bottomMargin = UiUtils.dpToPx(context, 10);
+        tv.setLayoutParams(lp);
+        container.addView(tv);
+    }
+
     private static void addUserBubble(
             @NonNull Context context,
             @Nullable LinearLayout container,
             @Nullable NestedScrollView scrollView,
-            @NonNull String text
+            @NonNull String text,
+            boolean animate
     ) {
         if (container == null) return;
 
@@ -849,9 +1261,9 @@ public final class AiAgronomistSheetController {
         bubble.setLayoutParams(bp);
 
         wrapper.addView(bubble);
-        animateMessageIn(wrapper);
+        if (animate) animateMessageIn(wrapper);
         container.addView(wrapper);
-        scrollToBottom(scrollView);
+        if (scrollView != null) scrollToBottom(scrollView);
     }
 
     private interface PlayToggleCallback {
@@ -865,6 +1277,7 @@ public final class AiAgronomistSheetController {
             @Nullable NestedScrollView scrollView,
             @NonNull String text,
             boolean isError,
+            boolean animate,
             @Nullable PlayToggleCallback onPlayToggle
     ) {
         if (container == null) return null;
@@ -920,9 +1333,9 @@ public final class AiAgronomistSheetController {
             }
         }
 
-        animateMessageIn(item);
+        if (animate) animateMessageIn(item);
         container.addView(item);
-        scrollToBottom(scrollView);
+        if (scrollView != null) scrollToBottom(scrollView);
         return (!isError && onPlayToggle != null) ? btnSpeak : null;
     }
 
@@ -1035,6 +1448,46 @@ public final class AiAgronomistSheetController {
     }
 
     @NonNull
+    private static String buildLocalAgronomistFallback(
+            @NonNull String message,
+            @NonNull DashboardModels.AgronomistScanContext ctx,
+            boolean isTimeout
+    ) {
+        String lower = message.toLowerCase(Locale.US);
+        String crop = (!TextUtils.isEmpty(ctx.cropType) && !"Unknown Crop".equalsIgnoreCase(ctx.cropType))
+                ? ctx.cropType.trim()
+                : "your crop";
+        String condition = !TextUtils.isEmpty(ctx.condition) ? ctx.condition.trim() : "this scan";
+        String primaryRec = (ctx.recommendations != null && !ctx.recommendations.isEmpty()
+                && !TextUtils.isEmpty(ctx.recommendations.get(0)))
+                ? ctx.recommendations.get(0).trim()
+                : null;
+        String notePrefix = isTimeout
+                ? "(Cloud AI is experiencing high demand — quick field guidance) "
+                : "(Offline field guidance) ";
+
+        if (lower.contains("water") || lower.contains("irrigat")) {
+            return notePrefix + "Water " + crop + " at the soil base early in the morning (06:00–08:30) to minimize evaporation and keep foliage dry. Avoid overhead evening watering around " + condition + ".";
+        }
+        if (lower.contains("fertil") || lower.contains("nutrient") || lower.contains("feed") || lower.contains("npk") || lower.contains("urea")) {
+            return notePrefix + "Apply granular fertilizer to " + crop + " during calm morning hours onto moist soil (or just ahead of light rain under 8 mm). Avoid heavy nitrogen spikes if active fungal spotting is present.";
+        }
+        if (lower.contains("spray") || lower.contains("rain") || lower.contains("weather") || lower.contains("when")) {
+            return notePrefix + "Only spray " + crop + " during daylight hours (06:00–18:00) when wind is calm, leaves are dry, and no rain is forecast for 4+ hours. Never spray at night due to dew and inversion drift.";
+        }
+        if (lower.contains("prune") || lower.contains("cut") || lower.contains("remove") || lower.contains("leaves")) {
+            return notePrefix + "Trim heavily affected lower " + crop + " leaves into a sealed bag to limit spore spread to healthy upper foliage, and wipe shears with 70% alcohol between plants.";
+        }
+        if (lower.contains("organic") || lower.contains("fungicide") || lower.contains("treat") || lower.contains("cure")) {
+            String rec = primaryRec != null ? primaryRec : "Use a targeted copper or biological fungicide during a dry morning window.";
+            return notePrefix + "For " + condition + " on " + crop + ": " + rec + " Re-scan in 48–72 hours to verify recovery.";
+        }
+        if (primaryRec != null) {
+            return notePrefix + "For " + condition + " on " + crop + ", prioritize: " + primaryRec + " Re-scan the same leaf zone in 48–72 hours to confirm progress.";
+        }
+        return notePrefix + "For " + crop + " (" + condition + "), keep foliage dry overnight, inspect nearby plants for similar symptoms, and take a follow-up scan in 48–72 hours. Ask again in a moment for live cloud AI analysis.";
+    }
+
     private static List<String> buildInitialFollowUps(@NonNull DashboardModels.AgronomistScanContext ctx) {
         String sev = ctx.severity != null ? ctx.severity.toLowerCase(Locale.US) : "healthy";
         if ("healthy".equals(sev) || "none".equals(sev)) {

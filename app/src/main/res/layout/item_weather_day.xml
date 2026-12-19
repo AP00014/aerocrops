@@ -5,23 +5,24 @@
     android:id="@+id/cardWeatherDay"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="9dp"
+    android:layout_marginBottom="10dp"
     android:clickable="true"
     android:focusable="true"
-    app:cardBackgroundColor="#FFFDF9"
+    app:cardBackgroundColor="@android:color/transparent"
     app:cardCornerRadius="22dp"
     app:cardElevation="0dp"
     app:rippleColor="#1AD97706"
-    app:strokeColor="#F2E4CC"
-    app:strokeWidth="1dp">
+    app:strokeWidth="0dp">
 
     <LinearLayout
+        android:id="@+id/layoutWeatherDayGlass"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
+        android:background="@drawable/bg_weather_warm_card"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingHorizontal="15dp"
-        android:paddingVertical="12dp">
+        android:paddingHorizontal="16dp"
+        android:paddingVertical="13.5dp">
 
         <LinearLayout
             android:layout_width="78dp"
@@ -34,9 +35,10 @@
                 android:layout_height="wrap_content"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:letterSpacing="-0.01"
                 android:maxLines="1"
                 android:textColor="#111827"
-                android:textSize="13.5sp"
+                android:textSize="14sp"
                 android:textStyle="bold"
                 tools:text="Today" />
 
@@ -44,7 +46,8 @@
                 android:id="@+id/tvDayDate"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="1dp"
+                android:layout_marginTop="1.5dp"
+                android:fontFeatureSettings="tnum"
                 android:textColor="#7A7267"
                 android:textSize="11sp"
                 tools:text="Dec 18" />
@@ -69,9 +72,10 @@
                 android:id="@+id/tvDayRain"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="7dp"
                 android:ellipsize="end"
                 android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:maxLines="1"
                 android:textColor="#0369A1"
                 android:textSize="11.5sp"
@@ -84,8 +88,10 @@
             android:layout_height="wrap_content"
             android:layout_marginEnd="10dp"
             android:fontFamily="sans-serif-medium"
-            android:paddingHorizontal="8dp"
-            android:paddingVertical="3.5dp"
+            android:fontFeatureSettings="tnum"
+            android:letterSpacing="0.01"
+            android:paddingHorizontal="9dp"
+            android:paddingVertical="4dp"
             android:textSize="10.5sp"
             android:textStyle="bold"
             tools:text="3h good" />
@@ -98,27 +104,29 @@
 
             <TextView
                 android:id="@+id/tvDayLowTemp"
-                android:layout_width="26dp"
+                android:layout_width="30dp"
                 android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
                 android:gravity="end"
                 android:textColor="#7A7267"
-                android:textSize="12sp"
+                android:textSize="12.5sp"
                 tools:text="15°" />
 
             <com.example.aerocrops.weather.TempRangeBarView
                 android:id="@+id/tempRangeBar"
-                android:layout_width="42dp"
-                android:layout_height="5dp"
+                android:layout_width="44dp"
+                android:layout_height="5.5dp"
                 android:layout_marginHorizontal="6dp" />
 
             <TextView
                 android:id="@+id/tvDayHighTemp"
-                android:layout_width="28dp"
+                android:layout_width="32dp"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
                 android:gravity="end"
                 android:textColor="#111827"
-                android:textSize="13sp"
+                android:textSize="13.5sp"
                 android:textStyle="bold"
                 tools:text="26°" />
         </LinearLayout>

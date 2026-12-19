@@ -110,4 +110,132 @@ public class WeatherFormatterTest {
         assertEquals("Ideal", WeatherFormatter.formatDeltaTStatus(4.2));
         assertEquals("Humid", WeatherFormatter.formatDeltaTStatus(1.1));
     }
+
+    @Test
+    public void neverSuggestsSprayingAtNightAndPlansNextMorning() {
+        WeatherApiModels.ForecastDay tonight = new WeatherApiModels.ForecastDay();
+        tonight.day = new WeatherApiModels.DaySummary();
+        tonight.day.maxTempC = 24.0;
+        tonight.day.minTempC = 14.0;
+        tonight.day.gdd = 9.0;
+        WeatherApiModels.HourPoint lateNight = new WeatherApiModels.HourPoint();
+        lateNight.time = "2026-12-18 22:00";
+        lateNight.spray = "good";
+        WeatherApiModels.HourPoint midnight = new WeatherApiModels.HourPoint();
+        midnight.time = "2026-12-18 23:00";
+        midnight.spray = "good";
+        tonight.hour = Arrays.asList(lateNight, midnight);
+
+        WeatherApiModels.ForecastDay tomorrow = new WeatherApiModels.ForecastDay();
+        tomorrow.day = new WeatherApiModels.DaySummary();
+        tomorrow.day.maxTempC = 25.0;
+        tomorrow.day.minTempC = 15.0;
+        tomorrow.day.gdd = 10.5;
+        WeatherApiModels.HourPoint dawnGood = new WeatherApiModels.HourPoint();
+        dawnGood.time = "2026-12-19 07:00";
+        dawnGood.spray = "good";
+        tomorrow.hour = Arrays.asList(dawnGood);
+
+        WeatherFormatter.FieldAdvisory nightAdvice = WeatherFormatter.buildFieldIntelligence(
+                tonight, tomorrow, "Wheat", 30.0, true, 22
+        );
+        assertEquals("Plan ahead", nightAdvice.badgeLabel);
+        assertTrue(nightAdvice.detail.contains("07:00"));
+        assertTrue(!nightAdvice.headline.toLowerCase().contains("spray now"));
+        assertEquals(0, WeatherFormatter.countDaylightSprayHours(tonight, "good"));
+    }
+
+    @Test
+    public void prioritizesMultiDomainAgronomyOverSingleTrackSpray() {
+        // Irrigation priority when crop has water deficit
+        WeatherApiModels.ForecastDay dryDay = new WeatherApiModels.ForecastDay();
+        dryDay.day = new WeatherApiModels.DaySummary();
+        dryDay.day.maxTempC = 27.0;
+        dryDay.day.minTempC = 16.0;
+        dryDay.day.etcMm = 5.2;
+        dryDay.day.rainMm = 0.0;
+        dryDay.day.waterBalanceMm = -5.2;
+        dryDay.day.diseaseRisk = "low";
+        dryDay.day.gdd = 11.5;
+
+        WeatherFormatter.FieldAdvisory irrigate = WeatherFormatter.buildFieldIntelligence(
+                dryDay, null, "Maize", 35.0, true, 10
+        );
+        assertEquals("Irrigate", irrigate.badgeLabel);
+        assertTrue(irrigate.headline.contains("Maize"));
+
+        // Heavy rain priority
+        WeatherApiModels.ForecastDay stormDay = new WeatherApiModels.ForecastDay();
+        stormDay.day = new WeatherApiModels.DaySummary();
+        stormDay.day.rainMm = 18.4;
+        stormDay.day.waterBalanceMm = 15.0;
+        stormDay.day.diseaseRisk = "low";
+
+        WeatherFormatter.FieldAdvisory rainAdvice = WeatherFormatter.buildFieldIntelligence(
+                stormDay, null, "Tomato", 32.0, true, 9
+        );
+        assertEquals("Wet field", rainAdvice.badgeLabel);
+        assertTrue(rainAdvice.detail.contains("drainage"));
+
+        // Heat stress priority
+        WeatherApiModels.ForecastDay hotDay = new WeatherApiModels.ForecastDay();
+        hotDay.day = new WeatherApiModels.DaySummary();
+        hotDay.day.maxTempC = 36.0;
+        hotDay.day.heatStressHours = 4.0;
+        hotDay.day.waterBalanceMm = -2.0;
+        hotDay.day.etcMm = 4.8;
+        hotDay.day.diseaseRisk = "low";
+
+        WeatherFormatter.FieldAdvisory heatAdvice = WeatherFormatter.buildFieldIntelligence(
+                hotDay, null, "Wheat", 30.0, true, 11
+        );
+        assertEquals("Heat stress", heatAdvice.badgeLabel);
+        assertTrue(heatAdvice.headline.contains("Wheat"));
+        assertTrue(heatAdvice.headline.contains("Water"));
+    }
+
+    @Test
+    public void suggestsConcreteWaterAndFertilizerTimingWindows() {
+        // Dry morning followed by light afternoon rain -> ideal pre-rain fertilizer window
+        WeatherApiModels.ForecastDay fertDay = new WeatherApiModels.ForecastDay();
+        fertDay.day = new WeatherApiModels.DaySummary();
+        fertDay.day.maxTempC = 23.0;
+        fertDay.day.minTempC = 14.0;
+        fertDay.day.rainMm = 3.5;
+        fertDay.day.waterBalanceMm = 0.5;
+        fertDay.day.diseaseRisk = "low";
+        fertDay.day.gdd = 9.0;
+
+        WeatherApiModels.HourPoint h7 = new WeatherApiModels.HourPoint();
+        h7.time = "2026-12-19 07:00";
+        h7.tempC = 17.0;
+        h7.windKph = 9.0;
+        h7.gustKph = 13.0;
+        h7.precipMm = 0.0;
+        h7.spray = "marginal";
+
+        WeatherApiModels.HourPoint h8 = new WeatherApiModels.HourPoint();
+        h8.time = "2026-12-19 08:00";
+        h8.tempC = 18.5;
+        h8.windKph = 10.0;
+        h8.gustKph = 14.0;
+        h8.precipMm = 0.0;
+        h8.spray = "marginal";
+
+        WeatherApiModels.HourPoint h13 = new WeatherApiModels.HourPoint();
+        h13.time = "2026-12-19 13:00";
+        h13.tempC = 21.0;
+        h13.windKph = 12.0;
+        h13.precipMm = 2.0;
+        h13.spray = "poor";
+
+        fertDay.hour = Arrays.asList(h7, h8, h13);
+
+        WeatherFormatter.FieldAdvisory fertAdvice = WeatherFormatter.buildFieldIntelligence(
+                fertDay, null, "Wheat", 30.0, false, -1
+        );
+        assertEquals("Fertilize", fertAdvice.badgeLabel);
+        assertTrue(fertAdvice.headline.contains("07:00 – 09:00"));
+        assertTrue(fertAdvice.detail.toLowerCase().contains("fertilizer"));
+    }
 }

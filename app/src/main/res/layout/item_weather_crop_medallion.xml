@@ -2,18 +2,19 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools"
     android:id="@+id/itemCropMedallion"
-    android:layout_width="70dp"
+    android:layout_width="72dp"
     android:layout_height="wrap_content"
     android:layout_marginEnd="10dp"
     android:clickable="true"
+    android:clipChildren="false"
     android:focusable="true"
     android:gravity="center_horizontal"
     android:orientation="vertical">
 
     <FrameLayout
         android:id="@+id/frameCropMedallionCircle"
-        android:layout_width="58dp"
-        android:layout_height="58dp"
+        android:layout_width="60dp"
+        android:layout_height="60dp"
         android:background="@drawable/bg_crop_medallion_glow">
 
         <TextView
@@ -31,9 +32,10 @@
         android:id="@+id/tvCropMedallionLabel"
         android:layout_width="wrap_content"
         android:layout_height="wrap_content"
-        android:layout_marginTop="7dp"
+        android:layout_marginTop="8dp"
         android:ellipsize="end"
         android:fontFamily="sans-serif-medium"
+        android:letterSpacing="-0.005"
         android:maxLines="1"
         android:textColor="#3B352D"
         android:textSize="12sp"

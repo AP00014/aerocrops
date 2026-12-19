@@ -63,18 +63,11 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <FrameLayout
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_brand_emblem">
-
-                        <ImageView
-                            android:layout_width="20dp"
-                            android:layout_height="20dp"
-                            android:layout_gravity="center"
-                            android:contentDescription="@null"
-                            android:src="@drawable/ic_aerocrop_mark" />
-                    </FrameLayout>
+                    <ImageView
+                        android:layout_width="38dp"
+                        android:layout_height="38dp"
+                        android:contentDescription="Farmvix logo"
+                        android:src="@drawable/img_farmvix_logo" />
 
                     <TextView
                         android:layout_width="wrap_content"
@@ -82,7 +75,7 @@
                         android:layout_marginStart="10dp"
                         android:fontFamily="sans-serif-medium"
                         android:letterSpacing="0.22"
-                        android:text="CROPVIX"
+                        android:text="FARMVIX"
                         android:textColor="@color/aero_emerald"
                         android:textSize="12sp" />
                 </LinearLayout>
@@ -259,7 +252,7 @@
                         android:layout_weight="1"
                         android:autofillHints="emailAddress"
                         android:background="@null"
-                        android:hint="pilot@cropvix.ai"
+                        android:hint="pilot@farmvix.ai"
                         android:imeOptions="actionNext"
                         android:inputType="textEmailAddress"
                         android:maxLines="1"

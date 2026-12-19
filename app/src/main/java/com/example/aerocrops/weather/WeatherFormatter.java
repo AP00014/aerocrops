@@ -48,6 +48,38 @@ public final class WeatherFormatter {
     }
 
     /**
+     * Multi-domain, crop-aware, daylight-safe agronomic briefing for the primary Field Advisory card.
+     * Synthesizes frost, heat stress, disease pressure, rainfall, soil water balance (ETc vs rain),
+     * thermal growth (GDD), wind, and daylight-only (06:00-18:59) operational windows.
+     */
+    public static final class FieldAdvisory {
+        public static final int TONE_GOOD = 0;
+        public static final int TONE_CAUTION = 1;
+        public static final int TONE_ALERT = 2;
+        public static final int TONE_INFO = 3;
+
+        public final String headline;
+        public final String detail;
+        public final String badgeLabel;
+        public final String secondaryInsight;
+        public final int tone;
+
+        public FieldAdvisory(
+                @NonNull String headline,
+                @NonNull String detail,
+                @NonNull String badgeLabel,
+                @NonNull String secondaryInsight,
+                int tone
+        ) {
+            this.headline = headline;
+            this.detail = detail;
+            this.badgeLabel = badgeLabel;
+            this.secondaryInsight = secondaryInsight;
+            this.tone = tone;
+        }
+    }
+
+    /**
      * Finds the hour entry in day 0 closest to location.localtime (or localtime_epoch).
      */
     @Nullable
@@ -196,8 +228,575 @@ public final class WeatherFormatter {
         return country;
     }
 
+    private static final int DAYLIGHT_START_HOUR = 6;
+    private static final int DAYLIGHT_END_HOUR = 18; // Inclusive (06:00 - 18:59)
+
+    public static boolean isDaylightHour(int hourOfDay) {
+        return hourOfDay >= DAYLIGHT_START_HOUR && hourOfDay <= DAYLIGHT_END_HOUR;
+    }
+
     /**
-     * Computes a human-readable, actionable spray advisory from real hourly telemetry.
+     * Counts daylight-only (06:00-18:59) hours matching the given spray status.
+     */
+    public static int countDaylightSprayHours(@Nullable WeatherApiModels.ForecastDay day, @NonNull String targetStatus) {
+        if (day == null || day.hour == null) return 0;
+        int count = 0;
+        for (WeatherApiModels.HourPoint h : day.hour) {
+            int hr = extractHourOfDay(h.time);
+            if (!isDaylightHour(hr)) continue;
+            String s = h.spray != null ? h.spray.toLowerCase(Locale.US).trim() : "";
+            if (targetStatus.equals(s)) count++;
+        }
+        return count;
+    }
+
+    /**
+     * Builds an intelligent, crop-aware, time-of-day-aware agronomic briefing synthesizing
+     * irrigation timing, fertilizer windows, weeding/harvest/soil prep, frost/heat stress,
+     * disease risk, rainfall, growth (GDD), and daylight-only (06:00-18:59) operational windows.
+     */
+    @NonNull
+    public static FieldAdvisory buildFieldIntelligence(
+            @Nullable WeatherApiModels.ForecastDay forecastDay,
+            @Nullable WeatherApiModels.ForecastDay nextDay,
+            @Nullable String cropLabel,
+            double heatThresholdC,
+            boolean isToday,
+            int currentHourOfDay
+    ) {
+        String crop = !isEmpty(cropLabel) ? cropLabel.trim() : "crop";
+        if (forecastDay == null) {
+            return new FieldAdvisory(
+                    "Field forecast unavailable",
+                    "Refresh to load local microclimate guidance",
+                    "Offline",
+                    "",
+                    FieldAdvisory.TONE_INFO
+            );
+        }
+
+        WeatherApiModels.DaySummary d = forecastDay.day;
+        List<WeatherApiModels.HourPoint> allHours = forecastDay.hour != null ? forecastDay.hour : new ArrayList<>();
+        boolean isNightNow = isToday && currentHourOfDay >= 0 && !isDaylightHour(currentHourOfDay);
+
+        // Daylight operational hours only (06:00 - 18:59) so spraying/fieldwork is never suggested at night
+        List<WeatherApiModels.HourPoint> daylightScope = new ArrayList<>();
+        for (WeatherApiModels.HourPoint h : allHours) {
+            int hr = extractHourOfDay(h.time);
+            if (!isDaylightHour(hr)) continue;
+            if (isToday && currentHourOfDay >= DAYLIGHT_START_HOUR && hr < currentHourOfDay) continue;
+            daylightScope.add(h);
+        }
+
+        List<WeatherApiModels.HourPoint> goodDaylightRun = findFirstContiguousRun(daylightScope, "good");
+        List<WeatherApiModels.HourPoint> marginalDaylightRun = findFirstContiguousRun(daylightScope, "marginal");
+        String daylightWindowSummary = formatDaylightWindowNote(goodDaylightRun, marginalDaylightRun);
+
+        // Compute concrete daylight windows for Watering, Fertilizer, and Dry Fieldwork (weeding/harvest/soil prep)
+        String waterWindow = findBestWateringWindow(daylightScope, d);
+        String fertWindow = findBestFertilizerWindow(daylightScope, d, heatThresholdC);
+        String dryWorkWindow = findBestDryFieldworkWindow(daylightScope);
+        boolean lightRainAfterDryMorning = hasLightRainAfterDryMorning(daylightScope, d);
+
+        double peakDaylightWind = 0.0;
+        double peakDaylightGust = 0.0;
+        double avgGoodWind = 0.0;
+        for (WeatherApiModels.HourPoint h : daylightScope) {
+            if (h.windKph > peakDaylightWind) peakDaylightWind = h.windKph;
+            if (h.gustKph > peakDaylightGust) peakDaylightGust = h.gustKph;
+        }
+        if (!goodDaylightRun.isEmpty()) {
+            double sum = 0.0;
+            for (WeatherApiModels.HourPoint h : goodDaylightRun) sum += h.windKph;
+            avgGoodWind = sum / goodDaylightRun.size();
+        }
+
+        String risk = (d != null && d.diseaseRisk != null) ? d.diseaseRisk.toLowerCase(Locale.US).trim() : "";
+        boolean highDisease = d != null && ("high".equals(risk) || "very_high".equals(risk) || d.smithPeriod > 0);
+        boolean modDisease = d != null && ("medium".equals(risk) || "moderate".equals(risk));
+        boolean hasFrost = d != null && (d.hardFrostHours > 0 || d.frostHours > 0);
+        boolean hasHeatStress = d != null && (d.heatStressHours > 0 || (heatThresholdC > 0 && d.maxTempC >= heatThresholdC));
+        boolean heavyRain = d != null && d.rainMm >= 12.0;
+        boolean moderateRain = d != null && d.rainMm >= 2.5 && d.rainMm < 12.0;
+        boolean dryDeficit = d != null && d.waterBalanceMm <= -2.5;
+
+        // ── Nighttime Intelligence (19:00 - 05:59 on Today): Overnight protection & next-morning schedule ──
+        if (isNightNow) {
+            WeatherApiModels.ForecastDay planDay = (currentHourOfDay >= 19 && nextDay != null) ? nextDay : forecastDay;
+            WeatherApiModels.DaySummary planSummary = planDay != null ? planDay.day : d;
+            String morningPrefix = (currentHourOfDay >= 19 && nextDay != null) ? "Tomorrow" : "At dawn";
+
+            List<WeatherApiModels.HourPoint> morningDaylight = new ArrayList<>();
+            if (planDay != null && planDay.hour != null) {
+                for (WeatherApiModels.HourPoint h : planDay.hour) {
+                    if (isDaylightHour(extractHourOfDay(h.time))) morningDaylight.add(h);
+                }
+            }
+            List<WeatherApiModels.HourPoint> nextGoodRun = findFirstContiguousRun(morningDaylight, "good");
+            String nextWaterWin = findBestWateringWindow(morningDaylight, planSummary);
+            String nextFertWin = findBestFertilizerWindow(morningDaylight, planSummary, heatThresholdC);
+            String nextDryWin = findBestDryFieldworkWindow(morningDaylight);
+
+            if (hasFrost || (planSummary != null && (planSummary.frostHours > 0 || planSummary.hardFrostHours > 0))) {
+                double lowTemp = planSummary != null ? planSummary.minTempC : (d != null ? d.minTempC : 0.0);
+                String headline = "Overnight frost risk for " + crop;
+                String detail = String.format(
+                        Locale.US,
+                        "Drops near %.0f°C before dawn — cover tender growth; hold watering & fertilizer until thaw",
+                        lowTemp
+                );
+                String secondary = formatNextMorningSchedule(morningPrefix, nextWaterWin, nextFertWin, nextDryWin, nextGoodRun, planSummary, "frost");
+                return new FieldAdvisory(headline, detail, "Frost alert", secondary, FieldAdvisory.TONE_ALERT);
+            }
+
+            if (highDisease || (d != null && d.leafWetHours >= 12.0)) {
+                double wetHrs = d != null ? d.leafWetHours : 12.0;
+                String headline = "Heavy overnight dew — scout " + crop + " at dawn";
+                String detail = String.format(
+                        Locale.US,
+                        "%.0fh leaf wetness favors fungal risk — skip overhead watering and let leaves dry first",
+                        wetHrs
+                );
+                String secondary = formatNextMorningSchedule(morningPrefix, nextWaterWin, nextFertWin, nextDryWin, nextGoodRun, planSummary, "disease");
+                return new FieldAdvisory(headline, detail, "Disease watch", secondary, FieldAdvisory.TONE_CAUTION);
+            }
+
+            if (planSummary != null && planSummary.rainMm >= 10.0) {
+                String headline = morningPrefix + " heavy rain — hold fertilizer";
+                String detail = String.format(
+                        Locale.US,
+                        "%.1f mm rainfall ahead for %s — check drainage, skip watering & delay fertilizing to stop leaching",
+                        planSummary.rainMm, crop
+                );
+                String secondary = String.format(Locale.US, "%s rain %.1f mm · Water %+.1f mm", morningPrefix, planSummary.rainMm, planSummary.waterBalanceMm);
+                return new FieldAdvisory(headline, detail, "Rain ahead", secondary, FieldAdvisory.TONE_INFO);
+            }
+
+            if (planSummary != null && planSummary.waterBalanceMm <= -2.5) {
+                String waterSlot = !nextWaterWin.isEmpty() ? nextWaterWin : "06:00 – 08:00";
+                String headline = "Plan " + crop + " watering " + morningPrefix.toLowerCase(Locale.US) + " " + waterSlot;
+                String detail = String.format(
+                        Locale.US,
+                        "Moisture deficit %.1f mm (ETc %.1f mm) — irrigate early before evaporation rises",
+                        planSummary.waterBalanceMm, planSummary.etcMm
+                );
+                String secondary = formatNextMorningSchedule(morningPrefix, "", nextFertWin, nextDryWin, nextGoodRun, planSummary, "water");
+                return new FieldAdvisory(headline, detail, "Water AM", secondary, FieldAdvisory.TONE_CAUTION);
+            }
+
+            if (!nextFertWin.isEmpty() && planSummary != null && planSummary.rainMm >= 1.5 && planSummary.rainMm < 9.0) {
+                String headline = morningPrefix + " fertilize " + crop + ": " + nextFertWin;
+                String detail = String.format(
+                        Locale.US,
+                        "Apply before %.1f mm light rain so nutrients move cleanly into roots without washout",
+                        planSummary.rainMm
+                );
+                String secondary = formatNextMorningSchedule(morningPrefix, nextWaterWin, "", nextDryWin, nextGoodRun, planSummary, "fert");
+                return new FieldAdvisory(headline, detail, "Fertilize AM", secondary, FieldAdvisory.TONE_GOOD);
+            }
+
+            if (!nextGoodRun.isEmpty()) {
+                String start = extractShortTime(nextGoodRun.get(0).time);
+                String end = formatEndHour(nextGoodRun.get(nextGoodRun.size() - 1).time);
+                String headline = "Calm night — prime " + crop + " window " + morningPrefix.toLowerCase(Locale.US);
+                String detail = String.format(
+                        Locale.US,
+                        "Hold night work; daylight window %s – %s suits fertilizing, watering, or spraying",
+                        start, end
+                );
+                String secondary = formatNextMorningSchedule(morningPrefix, nextWaterWin, nextFertWin, nextDryWin, nextGoodRun, planSummary, "spray");
+                return new FieldAdvisory(headline, detail, "Plan ahead", secondary, FieldAdvisory.TONE_GOOD);
+            }
+
+            String headline = "Overnight rest — hold " + crop + " fieldwork";
+            String detail = planSummary != null
+                    ? String.format(Locale.US, "Avoid night spraying/watering; %s %.0f°–%.0f°C with %.1f GDD growth", morningPrefix.toLowerCase(Locale.US), planSummary.minTempC, planSummary.maxTempC, planSummary.gdd)
+                    : "Avoid night application due to dew and inversion drift; resume after sunrise";
+            String secondary = formatNextMorningSchedule(morningPrefix, nextWaterWin, nextFertWin, nextDryWin, nextGoodRun, planSummary, "night");
+            return new FieldAdvisory(headline, detail, "Overnight", secondary, FieldAdvisory.TONE_INFO);
+        }
+
+        // ── Daytime & Future-Day Multi-Domain Priority Intelligence ───────────────────────────
+
+        // 1. Frost / Hard Frost protection
+        if (hasFrost) {
+            double totalFrost = d.frostHours + d.hardFrostHours;
+            String headline = "Frost protection needed for " + crop;
+            String detail = String.format(
+                    Locale.US,
+                    "%.0fh frost exposure (low %.0f°C) — shield tender shoots; delay fertilizer & irrigation until midday warmth",
+                    totalFrost, d.minTempC
+            );
+            String secondary = buildMultiActionNote(d, "", "", dryWorkWindow, daylightWindowSummary, "frost");
+            return new FieldAdvisory(headline, detail, "Frost risk", secondary, FieldAdvisory.TONE_ALERT);
+        }
+
+        // 2. Active blight / high fungal disease pressure
+        if (highDisease) {
+            String headline = d.smithPeriod > 0
+                    ? "Active blight window on " + crop
+                    : "High disease pressure on " + crop;
+            String detail;
+            if (!goodDaylightRun.isEmpty()) {
+                String start = extractShortTime(goodDaylightRun.get(0).time);
+                String end = formatEndHour(goodDaylightRun.get(goodDaylightRun.size() - 1).time);
+                detail = String.format(
+                        Locale.US,
+                        "%.0fh wet canopy — scout leaves, use drip/base watering only; treatment window %s – %s",
+                        d.leafWetHours, start, end
+                );
+            } else {
+                detail = String.format(
+                        Locale.US,
+                        "%.0fh wet canopy — inspect lower leaves; avoid overhead watering & heavy nitrogen",
+                        d.leafWetHours
+                );
+            }
+            String secondary = buildMultiActionNote(d, "", "", dryWorkWindow, daylightWindowSummary, "disease");
+            return new FieldAdvisory(headline, detail, "Disease alert", secondary, FieldAdvisory.TONE_ALERT);
+        }
+
+        // 3. Heavy rainfall / washout & soil compaction risk
+        if (heavyRain) {
+            String headline = "Heavy rain — hold " + crop + " fertilizer & watering";
+            String detail = String.format(
+                    Locale.US,
+                    "%.1f mm rainfall expected — clear field drainage and postpone fertilizing to prevent nutrient leaching",
+                    d.rainMm
+            );
+            String secondary = buildMultiActionNote(d, "", "", dryWorkWindow, "", "rain");
+            return new FieldAdvisory(headline, detail, "Wet field", secondary, FieldAdvisory.TONE_INFO);
+        }
+
+        // 4. Heat stress & transpiration management
+        if (hasHeatStress) {
+            String waterSlot = !waterWindow.isEmpty() ? waterWindow : "06:00 – 08:00";
+            String headline = String.format(Locale.US, "Heat watch (%s %.0f°C) · Water %s", crop, d.maxTempC, waterSlot);
+            String detail = String.format(
+                    Locale.US,
+                    "High crop water demand (ETc %.1f mm) — irrigate early/late & avoid midday fertilizer or sprays to prevent scorch",
+                    d.etcMm
+            );
+            String secondary = buildMultiActionNote(d, "", fertWindow, dryWorkWindow, daylightWindowSummary, "heat");
+            return new FieldAdvisory(headline, detail, "Heat stress", secondary, FieldAdvisory.TONE_CAUTION);
+        }
+
+        // 5. Significant soil moisture deficit -> Concrete Irrigation Timing
+        if (dryDeficit) {
+            String waterSlot = !waterWindow.isEmpty() ? waterWindow : "06:00 – 08:00";
+            String headline = String.format(Locale.US, "Irrigate %s %s · %.1f mm deficit", crop, waterSlot, d.waterBalanceMm);
+            String detail = String.format(
+                    Locale.US,
+                    "Water use (ETc %.1f mm) exceeds rain (%.1f mm) — water during cool hours, then side-dress fertilizer on moist soil",
+                    d.etcMm, d.rainMm
+            );
+            String secondary = buildMultiActionNote(d, "", fertWindow, dryWorkWindow, daylightWindowSummary, "water");
+            return new FieldAdvisory(headline, detail, "Irrigate", secondary, FieldAdvisory.TONE_CAUTION);
+        }
+
+        // 6. Gold-standard Fertilizer Window before gentle soaking rain (1.5 - 8.9 mm)
+        if (lightRainAfterDryMorning && !fertWindow.isEmpty()) {
+            String headline = "Best time to fertilize " + crop + ": " + fertWindow;
+            String detail = String.format(
+                    Locale.US,
+                    "Apply granular fertilizer before %.1f mm light rain arrives to carry nutrients into roots; skip watering",
+                    d.rainMm
+            );
+            String secondary = buildMultiActionNote(d, "", "", dryWorkWindow, daylightWindowSummary, "fert");
+            return new FieldAdvisory(headline, detail, "Fertilize", secondary, FieldAdvisory.TONE_GOOD);
+        }
+
+        // 7. Moderate rain supporting moisture -> Skip irrigation & focus on root-zone nutrition / drainage
+        if (moderateRain) {
+            String headline = "Rainfall replenishing " + crop + " moisture";
+            String detail = String.format(
+                    Locale.US,
+                    "%.1f mm rain reduces watering need — hold foliar sprays until canopy dries; avoid working muddy soil",
+                    d.rainMm
+            );
+            String secondary = buildMultiActionNote(d, "", fertWindow, dryWorkWindow, daylightWindowSummary, "rain");
+            return new FieldAdvisory(headline, detail, "Rain boost", secondary, FieldAdvisory.TONE_INFO);
+        }
+
+        // 8. Prime daylight multi-purpose operational window (fertilizing, watering, planting, scouting, spraying)
+        if (!goodDaylightRun.isEmpty()) {
+            String start = extractShortTime(goodDaylightRun.get(0).time);
+            String end = formatEndHour(goodDaylightRun.get(goodDaylightRun.size() - 1).time);
+            int startHr = extractHourOfDay(goodDaylightRun.get(0).time);
+            boolean rightNow = isToday && currentHourOfDay >= DAYLIGHT_START_HOUR && startHr == currentHourOfDay;
+            String headline = rightNow
+                    ? "Prime " + crop + " window now until " + end
+                    : "Prime " + crop + " fieldwork: " + start + " – " + end;
+            String detail = String.format(
+                    Locale.US,
+                    "Calm wind (%.0f km/h) & safe ΔT — ideal for fertilizing, transplanting, scouting, or foliar spraying",
+                    avgGoodWind
+            );
+            String secondary = buildMultiActionNote(d, waterWindow, fertWindow, dryWorkWindow, "", "spray");
+            return new FieldAdvisory(headline, detail, "Optimal", secondary, FieldAdvisory.TONE_GOOD);
+        }
+
+        // 9. Breezy / gusty dry day -> Great for weeding, soil prep, harvesting, and base irrigation
+        String dominantPoorReason = findDominantReason(daylightScope);
+        if (peakDaylightWind >= 20.0 || peakDaylightGust >= 28.0 || "wind".equals(dominantPoorReason)) {
+            String headline = "Breezy — ideal for weeding, harvest & soil prep";
+            String detail = String.format(
+                    Locale.US,
+                    "Gusts near %.0f km/h make spraying & broadcast fertilizing uneven; stick to base watering & dry %s tasks",
+                    Math.max(peakDaylightWind, peakDaylightGust), crop
+            );
+            String secondary = buildMultiActionNote(d, waterWindow, "", dryWorkWindow, "", "wind");
+            return new FieldAdvisory(headline, detail, "Dry tasks", secondary, FieldAdvisory.TONE_CAUTION);
+        }
+
+        // 10. Moderate disease pressure on a calm day
+        if (modDisease) {
+            String headline = "Scout " + crop + " canopy & water at soil base";
+            String detail = String.format(
+                    Locale.US,
+                    "Moderate disease risk (%.0fh wet leaf) — avoid overhead watering and check lower leaves once dry",
+                    d.leafWetHours
+            );
+            String secondary = buildMultiActionNote(d, waterWindow, fertWindow, dryWorkWindow, daylightWindowSummary, "disease");
+            return new FieldAdvisory(headline, detail, "Scout today", secondary, FieldAdvisory.TONE_CAUTION);
+        }
+
+        // 11. Steady balanced growth day with concrete fertilizing / watering / weeding guidance
+        if (d != null) {
+            String headline = !fertWindow.isEmpty()
+                    ? "Fertilize & tend " + crop + ": " + fertWindow
+                    : (d.gdd >= 8.0 ? "Strong growth day for " + crop : "Balanced fieldwork day for " + crop);
+            String detail = String.format(
+                    Locale.US,
+                    "%.1f GDD growth (%.0f°–%.0f°C) — good conditions for side-dressing, weeding, pruning, or planting",
+                    d.gdd, d.minTempC, d.maxTempC
+            );
+            String secondary = buildMultiActionNote(d, waterWindow, "", dryWorkWindow, daylightWindowSummary, "fert");
+            return new FieldAdvisory(headline, detail, "Favorable", secondary, FieldAdvisory.TONE_GOOD);
+        }
+
+        return new FieldAdvisory(
+                "Balanced conditions for " + crop,
+                "Good window for routine watering, weeding, and crop care",
+                "Favorable",
+                daylightWindowSummary,
+                FieldAdvisory.TONE_GOOD
+        );
+    }
+
+    /**
+     * Finds the best low-evaporation daylight window for watering/irrigation (early morning 06:00-09:00
+     * preferred, or late afternoon 16:00-18:59 if morning has passed), skipping rainy hours.
+     */
+    @NonNull
+    private static String findBestWateringWindow(
+            @NonNull List<WeatherApiModels.HourPoint> daylightHours,
+            @Nullable WeatherApiModels.DaySummary d
+    ) {
+        if (d != null && d.rainMm >= 6.0) return "";
+        if (daylightHours.isEmpty()) return "";
+
+        // Prefer early morning (06:00 - 09:00) dry hours for lowest evaporation & fungal dry-off
+        List<WeatherApiModels.HourPoint> morning = new ArrayList<>();
+        List<WeatherApiModels.HourPoint> lateAfternoon = new ArrayList<>();
+        for (WeatherApiModels.HourPoint h : daylightHours) {
+            if (h.precipMm >= 0.8) continue;
+            int hr = extractHourOfDay(h.time);
+            if (hr >= 6 && hr <= 8) {
+                morning.add(h);
+            } else if (hr >= 16 && hr <= 18) {
+                lateAfternoon.add(h);
+            }
+        }
+        List<WeatherApiModels.HourPoint> chosen = !morning.isEmpty() ? morning : lateAfternoon;
+        if (chosen.isEmpty()) return "";
+        int endIdx = Math.min(chosen.size() - 1, 2); // concise 1-3h window
+        return extractShortTime(chosen.get(0).time) + " – " + formatEndHour(chosen.get(endIdx).time);
+    }
+
+    /**
+     * Finds the optimal daylight window for granular/side-dress fertilizer application:
+     * calm wind (<=18 km/h), mild temp (below volatilization/scorch zone), and no heavy rain leaching.
+     */
+    @NonNull
+    private static String findBestFertilizerWindow(
+            @NonNull List<WeatherApiModels.HourPoint> daylightHours,
+            @Nullable WeatherApiModels.DaySummary d,
+            double heatThresholdC
+    ) {
+        if (d != null && d.rainMm >= 10.0) return "";
+        if (daylightHours.isEmpty()) return "";
+
+        double maxSafeTemp = heatThresholdC > 0 ? (heatThresholdC - 2.5) : 30.0;
+        List<WeatherApiModels.HourPoint> run = new ArrayList<>();
+        for (WeatherApiModels.HourPoint h : daylightHours) {
+            int hr = extractHourOfDay(h.time);
+            boolean goodTiming = (hr >= 6 && hr <= 11) || (hr >= 15 && hr <= 18);
+            boolean calmDryMild = h.precipMm < 0.8 && h.windKph <= 18.0 && h.gustKph <= 26.0 && h.tempC <= maxSafeTemp;
+            if (goodTiming && calmDryMild) {
+                run.add(h);
+                if (run.size() >= 3) break;
+            } else if (!run.isEmpty()) {
+                break;
+            }
+        }
+        if (run.isEmpty()) return "";
+        return extractShortTime(run.get(0).time) + " – " + formatEndHour(run.get(run.size() - 1).time);
+    }
+
+    /**
+     * Finds the best dry daylight stretch for weeding, harvesting, pruning, or soil preparation.
+     */
+    @NonNull
+    private static String findBestDryFieldworkWindow(@NonNull List<WeatherApiModels.HourPoint> daylightHours) {
+        if (daylightHours.isEmpty()) return "";
+        List<WeatherApiModels.HourPoint> best = new ArrayList<>();
+        List<WeatherApiModels.HourPoint> curr = new ArrayList<>();
+        for (WeatherApiModels.HourPoint h : daylightHours) {
+            int hr = extractHourOfDay(h.time);
+            if (hr >= 8 && hr <= 17 && h.precipMm < 0.1 && h.leafWet == 0) {
+                curr.add(h);
+                if (curr.size() > best.size()) {
+                    best = new ArrayList<>(curr);
+                }
+            } else {
+                curr.clear();
+            }
+        }
+        if (best.size() < 2) return "";
+        int endIdx = Math.min(best.size() - 1, 4);
+        return extractShortTime(best.get(0).time) + " – " + formatEndHour(best.get(endIdx).time);
+    }
+
+    /**
+     * Returns true when morning hours are dry and calm followed by gentle soaking rain (1.5 - 8.9 mm)
+     * later in the day — ideal timing for granular fertilizer incorporation without leaching.
+     */
+    private static boolean hasLightRainAfterDryMorning(
+            @NonNull List<WeatherApiModels.HourPoint> daylightHours,
+            @Nullable WeatherApiModels.DaySummary d
+    ) {
+        if (d == null || d.rainMm < 1.5 || d.rainMm >= 9.0) return false;
+        boolean dryMorning = false;
+        boolean laterRain = false;
+        for (WeatherApiModels.HourPoint h : daylightHours) {
+            int hr = extractHourOfDay(h.time);
+            if (hr >= 6 && hr <= 10 && h.precipMm < 0.2) {
+                dryMorning = true;
+            } else if (hr >= 11 && h.precipMm >= 0.3) {
+                laterRain = true;
+            }
+        }
+        return dryMorning && laterRain;
+    }
+
+    @NonNull
+    private static String formatDaylightWindowNote(
+            @NonNull List<WeatherApiModels.HourPoint> goodRun,
+            @NonNull List<WeatherApiModels.HourPoint> marginalRun
+    ) {
+        if (!goodRun.isEmpty()) {
+            String start = extractShortTime(goodRun.get(0).time);
+            String end = formatEndHour(goodRun.get(goodRun.size() - 1).time);
+            return "Spray " + start + " – " + end;
+        }
+        if (!marginalRun.isEmpty()) {
+            String start = extractShortTime(marginalRun.get(0).time);
+            String end = formatEndHour(marginalRun.get(marginalRun.size() - 1).time);
+            return "Marginal spray " + start + " – " + end;
+        }
+        return "";
+    }
+
+    @NonNull
+    private static String formatNextMorningSchedule(
+            @NonNull String prefix,
+            @NonNull String waterWin,
+            @NonNull String fertWin,
+            @NonNull String dryWin,
+            @NonNull List<WeatherApiModels.HourPoint> nextGoodRun,
+            @Nullable WeatherApiModels.DaySummary planSummary,
+            @NonNull String primaryTopic
+    ) {
+        List<String> actions = new ArrayList<>();
+        if (!"water".equals(primaryTopic) && !"frost".equals(primaryTopic) && !"disease".equals(primaryTopic)
+                && !waterWin.isEmpty() && planSummary != null && planSummary.waterBalanceMm < -0.5) {
+            actions.add("Water " + waterWin);
+        }
+        if (!"fert".equals(primaryTopic) && !"frost".equals(primaryTopic) && !"disease".equals(primaryTopic)
+                && !fertWin.isEmpty()) {
+            actions.add("Fertilize " + fertWin);
+        }
+        if (actions.size() < 2 && !"spray".equals(primaryTopic) && !nextGoodRun.isEmpty()) {
+            String start = extractShortTime(nextGoodRun.get(0).time);
+            String end = formatEndHour(nextGoodRun.get(nextGoodRun.size() - 1).time);
+            actions.add("Spray " + start + " – " + end);
+        }
+        if (actions.isEmpty() && !dryWin.isEmpty()) {
+            actions.add("Fieldwork " + dryWin);
+        }
+        if (!actions.isEmpty()) {
+            String joined = actions.size() >= 2 ? actions.get(0) + " · " + actions.get(1) : actions.get(0);
+            return prefix + ": " + joined;
+        }
+        if (planSummary != null) {
+            return String.format(Locale.US, "%s %.0f°–%.0f° · %.1f GDD", prefix, planSummary.minTempC, planSummary.maxTempC, planSummary.gdd);
+        }
+        return "Resume field operations after 06:00";
+    }
+
+    /**
+     * Composes a concise secondary action line highlighting complementary timed farm operations
+     * (water, fertilizer, weeding/harvest, spray, or watchouts) without repeating the primary headline.
+     */
+    @NonNull
+    private static String buildMultiActionNote(
+            @Nullable WeatherApiModels.DaySummary d,
+            @NonNull String waterWindow,
+            @NonNull String fertWindow,
+            @NonNull String dryWorkWindow,
+            @NonNull String daylightSprayNote,
+            @NonNull String primaryTopic
+    ) {
+        List<String> parts = new ArrayList<>();
+
+        if (!"water".equals(primaryTopic) && !waterWindow.isEmpty() && d != null && d.waterBalanceMm <= -1.0) {
+            parts.add("Water " + waterWindow);
+        }
+        if (!"fert".equals(primaryTopic) && !"rain".equals(primaryTopic) && !"frost".equals(primaryTopic)
+                && !"disease".equals(primaryTopic) && !fertWindow.isEmpty()) {
+            parts.add("Fertilize " + fertWindow);
+        }
+        if (parts.size() < 2 && !"spray".equals(primaryTopic) && !daylightSprayNote.isEmpty()) {
+            parts.add(daylightSprayNote);
+        }
+        if (parts.size() < 2 && !dryWorkWindow.isEmpty()) {
+            parts.add("Weed/harvest " + dryWorkWindow);
+        }
+
+        if (!parts.isEmpty()) {
+            return parts.size() >= 2 ? parts.get(0) + " · " + parts.get(1) : parts.get(0);
+        }
+
+        if (d != null) {
+            String risk = d.diseaseRisk != null ? d.diseaseRisk.toLowerCase(Locale.US).trim() : "";
+            if (!"disease".equals(primaryTopic) && ("high".equals(risk) || "very_high".equals(risk) || d.smithPeriod > 0)) {
+                return String.format(Locale.US, "High disease risk · %.0fh wet leaf", d.leafWetHours);
+            }
+            if ("rain".equals(primaryTopic)) {
+                return String.format(Locale.US, "Skip watering · Water %+.1f mm", d.waterBalanceMm);
+            }
+            if (d.gdd > 0.1) {
+                return String.format(Locale.US, "Growth +%.1f GDD · Water %+.1f mm", d.gdd, d.waterBalanceMm);
+            }
+            return String.format(Locale.US, "Water balance %+.1f mm · ETc %.1f mm", d.waterBalanceMm, d.etcMm);
+        }
+        return daylightSprayNote;
+    }
+
+    /**
+     * Computes a human-readable, actionable spray advisory from real hourly telemetry,
+     * preferring daylight hours (06:00-18:59) so spraying is never advised at night.
      */
     @NonNull
     public static SprayAdvisory buildSprayAdvisory(
@@ -211,36 +810,38 @@ public final class WeatherFormatter {
 
         List<WeatherApiModels.HourPoint> allHours = forecastDay.hour != null ? forecastDay.hour : new ArrayList<>();
         List<WeatherApiModels.HourPoint> scope = new ArrayList<>();
-        if (isToday && currentHourOfDay >= 0) {
-            for (WeatherApiModels.HourPoint h : allHours) {
-                int hr = extractHourOfDay(h.time);
-                if (hr >= currentHourOfDay) {
-                    scope.add(h);
-                }
-            }
+        for (WeatherApiModels.HourPoint h : allHours) {
+            int hr = extractHourOfDay(h.time);
+            if (!isDaylightHour(hr)) continue;
+            if (isToday && currentHourOfDay >= 0 && hr < currentHourOfDay) continue;
+            scope.add(h);
         }
         if (scope.isEmpty()) {
-            scope.addAll(allHours);
+            return new SprayAdvisory(
+                    isToday ? "Hold spraying until sunrise" : "No safe daylight spray window",
+                    "Avoid night spraying due to dew and inversion drift",
+                    SprayAdvisory.TONE_POOR
+            );
         }
 
-        // Look for earliest contiguous "good" window in scope
+        // Look for earliest contiguous daylight "good" window in scope
         List<WeatherApiModels.HourPoint> goodRun = findFirstContiguousRun(scope, "good");
         if (!goodRun.isEmpty()) {
             String start = extractShortTime(goodRun.get(0).time);
             String end = formatEndHour(goodRun.get(goodRun.size() - 1).time);
             int startHr = extractHourOfDay(goodRun.get(0).time);
-            boolean rightNow = isToday && currentHourOfDay >= 0 && startHr == currentHourOfDay;
+            boolean rightNow = isToday && currentHourOfDay >= DAYLIGHT_START_HOUR && startHr == currentHourOfDay;
             String headline = rightNow
                     ? "Good to spray now until " + end
                     : "Best spray window: " + start + " – " + end;
             int totalGood = countByStatus(scope, "good");
             String detail = totalGood == 1
-                    ? "1 good hour with low drift and evaporation risk"
-                    : totalGood + " good hours with steady wind and safe Delta-T";
+                    ? "1 good daylight hour with low drift and evaporation risk"
+                    : totalGood + " good daylight hours with steady wind and safe Delta-T";
             return new SprayAdvisory(headline, detail, SprayAdvisory.TONE_GOOD);
         }
 
-        // Otherwise check for earliest contiguous "marginal" window
+        // Otherwise check for earliest contiguous daylight "marginal" window
         List<WeatherApiModels.HourPoint> marginalRun = findFirstContiguousRun(scope, "marginal");
         if (!marginalRun.isEmpty()) {
             String start = extractShortTime(marginalRun.get(0).time);
@@ -253,7 +854,7 @@ public final class WeatherFormatter {
             return new SprayAdvisory(headline, detail, SprayAdvisory.TONE_MARGINAL);
         }
 
-        // No good or marginal hours
+        // No good or marginal daylight hours
         String dominantPoorReason = findDominantReason(scope);
         String headline = isToday ? "Hold spraying for now" : "No safe spray window";
         String detail = !isEmpty(dominantPoorReason)
@@ -482,6 +1083,45 @@ public final class WeatherFormatter {
         if (isEmpty(reason)) return "Optimal";
         String cleaned = reason.replace('_', ' ').trim();
         return capitalizeWords(cleaned);
+    }
+
+    public static int resolveAdvisoryDotColor(int tone) {
+        switch (tone) {
+            case FieldAdvisory.TONE_GOOD:
+                return Color.parseColor("#10B981");
+            case FieldAdvisory.TONE_CAUTION:
+                return Color.parseColor("#F59E0B");
+            case FieldAdvisory.TONE_ALERT:
+                return Color.parseColor("#E11D48");
+            default:
+                return Color.parseColor("#0284C7");
+        }
+    }
+
+    public static int resolveAdvisoryBadgeBgColor(int tone) {
+        switch (tone) {
+            case FieldAdvisory.TONE_GOOD:
+                return Color.parseColor("#ECFDF5");
+            case FieldAdvisory.TONE_CAUTION:
+                return Color.parseColor("#FFFBEB");
+            case FieldAdvisory.TONE_ALERT:
+                return Color.parseColor("#FFF1F2");
+            default:
+                return Color.parseColor("#F0F9FF");
+        }
+    }
+
+    public static int resolveAdvisoryBadgeTextColor(int tone) {
+        switch (tone) {
+            case FieldAdvisory.TONE_GOOD:
+                return Color.parseColor("#047857");
+            case FieldAdvisory.TONE_CAUTION:
+                return Color.parseColor("#B45309");
+            case FieldAdvisory.TONE_ALERT:
+                return Color.parseColor("#BE123C");
+            default:
+                return Color.parseColor("#0369A1");
+        }
     }
 
     public static int resolveSprayTextColor(@Nullable String spray) {

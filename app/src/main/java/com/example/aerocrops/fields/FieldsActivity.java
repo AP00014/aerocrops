@@ -175,7 +175,7 @@ public class FieldsActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call<ApiResponse<List<DashboardModels.FarmRecord>>> call, @NonNull Throwable t) {
                 if (isFinishing() || isDestroyed()) return;
-                showError("Unable to reach Cropvix Cloud. Check your connection.");
+                showError("Unable to reach Farmvix Cloud. Check your connection.");
             }
         });
     }
@@ -202,7 +202,7 @@ public class FieldsActivity extends AppCompatActivity {
             @Override
             public void onFailure(@NonNull Call<ApiResponse<List<DashboardModels.SectorRecord>>> call, @NonNull Throwable t) {
                 if (isFinishing() || isDestroyed()) return;
-                showError("Unable to reach Cropvix Cloud. Check your connection.");
+                showError("Unable to reach Farmvix Cloud. Check your connection.");
             }
         });
     }

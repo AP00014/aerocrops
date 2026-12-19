@@ -184,7 +184,7 @@ public class MainActivity extends AppCompatActivity {
                 if (isFinishing() || isDestroyed()) return;
                 Toast.makeText(
                         MainActivity.this,
-                        "Offline mode: could not reach Cropvix API",
+                        "Offline mode: could not reach Farmvix API",
                         Toast.LENGTH_SHORT
                 ).show();
             }
@@ -208,7 +208,7 @@ public class MainActivity extends AppCompatActivity {
         if (navCommunity != null) {
             navCommunity.setOnClickListener(v -> Toast.makeText(
                     MainActivity.this,
-                    "Cropvix Community coming soon — connect & share crop insights with growers!",
+                    "Farmvix Community coming soon — connect & share crop insights with growers!",
                     Toast.LENGTH_SHORT
             ).show());
         }

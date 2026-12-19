@@ -160,7 +160,7 @@
                         android:textColor="#0F172A"
                         android:textSize="13.5sp"
                         android:textStyle="bold"
-                        tools:text="pilot@aerocrops.com" />
+                        tools:text="pilot@farmvix.ai" />
                 </LinearLayout>
 
                 <!-- 3. Farm / Organization -->

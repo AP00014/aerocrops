@@ -4,19 +4,19 @@
     android:id="@+id/rowDrawerCrop"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="6dp"
+    android:layout_marginBottom="7dp"
     android:background="?attr/selectableItemBackground"
     android:clickable="true"
     android:focusable="true"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingHorizontal="10dp"
-    android:paddingVertical="8dp">
+    android:paddingHorizontal="11dp"
+    android:paddingVertical="9dp">
 
     <FrameLayout
         android:id="@+id/frameDrawerCropIcon"
-        android:layout_width="36dp"
-        android:layout_height="36dp">
+        android:layout_width="38dp"
+        android:layout_height="38dp">
 
         <TextView
             android:id="@+id/tvDrawerCropEmoji"
@@ -31,7 +31,7 @@
     <LinearLayout
         android:layout_width="0dp"
         android:layout_height="wrap_content"
-        android:layout_marginStart="9dp"
+        android:layout_marginStart="10dp"
         android:layout_marginEnd="6dp"
         android:layout_weight="1"
         android:orientation="vertical">
@@ -42,6 +42,7 @@
             android:layout_height="wrap_content"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
+            android:letterSpacing="-0.01"
             android:maxLines="1"
             android:textColor="#111827"
             android:textSize="13sp"
@@ -51,8 +52,9 @@
             android:id="@+id/tvDrawerCropMeta"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="1dp"
+            android:layout_marginTop="1.5dp"
             android:ellipsize="end"
+            android:fontFeatureSettings="tnum"
             android:maxLines="1"
             android:textColor="#6B7280"
             android:textSize="10.5sp"
@@ -61,8 +63,8 @@
 
     <TextView
         android:id="@+id/btnDrawerCropToggle"
-        android:layout_width="28dp"
-        android:layout_height="28dp"
+        android:layout_width="30dp"
+        android:layout_height="30dp"
         android:clickable="true"
         android:focusable="true"
         android:fontFamily="sans-serif-medium"

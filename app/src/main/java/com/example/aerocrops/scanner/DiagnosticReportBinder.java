@@ -30,6 +30,7 @@ import com.example.aerocrops.common.RemoteImageLoader;
 import com.example.aerocrops.common.TimeFormatUtils;
 import com.example.aerocrops.common.UiUtils;
 import com.example.aerocrops.network.models.DashboardModels;
+import com.example.aerocrops.scanner.data.AgronomistChatStore;
 import com.example.aerocrops.scanner.ui.AgronomistVoicePlayer;
 import com.example.aerocrops.scanner.ui.PathologyLiveWriter;
 
@@ -383,6 +384,24 @@ public final class DiagnosticReportBinder {
         View btnAiMic = rootView.findViewById(R.id.btnAiMic);
         View btnAiSend = rootView.findViewById(R.id.btnAiSend);
 
+        if (etAiPrompt != null && scan != null) {
+            DashboardModels.AgronomistScanContext previewCtx = new DashboardModels.AgronomistScanContext();
+            previewCtx.cropType = (scan.diagnosis != null && !TextUtils.isEmpty(scan.diagnosis.detectedCrop))
+                    ? scan.diagnosis.detectedCrop
+                    : scan.cropType;
+            previewCtx.condition = scan.diagnosis != null ? scan.diagnosis.condition : null;
+            String plantName = AgronomistChatStore.extractCleanPlantName(previewCtx.cropType);
+            String threadKey = AgronomistChatStore.resolveThreadKey(previewCtx, scan.id);
+            int savedCount = AgronomistChatStore.getMessageCount(context, threadKey);
+            if (savedCount > 0 && !plantName.isEmpty()) {
+                etAiPrompt.setHint("Continue " + plantName + " chat (" + savedCount + " saved)");
+            } else if (savedCount > 0) {
+                etAiPrompt.setHint("Continue saved chat (" + savedCount + " messages)");
+            } else if (!plantName.isEmpty()) {
+                etAiPrompt.setHint("Ask " + plantName + " Agronomist");
+            }
+        }
+
         if (btnAiMic != null) {
             attachTactileSpring(btnAiMic, actions != null ? actions::onOpenAiAgronomistVoice : null);
         }
@@ -728,10 +747,10 @@ public final class DiagnosticReportBinder {
 
     @NonNull
     public static String buildShareText(@Nullable DashboardModels.ScanRecord scan) {
-        if (scan == null) return "Cropvix Pathology Report";
+        if (scan == null) return "Farmvix Pathology Report";
         ResolvedReport r = resolveReport(scan);
         StringBuilder sb = new StringBuilder();
-        sb.append("Cropvix Leaf Pathology Report\n");
+        sb.append("Farmvix Leaf Pathology Report\n");
         String plant = resolvePlantName(scan);
         String sci = resolveScientificSubtitle(scan);
         String sector = cleanRealLabel(scan.sectorName);

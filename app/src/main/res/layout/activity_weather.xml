@@ -8,1079 +8,1188 @@
     android:background="@drawable/bg_weather_sunlit_canvas"
     tools:context=".weather.WeatherActivity">
 
-    <!-- Top Header Row (Warm Editorial Greeting + Location Pin + Circular Refresh) -->
+    <!-- Full-Bleed Diffused Atmospheric Weather Backdrop Layer -->
+    <View
+        android:id="@+id/viewWeatherBackdrop"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        android:importantForAccessibility="no"
+        app:layout_constraintBottom_toBottomOf="parent"
+        app:layout_constraintEnd_toEndOf="parent"
+        app:layout_constraintStart_toStartOf="parent"
+        app:layout_constraintTop_toTopOf="parent" />
+
+    <!-- Main Inset-Safe Foreground Weather Container (Blurs cleanly behind open frosted overlays on API 31+) -->
     <androidx.constraintlayout.widget.ConstraintLayout
-        android:id="@+id/layoutWeatherTopBar"
-        android:layout_width="411dp"
-        android:layout_height="114dp"
-        android:paddingHorizontal="18dp"
-        android:paddingTop="12dp"
-        android:paddingBottom="6dp"
+        android:id="@+id/layoutWeatherForeground"
+        android:layout_width="0dp"
+        android:layout_height="0dp"
+        app:layout_constraintBottom_toBottomOf="parent"
         app:layout_constraintEnd_toEndOf="parent"
         app:layout_constraintStart_toStartOf="parent"
         app:layout_constraintTop_toTopOf="parent">
 
-        <ImageView
-            android:id="@+id/btnWeatherBack"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:contentDescription="Back"
-            android:focusable="true"
-            android:padding="10dp"
-            android:src="@drawable/ic_arrow_back"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintStart_toStartOf="parent"
-            app:layout_constraintTop_toTopOf="parent"
-            app:tint="#1F1B16" />
-
-        <LinearLayout
-            android:id="@+id/btnWeatherLocation"
+        <!-- Top Header Row (Warm Editorial Greeting + Location Pin + Frosted Circular Refresh) -->
+        <androidx.constraintlayout.widget.ConstraintLayout
+            android:id="@+id/layoutWeatherTopBar"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="12dp"
-            android:layout_marginEnd="10dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:focusable="true"
-            android:orientation="vertical"
-            app:layout_constraintBottom_toBottomOf="parent"
-            app:layout_constraintEnd_toStartOf="@id/btnWeatherRefresh"
-            app:layout_constraintStart_toEndOf="@id/btnWeatherBack"
-            app:layout_constraintTop_toTopOf="parent">
-
-            <TextView
-                android:id="@+id/tvWeatherGreeting"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:ellipsize="end"
-                android:maxLines="1"
-                android:textColor="#1F1B16"
-                android:textSize="20sp"
-                tools:text="Hello, William" />
-
-            <LinearLayout
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="2dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <ImageView
-                    android:id="@+id/ivLocationModeIcon"
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:layout_marginEnd="4dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_location_pin"
-                    app:tint="#4A433B" />
-
-                <TextView
-                    android:id="@+id/tvWeatherTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:maxLines="1"
-                    android:text="Weather"
-                    android:textColor="#4A433B"
-                    android:textSize="13sp"
-                    tools:text="Central Valley" />
-
-                <ImageView
-                    android:layout_width="13dp"
-                    android:layout_height="13dp"
-                    android:layout_marginStart="3dp"
-                    android:importantForAccessibility="no"
-                    android:src="@drawable/ic_chevron_down"
-                    app:tint="#7A7267" />
-            </LinearLayout>
-        </LinearLayout>
-
-        <FrameLayout
-            android:id="@+id/btnWeatherRefresh"
-            android:layout_width="40dp"
-            android:layout_height="40dp"
-            android:background="?attr/selectableItemBackgroundBorderless"
-            android:clickable="true"
-            android:contentDescription="Refresh weather"
-            android:focusable="true"
-            app:layout_constraintBottom_toBottomOf="parent"
+            android:paddingHorizontal="20dp"
+            android:paddingTop="14dp"
+            android:paddingBottom="10dp"
             app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
             app:layout_constraintTop_toTopOf="parent">
 
             <ImageView
-                android:id="@+id/ivWeatherRefresh"
-                android:layout_width="18dp"
-                android:layout_height="18dp"
-                android:layout_gravity="center"
-                android:importantForAccessibility="no"
-                android:src="@drawable/ic_sync"
+                android:id="@+id/btnWeatherBack"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Back"
+                android:focusable="true"
+                android:padding="11dp"
+                android:src="@drawable/ic_arrow_back"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintStart_toStartOf="parent"
+                app:layout_constraintTop_toTopOf="parent"
                 app:tint="#1F1B16" />
-        </FrameLayout>
-    </androidx.constraintlayout.widget.ConstraintLayout>
-
-    <!-- Subtle Top Loading Progress Bar -->
-    <com.google.android.material.progressindicator.LinearProgressIndicator
-        android:id="@+id/progressWeather"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:indeterminate="true"
-        android:visibility="gone"
-        app:indicatorColor="#D97706"
-        app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar"
-        app:trackColor="#FDE6C4"
-        app:trackThickness="2.5dp" />
-
-    <!-- Initial Clean Loading State (Zero placeholders) -->
-    <LinearLayout
-        android:id="@+id/layoutWeatherLoading"
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="28dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar">
-
-        <com.google.android.material.progressindicator.CircularProgressIndicator
-            android:id="@+id/progressWeatherCircular"
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:indeterminate="true"
-            app:indicatorColor="#B45309"
-            app:indicatorSize="36dp"
-            app:trackColor="#FCE4BF"
-            app:trackThickness="3.5dp" />
-
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
-            android:fontFamily="sans-serif-medium"
-            android:text="Checking local conditions"
-            android:textColor="#5C5349"
-            android:textSize="13.5sp" />
-    </LinearLayout>
-
-    <!-- Full-Screen Offline / Error State -->
-    <LinearLayout
-        android:id="@+id/layoutWeatherEmptyError"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:paddingHorizontal="28dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintEnd_toEndOf="parent"
-        app:layout_constraintStart_toStartOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar">
-
-        <LinearLayout
-            android:id="@+id/cardWeatherEmptyError"
-            android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:background="@drawable/bg_weather_warm_card"
-            android:gravity="center_horizontal"
-            android:orientation="vertical"
-            android:padding="24dp">
-
-            <TextView
-                android:id="@+id/tvWeatherEmptyErrorMessage"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:fontFamily="sans-serif-medium"
-                android:gravity="center"
-                android:textColor="#1F1B16"
-                android:textSize="15sp"
-                android:textStyle="bold"
-                tools:text="No internet connection." />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:text="Check your connection or pick another location."
-                android:textColor="#7A7267"
-                android:textSize="13sp" />
 
             <LinearLayout
-                android:layout_width="wrap_content"
+                android:id="@+id/btnWeatherLocation"
+                android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="18dp"
-                android:orientation="horizontal">
+                android:layout_marginStart="14dp"
+                android:layout_marginEnd="12dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toStartOf="@id/btnWeatherRefresh"
+                app:layout_constraintStart_toEndOf="@id/btnWeatherBack"
+                app:layout_constraintTop_toTopOf="parent">
 
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnWeatherEmptyRetry"
-                    style="@style/Widget.MaterialComponents.Button"
+                <TextView
+                    android:id="@+id/tvWeatherGreeting"
                     android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Try again"
-                    android:textAllCaps="false"
-                    android:textColor="#FFFFFF"
-                    android:textSize="13.5sp"
-                    app:backgroundTint="#1F1B16"
-                    app:cornerRadius="22dp"
-                    app:elevation="0dp" />
-
-                <com.google.android.material.button.MaterialButton
-                    android:id="@+id/btnWeatherEmptyPickLocation"
-                    style="@style/Widget.MaterialComponents.Button.OutlinedButton"
-                    android:layout_width="wrap_content"
-                    android:layout_height="44dp"
-                    android:layout_marginStart="10dp"
-                    android:insetTop="0dp"
-                    android:insetBottom="0dp"
-                    android:text="Search place"
-                    android:textAllCaps="false"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif"
+                    android:letterSpacing="-0.02"
+                    android:maxLines="1"
                     android:textColor="#1F1B16"
-                    android:textSize="13.5sp"
-                    app:cornerRadius="22dp"
-                    app:strokeColor="#E2D2B8"
-                    app:strokeWidth="1dp" />
+                    android:textSize="21sp"
+                    tools:text="Hello, William" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="2dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <ImageView
+                        android:id="@+id/ivLocationModeIcon"
+                        android:layout_width="13dp"
+                        android:layout_height="13dp"
+                        android:layout_marginEnd="4dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_location_pin"
+                        app:tint="#4A433B" />
+
+                    <TextView
+                        android:id="@+id/tvWeatherTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="0.005"
+                        android:maxLines="1"
+                        android:text="Weather"
+                        android:textColor="#4A433B"
+                        android:textSize="13sp"
+                        tools:text="Central Valley" />
+
+                    <ImageView
+                        android:layout_width="13dp"
+                        android:layout_height="13dp"
+                        android:layout_marginStart="3dp"
+                        android:importantForAccessibility="no"
+                        android:src="@drawable/ic_chevron_down"
+                        app:tint="#7A7267" />
+                </LinearLayout>
             </LinearLayout>
-        </LinearLayout>
-    </LinearLayout>
 
-    <!-- Main Scrollable Sunlit Weather Content -->
-    <androidx.core.widget.NestedScrollView
-        android:id="@+id/scrollWeather"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:clipToPadding="false"
-        android:overScrollMode="never"
-        android:paddingBottom="32dp"
-        android:visibility="gone"
-        app:layout_constraintBottom_toBottomOf="parent"
-        app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar"
-        tools:visibility="visible">
+            <FrameLayout
+                android:id="@+id/btnWeatherRefresh"
+                android:layout_width="42dp"
+                android:layout_height="42dp"
+                android:background="?attr/selectableItemBackgroundBorderless"
+                android:clickable="true"
+                android:contentDescription="Refresh weather"
+                android:focusable="true"
+                app:layout_constraintBottom_toBottomOf="parent"
+                app:layout_constraintEnd_toEndOf="parent"
+                app:layout_constraintTop_toTopOf="parent">
 
-        <LinearLayout
-            android:id="@+id/layoutWeatherContent"
+                <ImageView
+                    android:id="@+id/ivWeatherRefresh"
+                    android:layout_width="18dp"
+                    android:layout_height="18dp"
+                    android:layout_gravity="center"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/ic_sync"
+                    app:tint="#1F1B16" />
+            </FrameLayout>
+        </androidx.constraintlayout.widget.ConstraintLayout>
+
+        <!-- Subtle Top Loading Progress Bar -->
+        <com.google.android.material.progressindicator.LinearProgressIndicator
+            android:id="@+id/progressWeather"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:orientation="vertical"
-            android:paddingHorizontal="18dp"
-            android:paddingTop="4dp">
+            android:indeterminate="true"
+            android:visibility="gone"
+            app:indicatorColor="#D97706"
+            app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar"
+            app:trackColor="#FDE6C4"
+            app:trackThickness="2.5dp" />
 
-            <!-- Inline Error Banner -->
-            <com.google.android.material.card.MaterialCardView
-                android:id="@+id/cardWeatherError"
+        <!-- Initial Clean Loading State (Zero placeholders) -->
+        <LinearLayout
+            android:id="@+id/layoutWeatherLoading"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="28dp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar">
+
+            <com.google.android.material.progressindicator.CircularProgressIndicator
+                android:id="@+id/progressWeatherCircular"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:indeterminate="true"
+                app:indicatorColor="#B45309"
+                app:indicatorSize="36dp"
+                app:trackColor="#FCE4BF"
+                app:trackThickness="3.5dp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:fontFamily="sans-serif-medium"
+                android:letterSpacing="0.005"
+                android:text="Checking local conditions"
+                android:textColor="#5C5349"
+                android:textSize="13.5sp" />
+        </LinearLayout>
+
+        <!-- Full-Screen Offline / Error State -->
+        <LinearLayout
+            android:id="@+id/layoutWeatherEmptyError"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:paddingHorizontal="24dp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintEnd_toEndOf="parent"
+            app:layout_constraintStart_toStartOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar">
+
+            <LinearLayout
+                android:id="@+id/cardWeatherEmptyError"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:layout_marginBottom="10dp"
-                android:visibility="gone"
-                app:cardBackgroundColor="#FFF1F2"
-                app:cardCornerRadius="18dp"
-                app:cardElevation="0dp"
-                app:strokeColor="#FECDD3"
-                app:strokeWidth="1dp">
+                android:background="@drawable/bg_weather_warm_card"
+                android:gravity="center_horizontal"
+                android:orientation="vertical"
+                android:paddingHorizontal="24dp"
+                android:paddingVertical="26dp">
+
+                <TextView
+                    android:id="@+id/tvWeatherEmptyErrorMessage"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:fontFamily="sans-serif-medium"
+                    android:gravity="center"
+                    android:letterSpacing="-0.01"
+                    android:textColor="#1F1B16"
+                    android:textSize="15.5sp"
+                    android:textStyle="bold"
+                    tools:text="No internet connection." />
+
+                <TextView
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:gravity="center"
+                    android:lineSpacingExtra="2dp"
+                    android:text="Check your connection or pick another location."
+                    android:textColor="#7A7267"
+                    android:textSize="13sp" />
+
+                <LinearLayout
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:orientation="horizontal">
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnWeatherEmptyRetry"
+                        style="@style/Widget.MaterialComponents.Button"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Try again"
+                        android:textAllCaps="false"
+                        android:textColor="#FFFFFF"
+                        android:textSize="13.5sp"
+                        app:backgroundTint="#1F1B16"
+                        app:cornerRadius="22dp"
+                        app:elevation="0dp" />
+
+                    <com.google.android.material.button.MaterialButton
+                        android:id="@+id/btnWeatherEmptyPickLocation"
+                        style="@style/Widget.MaterialComponents.Button.OutlinedButton"
+                        android:layout_width="wrap_content"
+                        android:layout_height="44dp"
+                        android:layout_marginStart="10dp"
+                        android:insetTop="0dp"
+                        android:insetBottom="0dp"
+                        android:text="Search place"
+                        android:textAllCaps="false"
+                        android:textColor="#1F1B16"
+                        android:textSize="13.5sp"
+                        app:cornerRadius="22dp"
+                        app:strokeColor="#E2D2B8"
+                        app:strokeWidth="1dp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+
+        <!-- Main Scrollable Sunlit Weather Content -->
+        <androidx.core.widget.NestedScrollView
+            android:id="@+id/scrollWeather"
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:clipToPadding="false"
+            android:overScrollMode="never"
+            android:paddingBottom="36dp"
+            android:visibility="gone"
+            app:layout_constraintBottom_toBottomOf="parent"
+            app:layout_constraintTop_toBottomOf="@id/layoutWeatherTopBar"
+            tools:visibility="visible">
+
+            <LinearLayout
+                android:id="@+id/layoutWeatherContent"
+                android:layout_width="match_parent"
+                android:layout_height="wrap_content"
+                android:clipChildren="false"
+                android:clipToPadding="false"
+                android:orientation="vertical"
+                android:paddingHorizontal="20dp"
+                android:paddingTop="6dp">
+
+                <!-- Inline Error Banner -->
+                <com.google.android.material.card.MaterialCardView
+                    android:id="@+id/cardWeatherError"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginBottom="12dp"
+                    android:visibility="gone"
+                    app:cardBackgroundColor="@android:color/transparent"
+                    app:cardCornerRadius="20dp"
+                    app:cardElevation="0dp"
+                    app:strokeWidth="0dp">
+
+                    <LinearLayout
+                        android:id="@+id/layoutWeatherErrorInner"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:background="#E0FFF1F2"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingHorizontal="16dp"
+                        android:paddingVertical="12dp">
+
+                        <TextView
+                            android:id="@+id/tvWeatherError"
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:textColor="#9F1239"
+                            android:textSize="12.5sp"
+                            tools:text="No internet connection." />
+
+                        <TextView
+                            android:id="@+id/btnWeatherRetry"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:background="?attr/selectableItemBackgroundBorderless"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:fontFamily="sans-serif-medium"
+                            android:paddingHorizontal="8dp"
+                            android:paddingVertical="4dp"
+                            android:text="Retry"
+                            android:textColor="#BE123C"
+                            android:textSize="12.5sp"
+                            android:textStyle="bold" />
+                    </LinearLayout>
+                </com.google.android.material.card.MaterialCardView>
+
+                <!-- Open Sunlit Editorial Hero (Editorial Light Hero Temp + Weather Icon + Botanical Crop Artwork) -->
+                <androidx.constraintlayout.widget.ConstraintLayout
+                    android:id="@+id/cardWeatherHero"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:paddingTop="6dp"
+                    android:paddingBottom="14dp">
+
+                    <!-- Botanical Crop Artwork on Right -->
+                    <ImageView
+                        android:id="@+id/ivHeroWheatArtwork"
+                        android:layout_width="172dp"
+                        android:layout_height="156dp"
+                        android:layout_marginEnd="-10dp"
+                        android:importantForAccessibility="no"
+                        android:scaleType="fitEnd"
+                        android:src="@drawable/img_weather_wheat"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toEndOf="parent"
+                        app:layout_constraintTop_toTopOf="parent" />
+
+                    <!-- Left Temperature + Icon + Region -->
+                    <LinearLayout
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:orientation="vertical"
+                        android:paddingStart="2dp"
+                        android:paddingEnd="8dp"
+                        app:layout_constraintBottom_toBottomOf="parent"
+                        app:layout_constraintEnd_toStartOf="@id/ivHeroWheatArtwork"
+                        app:layout_constraintStart_toStartOf="parent"
+                        app:layout_constraintTop_toTopOf="parent">
+
+                        <LinearLayout
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:gravity="top"
+                            android:orientation="horizontal">
+
+                            <TextView
+                                android:id="@+id/tvHeroTemp"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-light"
+                                android:fontFeatureSettings="tnum"
+                                android:includeFontPadding="false"
+                                android:letterSpacing="-0.04"
+                                android:textColor="#111827"
+                                android:textSize="64sp"
+                                tools:text="32°" />
+
+                            <TextView
+                                android:id="@+id/tvHeroEmoji"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginStart="8dp"
+                                android:layout_marginTop="6dp"
+                                android:includeFontPadding="false"
+                                android:textSize="32sp"
+                                tools:text="🌦️" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvHeroRegion"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="4dp"
+                            android:ellipsize="end"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="-0.01"
+                            android:maxLines="1"
+                            android:textColor="#5C5349"
+                            android:textSize="15sp"
+                            tools:text="Sonoma County" />
+
+                        <TextView
+                            android:id="@+id/tvHeroConditionAndHl"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="3dp"
+                            android:ellipsize="end"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="0.01"
+                            android:maxLines="1"
+                            android:textColor="#7A7267"
+                            android:textSize="12.5sp"
+                            tools:text="Partly Cloudy · H 26° L 15°" />
+                    </LinearLayout>
+                </androidx.constraintlayout.widget.ConstraintLayout>
+
+                <!-- 2x2 Frosted Glass Pill Metric Grid -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="6dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <!-- Pill 1: Dewpoint -->
+                    <LinearLayout
+                        android:id="@+id/pillWeatherDewpoint"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_pill_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="10dp">
+
+                        <FrameLayout
+                            android:id="@+id/iconCircleDewpoint"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_weather_pill_icon_circle">
+
+                            <ImageView
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_weather_thermometer" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvLabelDewpoint"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.01"
+                                android:text="Dewpoint"
+                                android:textColor="#7A7267"
+                                android:textSize="11.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvHeroDewpoint"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1.5dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:letterSpacing="-0.01"
+                                android:textColor="#111827"
+                                android:textSize="15.5sp"
+                                android:textStyle="bold"
+                                tools:text="16.4°C" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Pill 2: Humidity -->
+                    <LinearLayout
+                        android:id="@+id/pillWeatherHumidity"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_pill_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="10dp">
+
+                        <FrameLayout
+                            android:id="@+id/iconCircleHumidity"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_weather_pill_icon_circle">
+
+                            <ImageView
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_weather_humidity" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvLabelHumidity"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.01"
+                                android:text="Humidity"
+                                android:textColor="#7A7267"
+                                android:textSize="11.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvHeroHumidity"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1.5dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:letterSpacing="-0.01"
+                                android:textColor="#111827"
+                                android:textSize="15.5sp"
+                                android:textStyle="bold"
+                                tools:text="78%" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
 
                 <LinearLayout
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <!-- Pill 3: Wind -->
+                    <LinearLayout
+                        android:id="@+id/pillWeatherWind"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_pill_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="10dp">
+
+                        <FrameLayout
+                            android:id="@+id/iconCircleWind"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_weather_pill_icon_circle">
+
+                            <ImageView
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_weather_wind" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvLabelWind"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.01"
+                                android:text="Wind"
+                                android:textColor="#7A7267"
+                                android:textSize="11.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvHeroWind"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1.5dp"
+                                android:ellipsize="end"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:letterSpacing="-0.01"
+                                android:maxLines="1"
+                                android:textColor="#111827"
+                                android:textSize="15sp"
+                                android:textStyle="bold"
+                                tools:text="13 km/h" />
+                        </LinearLayout>
+                    </LinearLayout>
+
+                    <!-- Pill 4: Precipitation -->
+                    <LinearLayout
+                        android:id="@+id/pillWeatherRain"
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_pill_card"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal"
+                        android:paddingStart="10dp"
+                        android:paddingTop="10dp"
+                        android:paddingEnd="14dp"
+                        android:paddingBottom="10dp">
+
+                        <FrameLayout
+                            android:id="@+id/iconCircleRain"
+                            android:layout_width="40dp"
+                            android:layout_height="40dp"
+                            android:background="@drawable/bg_weather_pill_icon_circle">
+
+                            <ImageView
+                                android:layout_width="19dp"
+                                android:layout_height="19dp"
+                                android:layout_gravity="center"
+                                android:importantForAccessibility="no"
+                                android:src="@drawable/ic_weather_rain" />
+                        </FrameLayout>
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvLabelRain"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:letterSpacing="0.01"
+                                android:text="Precipitation"
+                                android:textColor="#7A7267"
+                                android:textSize="11.5sp" />
+
+                            <TextView
+                                android:id="@+id/tvHeroRainToday"
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="1.5dp"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:letterSpacing="-0.01"
+                                android:textColor="#111827"
+                                android:textSize="15.5sp"
+                                android:textStyle="bold"
+                                tools:text="2.6 mm" />
+                        </LinearLayout>
+                    </LinearLayout>
+                </LinearLayout>
+
+                <!-- Circular Crop Medallions -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingHorizontal="14dp"
-                    android:paddingVertical="10dp">
+                    android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/tvWeatherError"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:textColor="#9F1239"
-                        android:textSize="12.5sp"
-                        tools:text="No internet connection." />
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="-0.015"
+                        android:text="Crop model"
+                        android:textColor="#111827"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/btnWeatherRetry"
+                        android:id="@+id/tvCropParamsMeta"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:background="?attr/selectableItemBackgroundBorderless"
-                        android:clickable="true"
-                        android:focusable="true"
                         android:fontFamily="sans-serif-medium"
-                        android:paddingHorizontal="8dp"
-                        android:paddingVertical="4dp"
-                        android:text="Retry"
-                        android:textColor="#BE123C"
-                        android:textSize="12.5sp"
-                        android:textStyle="bold" />
+                        android:fontFeatureSettings="tnum"
+                        android:letterSpacing="0.005"
+                        android:textColor="#9A6B2F"
+                        android:textSize="12sp"
+                        tools:text="Base 10°C · Heat 30°C" />
                 </LinearLayout>
-            </com.google.android.material.card.MaterialCardView>
 
-            <!-- Open Sunlit Editorial Hero (Huge Temp + Floating Weather Icon + Golden Wheat Sheaf) -->
-            <androidx.constraintlayout.widget.ConstraintLayout
-                android:id="@+id/cardWeatherHero"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:paddingTop="4dp"
-                android:paddingBottom="10dp">
-
-                <!-- Golden Wheat Sheaf on Right -->
-                <ImageView
-                    android:id="@+id/ivHeroWheatArtwork"
-                    android:layout_width="172dp"
-                    android:layout_height="156dp"
-                    android:layout_marginEnd="-10dp"
-                    android:importantForAccessibility="no"
-                    android:scaleType="fitEnd"
-                    android:src="@drawable/img_weather_wheat"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toEndOf="parent"
-                    app:layout_constraintTop_toTopOf="parent" />
-
-                <!-- Left Temperature + Icon + Region -->
-                <LinearLayout
-                    android:layout_width="0dp"
+                <HorizontalScrollView
+                    android:id="@+id/scrollCropChips"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:orientation="vertical"
-                    android:paddingStart="4dp"
-                    android:paddingEnd="8dp"
-                    app:layout_constraintBottom_toBottomOf="parent"
-                    app:layout_constraintEnd_toStartOf="@id/ivHeroWheatArtwork"
-                    app:layout_constraintStart_toStartOf="parent"
-                    app:layout_constraintTop_toTopOf="parent">
+                    android:layout_marginTop="10dp"
+                    android:clipChildren="false"
+                    android:clipToPadding="false"
+                    android:overScrollMode="never"
+                    android:paddingVertical="4dp"
+                    android:scrollbars="none">
 
                     <LinearLayout
+                        android:id="@+id/layoutWeatherCropChips"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:gravity="top"
+                        android:clipChildren="false"
+                        android:orientation="horizontal" />
+                </HorizontalScrollView>
+
+                <!-- Primary Frosted Field & Spray Advisory Card -->
+                <LinearLayout
+                    android:id="@+id/cardFieldAdvisory"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="20dp"
+                    android:background="@drawable/bg_weather_warm_card"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="20dp"
+                    android:paddingVertical="18dp">
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
+                        android:orientation="horizontal">
+
+                        <View
+                            android:id="@+id/viewAdvisoryDot"
+                            android:layout_width="10dp"
+                            android:layout_height="10dp"
+                            android:layout_marginEnd="11dp" />
+
+                        <LinearLayout
+                            android:layout_width="0dp"
+                            android:layout_height="wrap_content"
+                            android:layout_weight="1"
+                            android:orientation="vertical">
+
+                            <TextView
+                                android:id="@+id/tvAdvisoryHeadline"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:fontFamily="sans-serif-medium"
+                                android:fontFeatureSettings="tnum"
+                                android:letterSpacing="-0.01"
+                                android:lineSpacingExtra="1dp"
+                                android:textColor="#111827"
+                                android:textSize="15.5sp"
+                                android:textStyle="bold"
+                                tools:text="Best spray window: 06:00 – 09:00" />
+
+                            <TextView
+                                android:id="@+id/tvAdvisoryDetail"
+                                android:layout_width="match_parent"
+                                android:layout_height="wrap_content"
+                                android:layout_marginTop="3dp"
+                                android:fontFeatureSettings="tnum"
+                                android:lineSpacingExtra="1.5dp"
+                                android:textColor="#6B655D"
+                                android:textSize="12.5sp"
+                                tools:text="3 good hours with steady wind" />
+                        </LinearLayout>
+
+                        <TextView
+                            android:id="@+id/tvHeroSprayBadge"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginStart="10dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.01"
+                            android:paddingHorizontal="12dp"
+                            android:paddingVertical="5.5dp"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            tools:text="Marginal" />
+                    </LinearLayout>
+
+                    <View
+                        android:id="@+id/viewAdvisoryDivider"
+                        android:layout_width="match_parent"
+                        android:layout_height="1dp"
+                        android:layout_marginVertical="14dp"
+                        android:background="#F3E8D6" />
+
+                    <LinearLayout
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:gravity="center_vertical"
                         android:orientation="horizontal">
 
                         <TextView
-                            android:id="@+id/tvHeroTemp"
-                            android:layout_width="wrap_content"
+                            android:id="@+id/tvFieldWatchout"
+                            android:layout_width="0dp"
                             android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif"
-                            android:includeFontPadding="false"
-                            android:letterSpacing="-0.03"
-                            android:textColor="#111827"
-                            android:textSize="60sp"
-                            tools:text="32°" />
+                            android:layout_weight="1"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:lineSpacingExtra="1.5dp"
+                            android:textColor="#4A433B"
+                            android:textSize="12.5sp"
+                            tools:text="High disease pressure · 19h leaf wetness" />
 
                         <TextView
-                            android:id="@+id/tvHeroEmoji"
+                            android:id="@+id/tvHeroDeltaT"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginStart="8dp"
-                            android:layout_marginTop="4dp"
-                            android:includeFontPadding="false"
-                            android:textSize="32sp"
-                            tools:text="🌦️" />
+                            android:layout_marginStart="10dp"
+                            android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="0.005"
+                            android:textColor="#9A6B2F"
+                            android:textSize="12sp"
+                            tools:text="ΔT 0.5° · Humid" />
                     </LinearLayout>
+                </LinearLayout>
+
+                <!-- Hourly Spray Timeline -->
+                <LinearLayout
+                    android:id="@+id/layoutHourlyHeader"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
 
                     <TextView
-                        android:id="@+id/tvHeroRegion"
-                        android:layout_width="wrap_content"
+                        android:id="@+id/tvHourlySectionTitle"
+                        android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:ellipsize="end"
+                        android:layout_weight="1"
                         android:fontFamily="sans-serif-medium"
-                        android:maxLines="1"
-                        android:textColor="#5C5349"
-                        android:textSize="14.5sp"
-                        tools:text="Sonoma County" />
+                        android:letterSpacing="-0.015"
+                        android:text="Hourly spray"
+                        android:textColor="#111827"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
                     <TextView
-                        android:id="@+id/tvHeroConditionAndHl"
+                        android:id="@+id/tvHourlySpraySummary"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="3dp"
-                        android:ellipsize="end"
-                        android:maxLines="1"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
                         android:textColor="#7A7267"
                         android:textSize="12sp"
-                        tools:text="Partly Cloudy · H 26° L 15°" />
+                        tools:text="Today · 1h good" />
                 </LinearLayout>
-            </androidx.constraintlayout.widget.ConstraintLayout>
 
-            <!-- 2x2 Signature Warm Pill Metric Grid (Matches Reference Screenshot Exactly) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-
-                <!-- Pill 1: Dewpoint -->
-                <LinearLayout
-                    android:id="@+id/pillWeatherDewpoint"
-                    android:layout_width="0dp"
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvHourlyWeather"
+                    android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_pill_card"
+                    android:layout_marginTop="12dp"
+                    android:clipToPadding="false"
+                    android:overScrollMode="never" />
+
+                <!-- Selected Hour Detail Strip -->
+                <LinearLayout
+                    android:id="@+id/cardHourDetail"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:background="@drawable/bg_weather_warm_card"
+                    android:orientation="vertical"
+                    android:paddingHorizontal="18dp"
+                    android:paddingVertical="13dp"
+                    android:visibility="gone"
+                    tools:visibility="visible">
+
+                    <TextView
+                        android:id="@+id/tvSelectedHourTitle"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:letterSpacing="-0.005"
+                        android:textColor="#9A6B2F"
+                        android:textSize="12.5sp"
+                        android:textStyle="bold"
+                        tools:text="15:00 · Marginal spray" />
+
+                    <TextView
+                        android:id="@+id/tvSelectedHourMetrics"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:layout_marginTop="3dp"
+                        android:fontFeatureSettings="tnum"
+                        android:lineSpacingExtra="2dp"
+                        android:textColor="#4A433B"
+                        android:textSize="12sp"
+                        tools:text="Humidity 86% · Wind 16 km/h · Dew 6.6° · Dry leaf" />
+                </LinearLayout>
+
+                <!-- Field Conditions 2x2 Equal-Height Frosted Tiles -->
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="26dp"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="9dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="14dp"
-                    android:paddingBottom="8dp">
+                    android:orientation="horizontal">
 
-                    <FrameLayout
-                        android:id="@+id/iconCircleDewpoint"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_weather_pill_icon_circle">
-
-                        <ImageView
-                            android:layout_width="19dp"
-                            android:layout_height="19dp"
-                            android:layout_gravity="center"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_weather_thermometer" />
-                    </FrameLayout>
-
-                    <LinearLayout
+                    <TextView
+                        android:id="@+id/tvAgroSectionTitle"
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="-0.015"
+                        android:text="Field conditions"
+                        android:textColor="#111827"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <TextView
+                        android:id="@+id/tvAgroSelectedDate"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:fontFamily="sans-serif-medium"
+                        android:fontFeatureSettings="tnum"
+                        android:textColor="#7A7267"
+                        android:textSize="12sp"
+                        tools:text="Today · Dec 18" />
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/cardAgroGdd"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_warm_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
 
                         <TextView
+                            android:id="@+id/tvLabelAgroGdd"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Dewpoint"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.01"
+                            android:text="Growth heat (GDD)"
                             android:textColor="#7A7267"
                             android:textSize="11.5sp" />
 
                         <TextView
-                            android:id="@+id/tvHeroDewpoint"
+                            android:id="@+id/tvAgroGddDaily"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="7dp"
                             android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="-0.025"
                             android:textColor="#111827"
-                            android:textSize="15.5sp"
+                            android:textSize="23sp"
                             android:textStyle="bold"
-                            tools:text="16.4°C" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Pill 2: Humidity -->
-                <LinearLayout
-                    android:id="@+id/pillWeatherHumidity"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_pill_card"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="9dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="14dp"
-                    android:paddingBottom="8dp">
-
-                    <FrameLayout
-                        android:id="@+id/iconCircleHumidity"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_weather_pill_icon_circle">
-
-                        <ImageView
-                            android:layout_width="19dp"
-                            android:layout_height="19dp"
-                            android:layout_gravity="center"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_weather_humidity" />
-                    </FrameLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                            tools:text="8.3" />
 
                         <TextView
+                            android:id="@+id/tvAgroGddCumulative"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Humidity"
+                            android:layout_marginTop="5dp"
+                            android:fontFeatureSettings="tnum"
+                            android:lineSpacingExtra="1.5dp"
+                            android:textColor="#059669"
+                            android:textSize="11.5sp"
+                            android:textStyle="bold"
+                            tools:text="7-day total 42.1" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardAgroWater"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_warm_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:id="@+id/tvLabelAgroWater"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.01"
+                            android:text="Water balance"
                             android:textColor="#7A7267"
                             android:textSize="11.5sp" />
 
                         <TextView
-                            android:id="@+id/tvHeroHumidity"
+                            android:id="@+id/tvAgroWaterBalance"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="7dp"
                             android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="-0.025"
                             android:textColor="#111827"
-                            android:textSize="15.5sp"
+                            android:textSize="23sp"
                             android:textStyle="bold"
-                            tools:text="78%" />
-                    </LinearLayout>
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-
-                <!-- Pill 3: Wind -->
-                <LinearLayout
-                    android:id="@+id/pillWeatherWind"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_pill_card"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="9dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="14dp"
-                    android:paddingBottom="8dp">
-
-                    <FrameLayout
-                        android:id="@+id/iconCircleWind"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_weather_pill_icon_circle">
-
-                        <ImageView
-                            android:layout_width="19dp"
-                            android:layout_height="19dp"
-                            android:layout_gravity="center"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_weather_wind" />
-                    </FrameLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                            tools:text="-1.69 mm" />
 
                         <TextView
+                            android:id="@+id/tvAgroEtDetails"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Wind"
+                            android:layout_marginTop="5dp"
+                            android:fontFeatureSettings="tnum"
+                            android:lineSpacingExtra="1.5dp"
+                            android:textColor="#6B655D"
+                            android:textSize="11.5sp"
+                            tools:text="ETc 4.3 · Rain 2.6 mm" />
+                    </LinearLayout>
+                </LinearLayout>
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="12dp"
+                    android:baselineAligned="false"
+                    android:orientation="horizontal">
+
+                    <LinearLayout
+                        android:id="@+id/cardAgroDisease"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginEnd="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_warm_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:id="@+id/tvLabelAgroDisease"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.01"
+                            android:text="Disease risk"
                             android:textColor="#7A7267"
                             android:textSize="11.5sp" />
 
                         <TextView
-                            android:id="@+id/tvHeroWind"
+                            android:id="@+id/tvAgroDiseaseRisk"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
-                            android:ellipsize="end"
+                            android:layout_marginTop="9dp"
                             android:fontFamily="sans-serif-medium"
-                            android:maxLines="1"
-                            android:textColor="#111827"
-                            android:textSize="15sp"
+                            android:letterSpacing="0.01"
+                            android:paddingHorizontal="11dp"
+                            android:paddingVertical="4.5dp"
+                            android:textSize="12sp"
                             android:textStyle="bold"
-                            tools:text="13 km/h" />
-                    </LinearLayout>
-                </LinearLayout>
-
-                <!-- Pill 4: Precipitation -->
-                <LinearLayout
-                    android:id="@+id/pillWeatherRain"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_pill_card"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:paddingStart="9dp"
-                    android:paddingTop="8dp"
-                    android:paddingEnd="14dp"
-                    android:paddingBottom="8dp">
-
-                    <FrameLayout
-                        android:id="@+id/iconCircleRain"
-                        android:layout_width="40dp"
-                        android:layout_height="40dp"
-                        android:background="@drawable/bg_weather_pill_icon_circle">
-
-                        <ImageView
-                            android:layout_width="19dp"
-                            android:layout_height="19dp"
-                            android:layout_gravity="center"
-                            android:importantForAccessibility="no"
-                            android:src="@drawable/ic_weather_rain" />
-                    </FrameLayout>
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
+                            tools:text="High risk" />
 
                         <TextView
+                            android:id="@+id/tvAgroLeafWet"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:text="Precipitation"
+                            android:layout_marginTop="9dp"
+                            android:fontFeatureSettings="tnum"
+                            android:lineSpacingExtra="1.5dp"
+                            android:textColor="#6B655D"
+                            android:textSize="11.5sp"
+                            tools:text="Leaf wet 19h" />
+                    </LinearLayout>
+
+                    <LinearLayout
+                        android:id="@+id/cardAgroStress"
+                        android:layout_width="0dp"
+                        android:layout_height="match_parent"
+                        android:layout_marginStart="6dp"
+                        android:layout_weight="1"
+                        android:background="@drawable/bg_weather_warm_card"
+                        android:orientation="vertical"
+                        android:padding="16dp">
+
+                        <TextView
+                            android:id="@+id/tvLabelAgroStress"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:fontFamily="sans-serif-medium"
+                            android:letterSpacing="0.01"
+                            android:text="Temperature stress"
                             android:textColor="#7A7267"
                             android:textSize="11.5sp" />
 
                         <TextView
-                            android:id="@+id/tvHeroRainToday"
+                            android:id="@+id/tvAgroTempStressHeadline"
                             android:layout_width="wrap_content"
                             android:layout_height="wrap_content"
-                            android:layout_marginTop="1dp"
+                            android:layout_marginTop="9dp"
                             android:fontFamily="sans-serif-medium"
+                            android:fontFeatureSettings="tnum"
+                            android:letterSpacing="-0.01"
                             android:textColor="#111827"
-                            android:textSize="15.5sp"
+                            android:textSize="16.5sp"
                             android:textStyle="bold"
-                            tools:text="2.6 mm" />
+                            tools:text="None" />
+
+                        <TextView
+                            android:id="@+id/tvAgroTempStressDetail"
+                            android:layout_width="wrap_content"
+                            android:layout_height="wrap_content"
+                            android:layout_marginTop="6dp"
+                            android:fontFeatureSettings="tnum"
+                            android:lineSpacingExtra="1.5dp"
+                            android:textColor="#6B655D"
+                            android:textSize="11.5sp"
+                            tools:text="No frost or heat stress" />
                     </LinearLayout>
                 </LinearLayout>
-            </LinearLayout>
 
-            <!-- Circular Crop Medallions (Mimics "Commodities & Food" Row in Reference Screenshot) -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
+                <!-- 7-Day Forecast -->
                 <TextView
-                    android:layout_width="0dp"
+                    android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_weight="1"
+                    android:layout_marginTop="26dp"
                     android:fontFamily="sans-serif-medium"
-                    android:text="Crop model"
+                    android:letterSpacing="-0.015"
+                    android:text="7-day forecast"
                     android:textColor="#111827"
                     android:textSize="16sp"
                     android:textStyle="bold" />
 
-                <TextView
-                    android:id="@+id/tvCropParamsMeta"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#9A6B2F"
-                    android:textSize="12sp"
-                    tools:text="Base 10°C · Heat 30°C" />
-            </LinearLayout>
-
-            <HorizontalScrollView
-                android:id="@+id/scrollCropChips"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="12dp"
-                android:clipToPadding="false"
-                android:overScrollMode="never"
-                android:scrollbars="none">
-
-                <LinearLayout
-                    android:id="@+id/layoutWeatherCropChips"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal" />
-            </HorizontalScrollView>
-
-            <!-- Warm Field & Spray Advisory Card (Mimics "My Fields" Card at Bottom of Screenshot) -->
-            <LinearLayout
-                android:id="@+id/cardFieldAdvisory"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="20dp"
-                android:background="@drawable/bg_weather_warm_card"
-                android:orientation="vertical"
-                android:padding="18dp">
-
-                <LinearLayout
+                <androidx.recyclerview.widget.RecyclerView
+                    android:id="@+id/rvDailyWeather"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:layout_marginTop="12dp"
+                    android:nestedScrollingEnabled="false"
+                    android:overScrollMode="never" />
 
-                    <View
-                        android:id="@+id/viewAdvisoryDot"
-                        android:layout_width="10dp"
-                        android:layout_height="10dp"
-                        android:layout_marginEnd="10dp" />
-
-                    <LinearLayout
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:orientation="vertical">
-
-                        <TextView
-                            android:id="@+id/tvAdvisoryHeadline"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:fontFamily="sans-serif-medium"
-                            android:textColor="#111827"
-                            android:textSize="15sp"
-                            android:textStyle="bold"
-                            tools:text="Best spray window: 06:00 – 09:00" />
-
-                        <TextView
-                            android:id="@+id/tvAdvisoryDetail"
-                            android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:textColor="#6B655D"
-                            android:textSize="12.5sp"
-                            tools:text="3 good hours with steady wind" />
-                    </LinearLayout>
-
-                    <TextView
-                        android:id="@+id/tvHeroSprayBadge"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="8dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:paddingHorizontal="11dp"
-                        android:paddingVertical="5dp"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold"
-                        tools:text="Marginal" />
-                </LinearLayout>
-
-                <View
-                    android:id="@+id/viewAdvisoryDivider"
-                    android:layout_width="match_parent"
-                    android:layout_height="1dp"
-                    android:layout_marginVertical="12dp"
-                    android:background="#F3E8D6" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal">
-
-                    <TextView
-                        android:id="@+id/tvFieldWatchout"
-                        android:layout_width="0dp"
-                        android:layout_height="wrap_content"
-                        android:layout_weight="1"
-                        android:fontFamily="sans-serif-medium"
-                        android:textColor="#4A433B"
-                        android:textSize="12.5sp"
-                        tools:text="High disease pressure · 19h leaf wetness" />
-
-                    <TextView
-                        android:id="@+id/tvHeroDeltaT"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginStart="10dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:textColor="#9A6B2F"
-                        android:textSize="12sp"
-                        tools:text="ΔT 0.5° · Humid" />
-                </LinearLayout>
             </LinearLayout>
+        </androidx.core.widget.NestedScrollView>
+    </androidx.constraintlayout.widget.ConstraintLayout>
 
-            <!-- Hourly Spray Timeline -->
-            <LinearLayout
-                android:id="@+id/layoutHourlyHeader"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvHourlySectionTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="Hourly spray"
-                    android:textColor="#111827"
-                    android:textSize="15.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvHourlySpraySummary"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#7A7267"
-                    android:textSize="12sp"
-                    tools:text="Today · 1h good" />
-            </LinearLayout>
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvHourlyWeather"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:clipToPadding="false"
-                android:overScrollMode="never" />
-
-            <!-- Selected Hour Detail Strip -->
-            <LinearLayout
-                android:id="@+id/cardHourDetail"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:background="@drawable/bg_weather_warm_card"
-                android:orientation="vertical"
-                android:paddingHorizontal="15dp"
-                android:paddingVertical="11dp"
-                android:visibility="gone"
-                tools:visibility="visible">
-
-                <TextView
-                    android:id="@+id/tvSelectedHourTitle"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#9A6B2F"
-                    android:textSize="12.5sp"
-                    android:textStyle="bold"
-                    tools:text="15:00 · Marginal spray" />
-
-                <TextView
-                    android:id="@+id/tvSelectedHourMetrics"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="2dp"
-                    android:textColor="#4A433B"
-                    android:textSize="12sp"
-                    tools:text="Humidity 86% · Wind 16 km/h · Dew 6.6° · Dry leaf" />
-            </LinearLayout>
-
-            <!-- Field Conditions 2x2 Equal-Height Warm Cards -->
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="22dp"
-                android:gravity="center_vertical"
-                android:orientation="horizontal">
-
-                <TextView
-                    android:id="@+id/tvAgroSectionTitle"
-                    android:layout_width="0dp"
-                    android:layout_height="wrap_content"
-                    android:layout_weight="1"
-                    android:fontFamily="sans-serif-medium"
-                    android:text="Field conditions"
-                    android:textColor="#111827"
-                    android:textSize="15.5sp"
-                    android:textStyle="bold" />
-
-                <TextView
-                    android:id="@+id/tvAgroSelectedDate"
-                    android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:fontFamily="sans-serif-medium"
-                    android:textColor="#7A7267"
-                    android:textSize="12sp"
-                    tools:text="Today · Dec 18" />
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:id="@+id/cardAgroGdd"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_warm_card"
-                    android:orientation="vertical"
-                    android:padding="15dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Growth heat (GDD)"
-                        android:textColor="#7A7267"
-                        android:textSize="11.5sp" />
-
-                    <TextView
-                        android:id="@+id/tvAgroGddDaily"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:textColor="#111827"
-                        android:textSize="22sp"
-                        android:textStyle="bold"
-                        tools:text="8.3" />
-
-                    <TextView
-                        android:id="@+id/tvAgroGddCumulative"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="#059669"
-                        android:textSize="11.5sp"
-                        android:textStyle="bold"
-                        tools:text="7-day total 42.1" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/cardAgroWater"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_warm_card"
-                    android:orientation="vertical"
-                    android:padding="15dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Water balance"
-                        android:textColor="#7A7267"
-                        android:textSize="11.5sp" />
-
-                    <TextView
-                        android:id="@+id/tvAgroWaterBalance"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:textColor="#111827"
-                        android:textSize="22sp"
-                        android:textStyle="bold"
-                        tools:text="-1.69 mm" />
-
-                    <TextView
-                        android:id="@+id/tvAgroEtDetails"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:textColor="#6B655D"
-                        android:textSize="11.5sp"
-                        tools:text="ETc 4.3 · Rain 2.6 mm" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <LinearLayout
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:baselineAligned="false"
-                android:orientation="horizontal">
-
-                <LinearLayout
-                    android:id="@+id/cardAgroDisease"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginEnd="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_warm_card"
-                    android:orientation="vertical"
-                    android:padding="15dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Disease risk"
-                        android:textColor="#7A7267"
-                        android:textSize="11.5sp" />
-
-                    <TextView
-                        android:id="@+id/tvAgroDiseaseRisk"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:paddingHorizontal="10dp"
-                        android:paddingVertical="4dp"
-                        android:textSize="12sp"
-                        android:textStyle="bold"
-                        tools:text="High risk" />
-
-                    <TextView
-                        android:id="@+id/tvAgroLeafWet"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:textColor="#6B655D"
-                        android:textSize="11.5sp"
-                        tools:text="Leaf wet 19h" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:id="@+id/cardAgroStress"
-                    android:layout_width="0dp"
-                    android:layout_height="match_parent"
-                    android:layout_marginStart="6dp"
-                    android:layout_weight="1"
-                    android:background="@drawable/bg_weather_warm_card"
-                    android:orientation="vertical"
-                    android:padding="15dp">
-
-                    <TextView
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:text="Temperature stress"
-                        android:textColor="#7A7267"
-                        android:textSize="11.5sp" />
-
-                    <TextView
-                        android:id="@+id/tvAgroTempStressHeadline"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="8dp"
-                        android:fontFamily="sans-serif-medium"
-                        android:textColor="#111827"
-                        android:textSize="16sp"
-                        android:textStyle="bold"
-                        tools:text="None" />
-
-                    <TextView
-                        android:id="@+id/tvAgroTempStressDetail"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="6dp"
-                        android:textColor="#6B655D"
-                        android:textSize="11.5sp"
-                        tools:text="No frost or heat stress" />
-                </LinearLayout>
-            </LinearLayout>
-
-            <!-- 7-Day Forecast -->
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="24dp"
-                android:fontFamily="sans-serif-medium"
-                android:text="7-day forecast"
-                android:textColor="#111827"
-                android:textSize="15.5sp"
-                android:textStyle="bold" />
-
-            <androidx.recyclerview.widget.RecyclerView
-                android:id="@+id/rvDailyWeather"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
-                android:nestedScrollingEnabled="false"
-                android:overScrollMode="never" />
-
-        </LinearLayout>
-    </androidx.core.widget.NestedScrollView>
-
-    <!-- Right-Half Slide-In Crop Catalog & Editor Drawer -->
+    <!-- Right-Half Slide-In Frosted Crop Catalog & Editor Drawer -->
     <FrameLayout
         android:id="@+id/overlayCropDrawer"
         android:layout_width="0dp"
@@ -1096,7 +1205,7 @@
             android:id="@+id/viewCropDrawerScrim"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#52111827"
+            android:background="#42111827"
             android:clickable="true"
             android:focusable="true" />
 
@@ -1106,12 +1215,12 @@
             android:layout_height="match_parent"
             android:layout_gravity="end"
             android:clickable="true"
-            android:elevation="20dp"
+            android:elevation="8dp"
             android:focusable="true"
             android:orientation="vertical"
-            android:paddingHorizontal="12dp"
-            android:paddingTop="14dp"
-            android:paddingBottom="14dp">
+            android:paddingHorizontal="14dp"
+            android:paddingTop="16dp"
+            android:paddingBottom="16dp">
 
             <!-- Drawer Header -->
             <LinearLayout
@@ -1131,6 +1240,7 @@
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
                         android:fontFamily="sans-serif-medium"
+                        android:letterSpacing="-0.015"
                         android:text="Crop models"
                         android:textColor="#111827"
                         android:textSize="16sp"
@@ -1140,7 +1250,8 @@
                         android:id="@+id/tvDrawerActiveCount"
                         android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_marginTop="1dp"
+                        android:layout_marginTop="2dp"
+                        android:fontFeatureSettings="tnum"
                         android:textColor="#6B7280"
                         android:textSize="11sp"
                         tools:text="10 active · 62 catalog" />
@@ -1159,12 +1270,12 @@
                     app:tint="#111827" />
             </LinearLayout>
 
-            <!-- Compact Search Box -->
+            <!-- Compact Frosted Search Box -->
             <LinearLayout
                 android:id="@+id/layoutDrawerSearch"
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
-                android:layout_marginTop="12dp"
+                android:layout_height="40dp"
+                android:layout_marginTop="14dp"
                 android:gravity="center_vertical"
                 android:orientation="horizontal"
                 android:paddingHorizontal="12dp">
@@ -1208,12 +1319,13 @@
                 <TextView
                     android:id="@+id/tabDrawerAll"
                     android:layout_width="0dp"
-                    android:layout_height="30dp"
+                    android:layout_height="32dp"
                     android:layout_marginEnd="6dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
                     android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:gravity="center"
                     android:text="All (62)"
                     android:textSize="11.5sp" />
@@ -1221,11 +1333,12 @@
                 <TextView
                     android:id="@+id/tabDrawerAdded"
                     android:layout_width="0dp"
-                    android:layout_height="30dp"
+                    android:layout_height="32dp"
                     android:layout_weight="1"
                     android:clickable="true"
                     android:focusable="true"
                     android:fontFamily="sans-serif-medium"
+                    android:fontFeatureSettings="tnum"
                     android:gravity="center"
                     android:text="My crops"
                     android:textSize="11.5sp" />
@@ -1255,7 +1368,7 @@
             <TextView
                 android:id="@+id/btnDrawerDone"
                 android:layout_width="match_parent"
-                android:layout_height="38dp"
+                android:layout_height="40dp"
                 android:layout_marginTop="8dp"
                 android:clickable="true"
                 android:focusable="true"

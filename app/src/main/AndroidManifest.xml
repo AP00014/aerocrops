@@ -21,16 +21,22 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.Aerocrops">
 
-        <!-- Authentication: Login Screen (App Entry Point) -->
+        <!-- Kinetic Botanical Launch Loader (Official App Entry Point) -->
         <activity
-            android:name=".auth.loginPage"
+            android:name=".splash.FarmvixSplashActivity"
             android:exported="true"
-            android:windowSoftInputMode="adjustResize">
+            android:screenOrientation="portrait">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
         </activity>
+
+        <!-- Authentication: Login Screen -->
+        <activity
+            android:name=".auth.loginPage"
+            android:exported="false"
+            android:windowSoftInputMode="adjustResize" />
 
         <!-- Authentication: Register Screen -->
         <activity

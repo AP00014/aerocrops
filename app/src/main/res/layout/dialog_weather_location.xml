@@ -2,13 +2,14 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto"
     xmlns:tools="http://schemas.android.com/tools"
+    android:id="@+id/layoutWeatherLocationSheet"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
     android:background="#FFFFFF"
     android:orientation="vertical"
     android:paddingHorizontal="20dp"
     android:paddingTop="12dp"
-    android:paddingBottom="24dp">
+    android:paddingBottom="26dp">
 
     <!-- Drag Handle -->
     <View
@@ -22,6 +23,7 @@
         android:layout_height="wrap_content"
         android:layout_marginTop="16dp"
         android:fontFamily="sans-serif-medium"
+        android:letterSpacing="-0.015"
         android:text="Location"
         android:textColor="#0F172A"
         android:textSize="17sp"
@@ -35,20 +37,21 @@
         android:layout_marginTop="14dp"
         android:clickable="true"
         android:focusable="true"
-        app:cardBackgroundColor="#F0FDF4"
-        app:cardCornerRadius="16dp"
+        app:cardBackgroundColor="@android:color/transparent"
+        app:cardCornerRadius="18dp"
         app:cardElevation="0dp"
         app:rippleColor="#1410B981"
-        app:strokeColor="#BBF7D0"
-        app:strokeWidth="1dp">
+        app:strokeWidth="0dp">
 
         <LinearLayout
+            android:id="@+id/layoutGpsGlassInner"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:background="#F0FDF4"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="14dp"
-            android:paddingVertical="13dp">
+            android:paddingHorizontal="15dp"
+            android:paddingVertical="14dp">
 
             <ImageView
                 android:layout_width="20dp"
@@ -68,6 +71,7 @@
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
                     android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.01"
                     android:text="Current GPS location"
                     android:textColor="#065F46"
                     android:textSize="14sp"
@@ -77,7 +81,7 @@
                     android:id="@+id/tvGpsOptionSub"
                     android:layout_width="wrap_content"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="1dp"
+                    android:layout_marginTop="1.5dp"
                     android:text="Detect your live field coordinates"
                     android:textColor="#047857"
                     android:textSize="11.5sp" />
@@ -88,8 +92,8 @@
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
                 android:fontFamily="sans-serif-medium"
-                android:paddingHorizontal="8dp"
-                android:paddingVertical="3dp"
+                android:paddingHorizontal="9dp"
+                android:paddingVertical="3.5dp"
                 android:text="Active"
                 android:textColor="#047857"
                 android:textSize="11sp"
@@ -104,18 +108,19 @@
         android:layout_width="match_parent"
         android:layout_height="48dp"
         android:layout_marginTop="14dp"
-        app:cardBackgroundColor="#F8FAFC"
-        app:cardCornerRadius="14dp"
+        app:cardBackgroundColor="@android:color/transparent"
+        app:cardCornerRadius="16dp"
         app:cardElevation="0dp"
-        app:strokeColor="#E2E8F0"
-        app:strokeWidth="1dp">
+        app:strokeWidth="0dp">
 
         <LinearLayout
+            android:id="@+id/layoutLocationSearchInner"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:background="#F8FAFC"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingHorizontal="13dp">
+            android:paddingHorizontal="14dp">
 
             <ImageView
                 android:layout_width="18dp"

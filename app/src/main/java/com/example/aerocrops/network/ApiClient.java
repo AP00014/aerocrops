@@ -49,7 +49,7 @@ public final class ApiClient {
                             .addInterceptor(logging)
                             .authenticator(new TokenAuthenticator(manager))
                             .connectTimeout(45, TimeUnit.SECONDS)
-                            .readTimeout(60, TimeUnit.SECONDS)
+                            .readTimeout(90, TimeUnit.SECONDS)
                             .writeTimeout(60, TimeUnit.SECONDS)
                             .build();
 

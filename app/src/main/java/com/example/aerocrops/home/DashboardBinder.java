@@ -29,6 +29,7 @@ import java.util.TimeZone;
  */
 public final class DashboardBinder {
 
+    private final android.view.View cardWeather;
     private final android.view.View progressWeatherPill;
     private final TextView tvWeatherTemp;
     private final TextView tvUserInitials;
@@ -49,6 +50,7 @@ public final class DashboardBinder {
     private final TextView tvDroneScanStatus;
 
     public DashboardBinder(@NonNull Activity activity) {
+        cardWeather = activity.findViewById(R.id.card_weather);
         progressWeatherPill = activity.findViewById(R.id.progress_weather_pill);
         tvWeatherTemp = activity.findViewById(R.id.tv_weather_temp);
         tvUserInitials = null;
@@ -158,9 +160,17 @@ public final class DashboardBinder {
         tvPilotName.setText(buildGreetingLine(realName));
         tvPilotName.setAlpha(1f);
         tvPilotName.setTranslationY(0f);
+        if (cardWeather != null) {
+            cardWeather.animate().cancel();
+            cardWeather.setVisibility(android.view.View.GONE);
+            cardWeather.setAlpha(0f);
+            cardWeather.setTranslationY(0f);
+        }
 
         if (realName != null) {
             scheduleShowFullName(realName, GREETING_HOLD_MS);
+        } else {
+            scheduleFadeOut(GREETING_HOLD_MS);
         }
     }
 
@@ -220,10 +230,25 @@ public final class DashboardBinder {
                         if (tvPilotName != null && tvPilotName.isAttachedToWindow()) {
                             tvPilotName.setVisibility(android.view.View.GONE);
                         }
+                        revealWeatherPill(slidePx);
                     })
                     .start();
         };
         tvPilotName.postDelayed(pendingSwapRunnable, delayMs);
+    }
+
+    private void revealWeatherPill(float slidePx) {
+        if (cardWeather == null || !cardWeather.isAttachedToWindow()) return;
+        cardWeather.animate().cancel();
+        cardWeather.setAlpha(0f);
+        cardWeather.setTranslationY(slidePx);
+        cardWeather.setVisibility(android.view.View.VISIBLE);
+        cardWeather.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(320L)
+                .setInterpolator(HEADLINE_EASE)
+                .start();
     }
 
     private void animateHeadlineSwap(@NonNull String nextText, @Nullable Runnable onSettled) {
@@ -263,6 +288,9 @@ public final class DashboardBinder {
             }
             tvPilotName.animate().cancel();
         }
+        if (cardWeather != null) {
+            cardWeather.animate().cancel();
+        }
         pendingSwapRunnable = null;
     }
 
@@ -272,7 +300,8 @@ public final class DashboardBinder {
         String cleaned = raw.trim().replaceAll("\\s+", " ");
         if (cleaned.isEmpty()
                 || "AeroCrop Pilot".equalsIgnoreCase(cleaned)
-                || "Cropvix Pilot".equalsIgnoreCase(cleaned)) {
+                || "Cropvix Pilot".equalsIgnoreCase(cleaned)
+                || "Farmvix Pilot".equalsIgnoreCase(cleaned)) {
             return null;
         }
         return cleaned;

@@ -16,12 +16,16 @@ import androidx.annotation.Nullable;
 /**
  * Compact proportional temperature range bar for 7-day weather forecast rows,
  * mapping each day's [dayMin, dayMax] onto the week's overall [weekMin, weekMax].
+ * Renders a subtle translucent frosted track with an etched hairline contour and a smooth
+ * theme-derived gradient range indicator.
  */
 public class TempRangeBarView extends View {
 
     private final Paint trackPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Paint trackRimPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Paint fillPaint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final RectF trackRect = new RectF();
+    private final RectF trackRimRect = new RectF();
     private final RectF fillRect = new RectF();
 
     private float startFraction = 0f;
@@ -47,17 +51,20 @@ public class TempRangeBarView extends View {
     }
 
     private void init() {
-        trackPaint.setColor(trackColor);
+        trackPaint.setColor(GlassSurfaceDrawable.withAlpha(trackColor, 175));
         trackPaint.setStyle(Paint.Style.FILL);
+        trackRimPaint.setColor(GlassSurfaceDrawable.withAlpha(Color.WHITE, 140));
+        trackRimPaint.setStyle(Paint.Style.STROKE);
+        trackRimPaint.setStrokeWidth(Math.max(1f, getResources().getDisplayMetrics().density * 0.6f));
         fillPaint.setStyle(Paint.Style.FILL);
     }
 
     public void setThemeColors(int trackColor, int accentPrimary, int accentDeep) {
         this.trackColor = trackColor;
-        this.fillStartColor = accentPrimary;
+        this.fillStartColor = GlassSurfaceDrawable.blendTowardsWhite(accentPrimary, 0.14f);
         this.fillMidColor = accentPrimary;
         this.fillEndColor = accentDeep;
-        trackPaint.setColor(trackColor);
+        trackPaint.setColor(GlassSurfaceDrawable.withAlpha(trackColor, 170));
         invalidate();
     }
 
@@ -87,6 +94,10 @@ public class TempRangeBarView extends View {
         float radius = h * 0.5f;
         trackRect.set(0f, 0f, w, h);
         canvas.drawRoundRect(trackRect, radius, radius, trackPaint);
+
+        float rimInset = trackRimPaint.getStrokeWidth() * 0.5f;
+        trackRimRect.set(rimInset, rimInset, w - rimInset, h - rimInset);
+        canvas.drawRoundRect(trackRimRect, Math.max(0f, radius - rimInset), Math.max(0f, radius - rimInset), trackRimPaint);
 
         float left = startFraction * w;
         float right = Math.max(left + h, endFraction * w);

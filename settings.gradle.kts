@@ -22,6 +22,6 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "Cropvix"
+rootProject.name = "Farmvix"
 include(":app")
  
